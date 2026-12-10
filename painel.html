@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel de memes • ZAEL_BR</title>
+<title>Painel de memes</title>
 <style>
   :root { --bg:#0f1117; --card:#181b24; --borda:#2a2f3d; --txt:#e8e8ef; --sub:#9aa0b4; --cor:#ff3fa4; --cor2:#33d6ff; --ok:#2ecc71; --ruim:#ff4d4d; }
   * { box-sizing:border-box; }
@@ -57,7 +57,7 @@
 
 <!-- ============ LOGIN ============ -->
 <div id="telaLogin" class="card oculto">
-  <h1>🎭 Painel de memes • <span class="canal"></span></h1>
+  <h1>🎭 Painel de memes<span class="canal"></span></h1>
   <p class="sub">Entre com o nome e o código que o dono do canal te passou.</p>
   <input id="lNome" placeholder="seu nome" autocomplete="username">
   <input id="lCodigo" type="password" placeholder="seu código" autocomplete="current-password">
@@ -75,7 +75,7 @@
 <!-- ============ APP ============ -->
 <div id="telaApp" class="oculto">
   <header>
-    <h1>🎭 Memes • <span class="canal"></span></h1>
+    <h1>🎭 Memes<span class="canal"></span></h1>
     <span class="sub">Cena na live:</span>
     <select id="selCena"></select>
     <button class="mini" id="btNovaCena">+ cena</button>
@@ -211,7 +211,7 @@ const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-document.querySelectorAll('.canal').forEach(e => e.textContent = CFG.CANAL || '');
+document.querySelectorAll('.canal').forEach(e => e.textContent = CFG.CANAL ? ' • ' + CFG.CANAL : '');
 function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
 function tela(q) { ['telaLogin','telaApp'].forEach(t => $(t).classList.toggle('oculto', t !== q)); }
 

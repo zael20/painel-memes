@@ -8,5 +8,5 @@
 window.MEMES_CFG = {
   SUPABASE_URL: 'https://orhuxmsrdnugpogvtnbg.supabase.co',
   SUPABASE_KEY: 'sb_publishable_Hu4Ns0jDTesWzDmVseAl_Q_ubCJa5wL',
-  CANAL: 'ZAEL_BR'
+  CANAL: ''   // nome que aparece no topo do painel (deixe vazio para não mostrar)
 };
