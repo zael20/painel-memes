@@ -63,6 +63,17 @@
   .pi .txt.baixo { top:100%; margin-top:6px; } .pi .txt.cima { bottom:100%; margin-bottom:6px; } .pi .txt.meio { top:50%; transform:translate(-50%,-50%); }
   .rol { background:#141720; border:1px solid var(--borda); border-radius:10px; padding:10px; display:flex; gap:12px; align-items:center; }
   .rol canvas { width:110px; height:110px; flex:none; }
+  #imaTela { position:relative; width:100%; max-width:560px; aspect-ratio:16/9; background:#0b0d12; border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
+  #imaTela video { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+  #imaRosto { position:absolute; border:2px dashed #3ddc84; border-radius:40% 40% 45% 45%; pointer-events:none; }
+  #imaRosto.exemplo { background:rgba(255,220,180,.25); border-style:solid; }
+  #imaImg { position:absolute; transform:translate(-50%,-50%); cursor:move; }
+  #imaImg img, #imaImg video { width:100%; display:block; pointer-events:none; }
+  #imaAviso { position:absolute; left:8px; bottom:6px; font-size:12px; color:#ffb020; text-shadow:0 1px 2px #000; pointer-events:none; }
+  #camPalco { position:relative; width:100%; max-width:560px; aspect-ratio:16/9; margin-top:6px; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
+  #camRet { position:absolute; outline:2px dashed #3ddc84; background:rgba(61,220,132,.15); cursor:move; }
+  #camRet span { position:absolute; left:4px; top:2px; font-size:11px; color:#3ddc84; }
+  #camRet .alca { position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
   #rolPalco { position:relative; width:100%; aspect-ratio:16/9; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
   #rolPalco canvas { position:absolute; cursor:move; }
   #rolPalco .alca { position:absolute; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
@@ -217,6 +228,29 @@
         <span>💬 Texto na tela</span><div><textarea id="faTxt" maxlength="300" style="height:56px;font:14px system-ui" placeholder="opcional, ex.: TOMA SUSTO! 😱"></textarea>
           <div class="linha" style="margin-top:4px"><span class="sub">cor</span><input id="faTxtCor" type="color" value="#ffffff" style="padding:0;width:44px;height:30px"><span class="sub">tamanho</span><input id="faTxtTam" type="number" min="16" max="200" value="56" style="width:70px">
           <span class="sub">onde</span><select id="faTxtPos"><option value="baixo">embaixo da imagem</option><option value="cima">em cima da imagem</option><option value="meio">no meio da imagem</option></select></div></div>
+        <span>🧲 Seguir rosto</span><div>
+          <label><input type="checkbox" id="faIma"> a imagem gruda no rosto de quem está na câmera (peruca, chapéu, óculos, balãozinho do lado…)</label>
+          <div id="faImaBox" class="oculto" style="margin-top:8px">
+            <div id="imaTela"><video id="imaVid" muted playsinline autoplay></video><div id="imaRosto"></div><div id="imaImg"></div><div id="imaAviso"></div></div>
+            <div class="linha" style="margin-top:6px">
+              <button class="mini" data-ima="0,-0.85,1.4">🎩 na cabeça</button><button class="mini" data-ima="0,-0.05,1.1">🕶 no rosto</button><button class="mini" data-ima="0,0.8,1">👄 no queixo</button>
+              <button class="mini" data-ima="1.5,-0.2,1">➡️ do lado direito</button><button class="mini" data-ima="-1.5,-0.2,1">⬅️ do lado esquerdo</button>
+            </div>
+            <div class="linha"><span class="sub">tamanho</span><input id="faImaTam" type="range" min="0.3" max="4" step="0.05" value="1.4" style="width:200px"><b id="faImaTamV">1.40x</b><span class="sub">(x largura do rosto)</span></div>
+            <div class="linha"><button class="mini" id="imaCam">📷 testar com a minha câmera</button><span class="sub" id="imaSt">sem câmera: usando um rosto de exemplo</span></div>
+            <p class="sub" style="margin:4px 0">Arraste a imagem na prévia (ou use a roda do mouse para o tamanho). Ela fica presa nessa distância do rosto e acompanha quando a pessoa se mexe, chega perto ou se afasta.</p>
+            <div style="border-top:1px solid var(--borda);margin-top:8px;padding-top:8px">
+              <b>📺 Onde a câmera aparece na live</b> <span class="sub">(vale para todos os alertas com 🧲; mude quando trocar de cena)</span>
+              <div id="camPalco"><div id="camRet"><span>câmera</span><div class="alca"></div></div></div>
+              <div class="linha" style="margin-top:6px">
+                <button class="mini" data-cam="1440,810,480,270">canto inf. direito</button><button class="mini" data-cam="0,810,480,270">canto inf. esquerdo</button><button class="mini" data-cam="1440,0,480,270">canto sup. direito</button><button class="mini" data-cam="0,0,1920,1080">tela inteira</button>
+                <label><input type="checkbox" id="camEsp"> espelhada no OBS</label>
+              </div>
+              <div class="linha"><span class="sub">câmera usada no OBS</span><input id="camNome" maxlength="80" placeholder="vazio = padrão (ex.: OBS Virtual Camera)" style="width:280px"><button class="pri mini" id="camSalvar">💾 salvar câmera</button></div>
+              <p class="sub" id="camObs" style="margin:4px 0">No OBS: com o overlay aberto, dispare um alerta com 🧲 e o status aparece aqui.</p>
+            </div>
+          </div>
+        </div>
         <span>💎 Público com bits</span><div class="linha"><input id="faBits" type="number" min="0" placeholder="vazio = só mods" style="width:140px"><span class="sub">bits (ex.: 100). Vazio = não aparece no cardápio.</span></div>
       </div>
       <div class="linha" style="margin-top:12px">
@@ -409,6 +443,7 @@
 <script src="config.js"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
 
 const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
@@ -530,7 +565,7 @@ function ligarTempoReal() {
       }
       tudo();
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderFila(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderFila(); if (!camCfg) camDesenhar(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_cenas' }, () => recarregar('meme_cenas'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_presets' }, () => recarregar('meme_presets'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => recarregar('meme_gatilhos'))
@@ -948,7 +983,7 @@ function renderFormAlerta() {
   $('faSom').innerHTML = '<option value="">(sem som)</option>' + sons().map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
   $('faSom').value = itens.has(atual) ? atual : '';
 }
-$('faImgs').onclick = ev => { const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img; renderFormAlerta(); tempoAuto(); };
+$('faImgs').onclick = ev => { const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img; renderFormAlerta(); tempoAuto(); imaForm(); };
 // tempo automático: duração do som (ou do vídeo, se não tiver som) + 1 s para não cortar a última palavra
 const duracoes = new Map();
 function duracaoMidia(it) {
@@ -977,6 +1012,7 @@ $('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value
 $('faOuvir').onclick = () => { if (!itens.get($('faSom').value)) return toast('Escolha um som.'); alternarPrevia($('faSom').value, Number($('faVol').value)); };
 function limparForm() {
   $('faTxt').value = ''; $('faTxtCor').value = '#ffffff'; $('faTxtTam').value = 56; $('faTxtPos').value = 'baixo';
+  $('faIma').checked = false; imaCfg = { ox: 0, oy: -0.85, tam: 1.4 }; imaForm();
   editandoId = null; faImg = ''; $('faNome').value = ''; $('faSom').value = ''; $('faDur').value = 6; $('faBits').value = ''; $('faVol').value = 1; $('faVolV').textContent = '100%';
   $('faTitulo').textContent = '➕ Novo alerta'; $('faCancelar').classList.add('oculto'); $('faAuto').checked = true; renderFormAlerta(); tempoAuto();
 }
@@ -996,9 +1032,10 @@ $('faSalvar').onclick = async () => {
   const alvo = faImg || f.somId;          // o alerta mora na imagem (ou no som, se for só som)
   if (editandoId && editandoId !== alvo) { salvar(editandoId, { alerta: false, bits: '', som_id: '' }, false); }
   const campos = { alerta: true, nome: f.nome, duracao_seg: f.dur, bits: f.bits ? String(f.bits) : '', som_id: faImg ? (f.somId || '') : '', volume: f.vol,
-    texto: { t: $('faTxt').value.trim(), cor: $('faTxtCor').value, tam: Number($('faTxtTam').value) || 56, pos: $('faTxtPos').value } };
+    texto: { t: $('faTxt').value.trim(), cor: $('faTxtCor').value, tam: Number($('faTxtTam').value) || 56, pos: $('faTxtPos').value },
+    ima: faImg && $('faIma').checked ? { ...imaCfg } : null };
   salvar(alvo, campos, false);
-  const it = itens.get(alvo); it.som_id = campos.som_id || null; it.bits = f.bits || null;
+  const it = itens.get(alvo); it.som_id = campos.som_id || null; it.bits = f.bits || null; it.ima = campos.ima;
   if (faImg && f.somId) salvar(f.somId, { volume: f.vol }, false);
   toast(`✅ Alerta "${f.nome}" salvo`); limparForm(); tudo();
 };
@@ -1021,7 +1058,7 @@ function renderAlertas() {
     const som = a.tipo === 'som' ? a : itens.get(a.som_id);
     return `<div class="al" data-id="${a.id}">
       <div class="topo"><div class="th">${midiaHtml(a)}</div><div><div class="nome">${esc(a.nome)}</div>
-      <div class="info">🔊 ${som ? esc(som.nome) : '—'} • ⏱ ${a.duracao_seg || 6}s${a.texto?.t ? '<br>💬 ' + esc(a.texto.t.slice(0, 40)) : ''}<br>${a.bits ? `💎 <b>${a.bits} bits</b> • público: <code>Cheer${a.bits} ${slugN(a.nome)}</code>` : 'só mods disparam'}</div></div></div>
+      <div class="info">🔊 ${som ? esc(som.nome) : '—'} • ⏱ ${a.duracao_seg || 6}s${a.texto?.t ? '<br>💬 ' + esc(a.texto.t.slice(0, 40)) : ''}${a.ima ? '<br>🧲 segue o rosto' : ''}<br>${a.bits ? `💎 <b>${a.bits} bits</b> • público: <code>Cheer${a.bits} ${slugN(a.nome)}</code>` : 'só mods disparam'}</div></div></div>
       <div class="linha"><button class="pri mini" data-a="disp">⚡ testar</button><button class="lixo" data-a="parar" title="tirar da tela agora">⏹ parar</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑 remover alerta</button></div></div>`;
   }).join('') || '<p class="sub">Nenhum alerta. Monte o primeiro no formulário acima.</p>';
 }
@@ -1035,12 +1072,121 @@ $('listaAlertas').onclick = ev => {
     editandoId = id; faImg = it.tipo === 'som' ? '' : id;
     $('faNome').value = it.nome; $('faDur').value = it.duracao_seg || 6; $('faBits').value = it.bits || '';
     const tx = it.texto || {}; $('faTxt').value = tx.t || ''; $('faTxtCor').value = tx.cor || '#ffffff'; $('faTxtTam').value = tx.tam || 56; $('faTxtPos').value = tx.pos || 'baixo';
+    $('faIma').checked = !!it.ima; imaCfg = it.ima ? { ox: +it.ima.ox || 0, oy: +it.ima.oy || 0, tam: +it.ima.tam || 1.4 } : { ox: 0, oy: -0.85, tam: 1.4 }; imaForm();
     $('faVol').value = (it.tipo === 'som' ? it.volume : itens.get(it.som_id)?.volume) ?? 1; $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
     renderFormAlerta(); $('faSom').value = it.tipo === 'som' ? id : (it.som_id || '');
     $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto'); tempoAuto();
     $('formAlerta').scrollIntoView({ behavior: 'smooth' });
   }
 };
+
+// ================= 🧲 ÍMÃ (imagem segue o rosto) =================
+var imaCfg = { ox: 0, oy: -0.85, tam: 1.4 };
+var imaRostoN = null;          // rosto achado na câmera (0..1) ou null
+var imaCamOn = null;           // { stream, rast }
+var ROSTO_EXEMPLO = { x: 0.43, y: 0.36, w: 0.14, h: 0.3 };
+function imaRostoPx() {
+  const T = $('imaTela'), W = T.clientWidth, H = T.clientHeight;
+  const r = imaCamOn ? imaRostoN : ROSTO_EXEMPLO;
+  return r ? { x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H } : null;
+}
+function imaDesenhar() {
+  if ($('faImaBox').classList.contains('oculto')) return;
+  const r = imaRostoPx(), box = $('imaRosto'), img = $('imaImg');
+  box.classList.toggle('exemplo', !imaCamOn);
+  if (!r) { box.style.display = img.style.display = 'none'; $('imaAviso').textContent = 'procurando rosto…'; return; }
+  $('imaAviso').textContent = imaCamOn ? '' : 'rosto de exemplo (ligue a câmera para testar de verdade)';
+  Object.assign(box.style, { display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+  const p = posImagem(r, imaCfg);
+  Object.assign(img.style, { display: 'block', left: p.cx + 'px', top: p.cy + 'px', width: p.w + 'px' });
+}
+function imaForm() {
+  $('faImaBox').classList.toggle('oculto', !$('faIma').checked);
+  $('faImaTam').value = imaCfg.tam; $('faImaTamV').textContent = (+imaCfg.tam).toFixed(2) + 'x';
+  const it = faImg && itens.get(faImg), img = $('imaImg'), url = it ? it.url : '';
+  if (img.dataset.url !== url) {
+    img.dataset.url = url;
+    img.innerHTML = !it ? '<div style="font-size:40px;text-align:center">🎩</div>'
+      : it.tipo === 'video' ? `<video src="${esc(url)}" autoplay loop muted playsinline></video>` : `<img src="${esc(url)}" alt="">`;
+  }
+  if (!$('faIma').checked) imaPararCam();
+  imaDesenhar(); camDesenhar();
+}
+$('faIma').onchange = () => { if ($('faIma').checked && !faImg) toast('O 🧲 precisa de uma imagem/GIF (alerta só de som não segue rosto).'); imaForm(); };
+$('faImaTam').oninput = () => { imaCfg.tam = +$('faImaTam').value; $('faImaTamV').textContent = imaCfg.tam.toFixed(2) + 'x'; imaDesenhar(); };
+document.querySelectorAll('[data-ima]').forEach(b => b.onclick = () => { const [ox, oy, tam] = b.dataset.ima.split(',').map(Number); imaCfg = { ox, oy, tam }; imaForm(); });
+(() => {
+  let arr = null;
+  $('imaImg').addEventListener('pointerdown', e => { arr = true; $('imaImg').setPointerCapture(e.pointerId); e.preventDefault(); });
+  $('imaImg').addEventListener('pointermove', e => {
+    if (!arr) return; const r = imaRostoPx(); if (!r) return; const T = $('imaTela').getBoundingClientRect();
+    imaCfg.ox = +((e.clientX - T.left - r.x - r.w / 2) / r.w).toFixed(2);
+    imaCfg.oy = +((e.clientY - T.top - r.y - r.h / 2) / r.w).toFixed(2);
+    imaDesenhar();
+  });
+  $('imaImg').addEventListener('pointerup', () => arr = null);
+  $('imaTela').addEventListener('wheel', e => { e.preventDefault(); imaCfg.tam = Math.max(0.3, Math.min(4, +(imaCfg.tam * (e.deltaY < 0 ? 1.08 : 0.92)).toFixed(2))); imaForm(); }, { passive: false });
+})();
+function imaPararCam() {
+  if (!imaCamOn) return;
+  if (imaCamOn.rast) imaCamOn.rast.parar();
+  imaCamOn.stream.getTracks().forEach(t => t.stop()); imaCamOn = null; imaRostoN = null; $('imaVid').srcObject = null;
+  $('imaCam').textContent = '📷 testar com a minha câmera'; $('imaSt').textContent = 'sem câmera: usando um rosto de exemplo'; imaDesenhar();
+}
+$('imaCam').onclick = async () => {
+  if (imaCamOn) return imaPararCam();
+  try {
+    $('imaSt').textContent = 'abrindo câmera…';
+    const c = await abrirCamera(''), v = $('imaVid'); v.srcObject = c.stream; await v.play().catch(() => {});
+    imaCamOn = { stream: c.stream }; $('imaCam').textContent = '⏹ desligar câmera';
+    $('imaSt').textContent = `câmera: ${c.label} • carregando a IA de rosto…`; imaDesenhar();
+    const det = await carregarIA(); if (!imaCamOn) return;
+    imaCamOn.rast = rastrear(v, det, r => { imaRostoN = r; imaDesenhar(); });
+    (function st() { if (!imaCamOn || !imaCamOn.rast) return; $('imaSt').textContent = `câmera: ${c.label} • ${imaRostoN ? 'rosto ACHADO ✅' : 'procurando rosto…'} • ${imaCamOn.rast.info.fps} quadros/s`; setTimeout(st, 1000); })();
+  } catch (e) {
+    imaPararCam();
+    $('imaSt').textContent = '❌ ' + (e.name === 'NotAllowedError' ? 'permissão da câmera negada (libere no cadeado ao lado do endereço)' : e.name === 'NotReadableError' ? 'a câmera está em uso por outro programa (OBS?)' : e.name === 'NotFoundError' ? 'nenhuma câmera neste PC (dá para ajustar com o rosto de exemplo)' : 'IA/câmera: ' + e.message);
+  }
+};
+addEventListener('resize', () => { imaDesenhar(); camDesenhar(); });
+
+// ---- onde a câmera aparece na cena (salvo no banco, o overlay usa) ----
+var camCfg = null;   // edição ainda não salva
+function camAtual() { return camCfg || { x: 0, y: 0, w: 1920, h: 1080, espelho: false, nome: '', ...(estado.camera || {}) }; }
+function camDesenhar() {
+  if ($('faImaBox').classList.contains('oculto')) return;
+  const c = camAtual(), k = $('camPalco').clientWidth / 1920;
+  Object.assign($('camRet').style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
+  if (document.activeElement !== $('camNome')) $('camNome').value = c.nome || '';
+  $('camEsp').checked = !!c.espelho;
+}
+function camMudar(m) {
+  const c = { ...camAtual(), ...m };
+  c.w = Math.max(64, Math.min(1920, c.w)); c.h = Math.max(36, Math.min(1080, c.h));
+  c.x = Math.max(0, Math.min(1920 - c.w, c.x)); c.y = Math.max(0, Math.min(1080 - c.h, c.y));
+  camCfg = c; camDesenhar(); $('camSalvar').textContent = '💾 salvar câmera (não salvo)';
+}
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { const [x, y, w, h] = b.dataset.cam.split(',').map(Number); camMudar({ x, y, w, h }); });
+$('camEsp').onchange = () => camMudar({ espelho: $('camEsp').checked });
+$('camNome').oninput = () => camMudar({ nome: $('camNome').value });
+(() => {
+  let arr = null;
+  $('camRet').addEventListener('pointerdown', e => { arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, c: camAtual() }; $('camRet').setPointerCapture(e.pointerId); e.preventDefault(); });
+  $('camRet').addEventListener('pointermove', e => {
+    if (!arr) return; const k = $('camPalco').clientWidth / 1920, dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
+    if (arr.tam) { const w = arr.c.w + dx; camMudar({ w, h: w * 9 / 16 }); } else camMudar({ x: arr.c.x + dx, y: arr.c.y + dy });
+  });
+  $('camRet').addEventListener('pointerup', () => arr = null);
+})();
+$('camSalvar').onclick = async () => {
+  const c = camAtual();
+  await rpc('meme_camera_set', { p: { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h), espelho: !!c.espelho, nome: c.nome || '' } });
+  estado.camera = { ...c }; camCfg = null; $('camSalvar').textContent = '💾 salvar câmera'; toast('✅ Câmera salva: o overlay já usa a nova posição');
+};
+canalFila.on('broadcast', { event: 'ima_status' }, ({ payload: p }) => {
+  $('camObs').innerHTML = `No OBS: ${p.erro ? '❌ ' + esc(p.erro) : `câmera <b>${esc(p.cam || '?')}</b> • ${p.rosto ? 'rosto ACHADO ✅' : 'procurando rosto…'} • ${p.fps || 0} quadros/s`}`
+    + (p.lista && p.lista.length ? `<br><span class="sub">câmeras que o OBS enxerga: ${p.lista.map(esc).join(' • ')}</span>` : '');
+});
 
 // ================= ROLETA =================
 let rolEditando = null;

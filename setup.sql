@@ -1041,6 +1041,162 @@ end $$;
 
 
 
+
+-- ===== MODO ÍMÃ: imagem segue o rosto (10/12) =====
+alter table public.meme_itens add column if not exists ima jsonb;      -- {ox, oy, tam}: posição/tamanho em relação ao rosto (1 = largura do rosto)
+alter table public.meme_estado add column if not exists camera jsonb not null default '{"x":0,"y":0,"w":1920,"h":1080}'::jsonb;  -- onde a câmera aparece na cena
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  if p ? 'url' and (p->>'url') !~ '^https://[^/]+/storage/v1/object/public/memes/' then raise exception 'URL de arquivo inválida'; end if;
+  if p ? 'texto' and length(coalesce(p->'texto'->>'t','')) > 300 then raise exception 'Texto muito longo (máx. 300)'; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    url       = case when p ? 'url'       then p->>'url'                    else url end,
+    caminho   = case when p ? 'caminho'   then p->>'caminho'                else caminho end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    bits      = case when p ? 'bits'      then nullif(nullif(p->>'bits',''),'0')::int else bits end,
+    som_id    = case when p ? 'som_id'    then nullif(p->>'som_id','')::uuid else som_id end,
+    alerta    = case when p ? 'alerta'    then (p->>'alerta')::boolean      else alerta end,
+    duracao_seg = case when p ? 'duracao_seg' then greatest(1, least(600, (p->>'duracao_seg')::int)) else duracao_seg end,
+    texto     = case when p ? 'texto'     then (case when coalesce(p->'texto'->>'t','') = '' then null else p->'texto' end) else texto end,
+    ima       = case when p ? 'ima'       then (case when jsonb_typeof(p->'ima') = 'object' then jsonb_build_object(
+                    'ox', greatest(-20, least(20, coalesce((p->'ima'->>'ox')::numeric, 0))),
+                    'oy', greatest(-20, least(20, coalesce((p->'ima'->>'oy')::numeric, -0.9))),
+                    'tam', greatest(0.1, least(10, coalesce((p->'ima'->>'tam')::numeric, 1.2)))) else null end) else ima end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+  if p ? 'bits' then perform public.meme__log(m.nome, 'preço em bits: ' || coalesce(nullif(p->>'bits',''),'nenhum'), o.nome); end if;
+  if p ? 'url' then perform public.meme__log(m.nome, 'recortou fundo', o.nome); end if;
+  if p ? 'alerta' and (p->>'alerta')::boolean is distinct from o.alerta then perform public.meme__log(m.nome, case when (p->>'alerta')::boolean then 'criou alerta' else 'removeu alerta' end, coalesce(p->>'nome', o.nome)); end if;
+end $$;
+
+create or replace function public.meme_camera_set(p_token text, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); w numeric; h numeric;
+begin
+  w := greatest(64, least(1920, coalesce((p->>'w')::numeric, 1920)));
+  h := greatest(36, least(1080, coalesce((p->>'h')::numeric, 1080)));
+  update public.meme_estado set camera = jsonb_build_object(
+    'x', greatest(0, least(1920 - w, coalesce((p->>'x')::numeric, 0))),
+    'y', greatest(0, least(1080 - h, coalesce((p->>'y')::numeric, 0))),
+    'w', w, 'h', h,
+    'espelho', coalesce((p->>'espelho')::boolean, false),
+    'nome', left(coalesce(p->>'nome', ''), 80)), atualizado_em = now()
+  where id = 1;
+  perform public.meme__log(m.nome, 'ajustou a câmera do ímã', null);
+end $$;
+
+-- ===== ROLETA: mods só mexem nos itens (10/12) =====
+drop function if exists public.meme_roleta_salvar(text, uuid, jsonb);
+create or replace function public.meme_roleta_salvar(p_token text, p_id uuid, p jsonb) returns public.meme_roletas
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_roletas; o public.meme_roletas;
+  its jsonb; gs jsonb; pz jsonb; dono boolean := (m.papel = 'dono'); novos jsonb := '[]'::jsonb; it jsonb; velho jsonb; txt text;
+begin
+  its := coalesce(p->'itens', '[]'::jsonb);
+  if jsonb_typeof(its) <> 'array' or jsonb_array_length(its) < 2 then raise exception 'A roleta precisa de pelo menos 2 itens'; end if;
+  if jsonb_array_length(its) > 40 then raise exception 'Máximo de 40 itens'; end if;
+  if p_id is not null then
+    select * into o from public.meme_roletas where id = p_id;
+    if o.id is null then raise exception 'Roleta não encontrada'; end if;
+  end if;
+  -- normaliza itens; mod só escolhe o texto (chance e limite do dono ficam como estavam)
+  for it in select * from jsonb_array_elements(its) loop
+    txt := left(trim(case when jsonb_typeof(it) = 'object' then it->>'t' else it #>> '{}' end), 40);
+    continue when coalesce(txt, '') = '';
+    if dono then
+      novos := novos || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('t', txt,
+        'peso', greatest(0.01, least(100, coalesce((it->>'peso')::numeric, 1))),
+        'limite', nullif(greatest(0, coalesce((it->>'limite')::int, 0)), 0),
+        'descanso', nullif(greatest(0, coalesce((it->>'descanso')::int, 0)), 0))));
+    else
+      velho := null;
+      if o.id is not null then
+        select v into velho from jsonb_array_elements(o.itens) v
+         where (case when jsonb_typeof(v) = 'object' then v->>'t' else v #>> '{}' end) = txt limit 1;
+      end if;
+      novos := novos || jsonb_build_array(case when jsonb_typeof(velho) = 'object' then velho else jsonb_build_object('t', txt, 'peso', 1) end);
+    end if;
+  end loop;
+  if jsonb_array_length(novos) < 2 then raise exception 'A roleta precisa de pelo menos 2 itens'; end if;
+  gs := coalesce(p->'gatilhos', '[]'::jsonb); if jsonb_typeof(gs) <> 'array' then gs := '[]'; end if;
+  pz := coalesce(p->'pausa', '{}'::jsonb); if jsonb_typeof(pz) <> 'object' then pz := '{}'; end if;
+  if p_id is null then
+    insert into public.meme_roletas (nome, itens, x, y, tamanho, bits, gatilhos, pausa, criado_por)
+    values (left(coalesce(nullif(trim(p->>'nome'),''),'Roleta'),40), novos,
+            case when dono then coalesce((p->>'x')::real,960) else 960 end, case when dono then coalesce((p->>'y')::real,540) else 540 end,
+            case when dono then greatest(200, least(1080, coalesce((p->>'tamanho')::real,600))) else 600 end,
+            null, case when dono then gs else '[]'::jsonb end, case when dono then pz else '{}'::jsonb end, m.nome)
+    returning * into r;
+    perform public.meme__log(m.nome, 'criou roleta', r.nome);
+  else
+    update public.meme_roletas set nome = left(coalesce(nullif(trim(p->>'nome'),''),nome),40), itens = novos,
+      x = case when dono then coalesce((p->>'x')::real, x) else x end,
+      y = case when dono then coalesce((p->>'y')::real, y) else y end,
+      tamanho = case when dono then greatest(200, least(1080, coalesce((p->>'tamanho')::real, tamanho))) else tamanho end,
+      gatilhos = case when dono then gs else gatilhos end,
+      pausa = case when dono then pz else pausa end,
+      -- itens mudaram de lugar: zera contagens/descansos (pausa e guardados continuam)
+      estado = case when (select array_agg(case when jsonb_typeof(v) = 'object' then v->>'t' else v #>> '{}' end) from jsonb_array_elements(itens) v)
+                     is distinct from (select array_agg(v->>'t') from jsonb_array_elements(novos) v)
+                    then coalesce(estado, '{}'::jsonb) - 'contagem' - 'descanso' else estado end
+    where id = p_id returning * into r;
+    perform public.meme__log(m.nome, 'editou roleta', r.nome);
+  end if;
+  update public.meme_roletas set bits = (select (g->>'minimo')::int from jsonb_array_elements(r.gatilhos) g where g->>'evento' = 'bits' limit 1) where id = r.id
+    returning * into r;
+  return r;
+end $$;
+
+create or replace function public.meme_roleta_del(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); n text;
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono apaga roletas'; end if;
+  delete from public.meme_roletas where id = p_id returning nome into n;
+  if n is not null then perform public.meme__log(m.nome, 'apagou roleta', n); end if;
+end $$;
+
+create or replace function public.meme_roleta_acao(p_token text, p_id uuid, p_acao text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_roletas; est jsonb;
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono mexe na pausa e nas contagens da roleta'; end if;
+  select * into r from public.meme_roletas where id = p_id;
+  if r.id is null then raise exception 'Roleta não encontrada'; end if;
+  est := coalesce(r.estado, '{}'::jsonb);
+  if p_acao = 'liberar' then
+    update public.meme_roletas set estado = est - 'pausa_ate' where id = p_id;
+    perform public.meme__log(m.nome, 'liberou a pausa da roleta', r.nome); return 'ok';
+  elsif p_acao = 'pendente' then
+    if coalesce((est->>'pendentes')::int, 0) < 1 then return 'nenhum'; end if;
+    update public.meme_roletas set estado = jsonb_set(est, '{pendentes}', to_jsonb((est->>'pendentes')::int - 1)) where id = p_id;
+    return public.meme__roleta_sortear(p_id, m.nome || ' (guardado)', true, false, null, null);
+  elsif p_acao = 'zerar' then
+    update public.meme_roletas set estado = '{}'::jsonb where id = p_id;
+    perform public.meme__log(m.nome, 'zerou contagens da roleta', r.nome); return 'ok';
+  end if;
+  raise exception 'ação inválida';
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

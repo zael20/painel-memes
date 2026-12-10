@@ -37,6 +37,7 @@
 <script src="config.js"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
 
 const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
@@ -136,12 +137,66 @@ function desenhar() {
       e.midia.volume = v;
       if (v === 0) e.midia.muted = true;
     }
-    aplicarAnimacao(e, it);
+    if (it.ima) { if (e.anim) { e.anim.cancel(); e.anim = null; e.animSig = ''; } imaPosicionar(e, it); imaLigar(); }
+    else aplicarAnimacao(e, it);
     aplicarTexto(e, it);
   }
   try { publicarLogo(); } catch {}
   if (TESTE) setStatus(`ok • ${els.size} na tela • ${itens.size} memes • ${new Date().toLocaleTimeString()}`);
 }
+
+// ================= 🧲 ÍMÃ: imagem segue o rosto =================
+// A câmera é aberta aqui (no OBS precisa do atalho com --enable-media-stream) só enquanto tiver alerta com ímã na tela.
+const IMA = { stream: null, video: null, rast: null, rosto: null, abrindo: false, erro: '', cam: '', lista: [], usado: 0, ultimoRosto: null };
+function camCena() { return { x: 0, y: 0, w: 1920, h: 1080, espelho: false, nome: '', ...(estado.camera || {}) }; }
+function imaRostoPx() {
+  const r = IMA.rosto || IMA.ultimoRosto; if (!r) return null;
+  const c = camCena();
+  return { x: c.x + r.x * c.w, y: c.y + r.y * c.h, w: r.w * c.w, h: r.h * c.h };
+}
+function imaPosicionar(e, it) {
+  IMA.usado = Date.now();
+  const r = imaRostoPx();
+  if (!r) { e.div.style.visibility = IMA.erro ? '' : 'hidden'; return; }   // sem rosto ainda: espera (com erro de câmera, fica na posição normal)
+  const p = posImagem(r, it.ima);
+  Object.assign(e.div.style, { visibility: '', left: p.cx + 'px', top: p.cy + 'px', width: p.w + 'px', transform: 'translate(-50%,-50%)' });
+}
+function imaAtualizarTodos() {
+  for (const [id, e] of els) { const it = itens.get(id); if (it && it.ima) imaPosicionar(e, it); }
+}
+function imaStatus() {
+  avisar('ima_status', { cam: IMA.cam, rosto: !!IMA.rosto, fps: IMA.rast ? IMA.rast.info.fps : 0, erro: IMA.erro, lista: IMA.lista });
+  if (TESTE) setStatus('ímã: ' + (IMA.erro || (IMA.cam + ' • ' + (IMA.rosto ? 'rosto ok' : 'procurando rosto'))));
+}
+async function imaLigar() {
+  if (IMA.stream || IMA.abrindo || (IMA.erro && Date.now() - IMA.erroEm < 30000)) return;
+  IMA.abrindo = true; IMA.erro = '';
+  try {
+    const c = await abrirCamera(camCena().nome);
+    IMA.stream = c.stream; IMA.cam = c.label + (c.achouNome ? '' : ' (não achei "' + camCena().nome + '", usei a padrão)'); IMA.lista = c.lista;
+    const v = IMA.video || (IMA.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true }));
+    v.srcObject = c.stream; await v.play().catch(() => {});
+    const det = await carregarIA();
+    IMA.rast = rastrear(v, det, r => { IMA.rosto = r; if (r) IMA.ultimoRosto = r; imaAtualizarTodos(); }, () => !!camCena().espelho);
+  } catch (err) {
+    IMA.erro = err.name === 'NotReadableError' ? 'câmera em uso pelo OBS: use a "OBS Virtual Camera" ou outra câmera'
+      : err.name === 'NotAllowedError' ? 'sem permissão de câmera: abra o OBS com --enable-media-stream'
+      : err.name === 'NotFoundError' ? 'nenhuma câmera encontrada' : (err.name || 'erro') + ': ' + err.message;
+    IMA.erroEm = Date.now(); imaDesligar(true);
+    imaAtualizarTodos();
+  } finally { IMA.abrindo = false; imaStatus(); }
+}
+function imaDesligar(manterErro = false) {
+  if (IMA.rast) IMA.rast.parar(); IMA.rast = null;
+  if (IMA.stream) IMA.stream.getTracks().forEach(t => t.stop()); IMA.stream = null; IMA.rosto = null;
+  if (!manterErro) IMA.erro = '';
+}
+setInterval(() => {
+  if (!IMA.stream) return;
+  const precisa = [...els.keys()].some(id => itens.get(id)?.ima);
+  if (precisa) { IMA.usado = Date.now(); imaStatus(); }
+  else if (Date.now() - IMA.usado > 20000) { imaDesligar(); imaStatus(); }   // 20 s sem ímã na tela: solta a câmera
+}, 2000);
 
 // avisa o painel (para o mod ouvir no fone o que está tocando na live)
 function avisar(evento, dados) { try { if (filaPronta) canalFila.send({ type: 'broadcast', event: evento, payload: dados }).catch(() => {}); } catch {} }
