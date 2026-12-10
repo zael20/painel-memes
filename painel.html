@@ -63,7 +63,17 @@
   .pi .txt.baixo { top:100%; margin-top:6px; } .pi .txt.cima { bottom:100%; margin-bottom:6px; } .pi .txt.meio { top:50%; transform:translate(-50%,-50%); }
   .rol { background:#141720; border:1px solid var(--borda); border-radius:10px; padding:10px; display:flex; gap:12px; align-items:center; }
   .rol canvas { width:110px; height:110px; flex:none; }
-  #rolPrev { width:260px; height:260px; }
+  #rolPalco { position:relative; width:100%; aspect-ratio:16/9; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
+  #rolPalco canvas { position:absolute; cursor:move; }
+  #rolPalco .alca { position:absolute; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
+  .rolItem { display:grid; grid-template-columns: 1fr 110px 150px 30px; gap:6px; align-items:center; margin-bottom:6px; }
+  .rolItem input, .rolItem select { width:100%; box-sizing:border-box; }
+  .rolItem .lim { display:flex; gap:3px; align-items:center; font-size:11px; color:var(--sub); }
+  .rolItem .lim input { width:42px; padding:3px; }
+  .gat { display:grid; grid-template-columns: 180px 1fr; gap:6px 10px; align-items:center; }
+  .gat input[type=number] { width:90px; }
+  .rolEst { font-size:12px; margin-top:6px; }
+  .rolEst .pausa { color:#ffb020; font-weight:700; }
   #monitor { position:relative; width:100%; max-width:480px; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:2px solid #3a3f52; background:#05060a; margin-top:8px; }
   #monitor .rot { position:absolute; left:8px; top:6px; font-size:11px; color:#ff4d4d; font-weight:700; z-index:9999; }
   #mundo2 { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; pointer-events:none; }
@@ -259,7 +269,7 @@
           <h2>💰 Valor automático (bits sem nome, tip, sub, follow, raid)</h2>
           <p class="sub">Quando não dá para saber qual alerta a pessoa quer, usa a regra de maior valor alcançado. Bits: pelo chat. Tip/sub/follow/raid: pelo widget do StreamElements (abaixo).</p>
           <div class="linha" style="margin-bottom:6px">
-            <select id="rEvento"><option value="bits">bits</option><option value="tip">tip (R$)</option><option value="sub">sub</option><option value="follow">follow</option><option value="raid">raid (pessoas)</option></select>
+            <select id="rEvento"><option value="bits">bits</option><option value="tip">tip (R$)</option><option value="sub">sub</option><option value="subgift">sub de presente (qtde)</option><option value="follow">follow</option><option value="raid">raid (pessoas)</option></select>
             a partir de <input id="rMin" type="number" value="100" min="0" style="width:80px">
             → <select id="rItem" style="min-width:140px"></select>
             <button id="rCriar">Criar</button>
@@ -301,22 +311,46 @@
 
   <!-- ===== AJUDA ===== -->
   <section class="aba oculto" id="aba-roleta">
-    <div class="guia"><b>Roleta de prêmios:</b> escreva os itens (um por linha), as cores vêm sozinhas. <b>🎡 girar</b> faz a roleta aparecer na live, girar 2 a 3 s e parar num item sorteado. O resultado fica 4,5 s na tela e aparece aqui embaixo. Com preço em bits, o público gira mandando <code>Cheer100 nome-da-roleta</code>.</div>
+    <div class="guia"><b>Roleta de prêmios:</b> adicione os itens (as cores vêm sozinhas), a chance e o limite de cada um, o que faz ela girar sozinha (bits, Pix, sub, sub de presente, follow, raid) e as pausas. <b>🎡 girar</b> faz a roleta aparecer na live, girar 2 a 3 s e parar no item sorteado. O resultado fica 4,5 s na tela e aparece aqui embaixo.</div>
     <div class="duas">
       <div class="card">
         <h2 id="rolTitulo">➕ Nova roleta</h2>
         <div class="form">
           <span>Nome</span><input id="rolNome" maxlength="40" placeholder="ex.: premios">
-          <span>Itens (um por linha)</span><textarea id="rolItens" style="height:150px;font:14px system-ui" placeholder="Pix de R$5&#10;Música pedida&#10;Nada 😂&#10;Escolhe o jogo"></textarea>
-          <span>Tamanho</span><div class="linha"><input id="rolTam" type="number" min="200" max="1080" value="600" style="width:90px"><span class="sub">px (a tela tem 1920x1080)</span></div>
-          <span>Posição</span><div class="linha"><select id="rolPos"><option value="960,540">centro</option><option value="420,540">esquerda</option><option value="1500,540">direita</option><option value="960,420">centro alto</option></select></div>
-          <span>💎 Bits</span><div class="linha"><input id="rolBits" type="number" min="0" placeholder="vazio = só mods" style="width:140px"></div>
         </div>
+        <h3 style="margin:14px 0 6px">Itens <span class="sub">(cores automáticas; chance e limite por item)</span></h3>
+        <div class="rolItem sub" style="margin-bottom:2px"><span>texto</span><span>chance</span><span>limite</span><span></span></div>
+        <div id="rolLista"></div>
+        <div class="linha"><button class="mini" id="rolAdd">➕ item</button><span class="sub">Limite: se cair <b>N</b> vezes, descansa <b>R</b> rodadas (fica na roda, mas não cai). Vazio = sem limite.</span></div>
+        <h3 style="margin:14px 0 6px">O que faz girar sozinha</h3>
+        <div class="gat" id="rolGat">
+          <label><input type="checkbox" data-g="bits"> 💎 Bits</label><span>a partir de <input type="number" min="1" data-m="bits" placeholder="100"> bits <span class="sub">(no chat: <code>Cheer100 nome-da-roleta</code>)</span></span>
+          <label><input type="checkbox" data-g="tip"> 💰 Pix / doação</label><span>a partir de R$ <input type="number" min="0" step="0.01" data-m="tip" placeholder="10"></span>
+          <label><input type="checkbox" data-g="sub"> ⭐ Sub</label><span class="sub">qualquer sub <input type="hidden" data-m="sub" value="1"></span>
+          <label><input type="checkbox" data-g="subgift"> 🎁 Sub de presente</label><span>a partir de <input type="number" min="1" data-m="subgift" placeholder="1"> subs</span>
+          <label><input type="checkbox" data-g="follow"> ❤️ Follow</label><span class="sub">cada follow novo</span>
+          <label><input type="checkbox" data-g="raid"> 🚀 Raid</label><span>a partir de <input type="number" min="1" data-m="raid" placeholder="5"> pessoas</span>
+        </div>
+        <p class="sub" style="margin:4px 0 0">Mods sempre podem girar pelo painel. Se um evento servir para várias roletas, gira a que tem o mínimo mais alto.</p>
+        <h3 style="margin:14px 0 6px">Pausas</h3>
+        <div class="gat">
+          <span>Depois de cada giro automático</span><span>pausar <input type="number" min="0" id="rolIntervalo" placeholder="0"> min <span class="sub">(0 = sem pausa)</span></span>
+          <span>Se chegar</span><span><select id="rolPzEv"><option value="tip">💰 Pix/doação (R$)</option><option value="bits">💎 bits</option><option value="subgift">🎁 subs de presente</option><option value="raid">🚀 raid</option><option value="qualquer">qualquer evento</option></select>
+            de <input type="number" min="0" step="0.01" id="rolPzValor" placeholder="80"> ou mais → pausar <input type="number" min="0" id="rolPzMin" placeholder="20"> min</span>
+        </div>
+        <p class="sub" style="margin:4px 0 0">Durante a pausa, os giros automáticos ficam <b>guardados</b> e o mod solta depois. Giro manual de mod sempre funciona.</p>
         <div class="linha" style="margin-top:12px"><button class="pri" id="rolSalvar">💾 Salvar roleta</button><button id="rolCancelar" class="oculto">cancelar edição</button></div>
       </div>
       <div class="card" style="text-align:center">
-        <h2>Prévia</h2>
-        <canvas id="rolPrev" width="520" height="520"></canvas>
+        <h2>Prévia na tela da live</h2>
+        <div id="rolPalco"><canvas id="rolPrev" width="520" height="520"></canvas><div class="alca" id="rolAlca"></div></div>
+        <div class="linha" style="margin-top:8px;justify-content:center">
+          <span>Tamanho</span><input id="rolTam" type="range" min="200" max="1080" step="10" value="600" style="width:180px"><b id="rolTamV">600</b><span class="sub">px</span>
+        </div>
+        <div class="linha" style="justify-content:center;margin-top:4px">
+          <button class="mini" data-rp="centro">centro</button><button class="mini" data-rp="left">esquerda</button><button class="mini" data-rp="right">direita</button><button class="mini" data-rp="top">alto</button><button class="mini" data-rp="bottom">baixo</button>
+        </div>
+        <p class="sub">Arraste a roleta para posicionar. Bolinha verde = tamanho.</p>
         <p class="sub" id="rolRes">Último resultado: —</p>
       </div>
     </div>
@@ -334,7 +368,7 @@
         <p>Aba <b>🎮 Ao vivo</b>: <b>▶ fila</b> põe o alerta na fila (se outro mod mandou antes, o dele toca primeiro e o seu logo depois). <b>⚡ agora</b> fura a fila. <b>📌</b> deixa fixo. A caixa <b>🎞️ Fila da live</b> mostra o que está tocando e quem está esperando (✖ tira da fila).</p>
         <p>Modo <b>🧍 um por vez</b> (padrão) ou <b>👯 todos juntos</b> (aparecem ao mesmo tempo). ⛔ esconde tudo e limpa a fila; ↩️ traz de volta o que estava fixo.</p>
         <p>Bits do público, automáticos e StreamElements também entram na mesma fila.</p>
-        <p><b>🎡 Roleta</b>: itens um por linha, cores automáticas. ▶ girar entra na fila, ⚡ gira na hora. O resultado aparece na live e no painel.</p>
+        <p><b>🎡 Roleta</b>: itens com chance e limite, cores automáticas, gira sozinha com bits/Pix/sub/sub de presente/follow/raid, pausas configuráveis. ▶ girar entra na fila, ⚡ gira na hora. O resultado aparece na live e no painel.</p>
         <p><b>💬 Texto</b>: no alerta, escreva um texto para aparecer junto da imagem (cor, tamanho e posição).</p>
         <h2 style="margin-top:14px">👀 Público da live</h2>
         <p>Manda bits no chat com o nome do alerta: <code>Cheer100 susto1</code>. Se o valor for igual ou maior que o preço, aparece na hora. A lista com preços fica no cardápio.</p></div>
@@ -435,6 +469,7 @@ function abrirAba(nome) {
   document.querySelectorAll('nav.abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === nome));
   document.querySelectorAll('.aba').forEach(s => s.classList.toggle('oculto', s.id !== 'aba-' + nome));
   if (nome === 'vivo') renderPalco();
+  if (nome === 'roleta') rolAtualizar();
 }
 document.querySelectorAll('nav.abas button').forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
 
@@ -1009,58 +1044,179 @@ $('listaAlertas').onclick = ev => {
 
 // ================= ROLETA =================
 let rolEditando = null;
+const rolPos = { x: 960, y: 540 };
 const corRoleta = (i, n) => `hsl(${Math.round(i * 360 / n)}, 80%, 52%)`;
-function desenharRoda(canvas, itensR) {
+const textoItem = it => (it && typeof it === 'object') ? String(it.t || '') : String(it ?? '');
+const CHANCES = [['1', 'normal'], ['2', 'alta (2x)'], ['0.3', 'baixa'], ['0.1', 'bem baixa']];
+function desenharRoda(canvas, itensR, dormindo = new Set()) {
   const n = itensR.length, W = canvas.width, c = W / 2, raio = c - 6, g = canvas.getContext('2d');
   g.clearRect(0, 0, W, W); if (n < 1) return;
   const a = 2 * Math.PI / n;
   for (let i = 0; i < n; i++) {
     const ini = -Math.PI / 2 + i * a;
     g.beginPath(); g.moveTo(c, c); g.arc(c, c, raio, ini, ini + a); g.closePath();
-    g.fillStyle = corRoleta(i, n); g.fill(); g.lineWidth = 2; g.strokeStyle = '#111'; g.stroke();
+    g.fillStyle = dormindo.has(i) ? '#555' : corRoleta(i, n); g.fill(); g.lineWidth = 2; g.strokeStyle = '#111'; g.stroke();
     g.save(); g.translate(c, c); g.rotate(ini + a / 2);
     const fs = Math.max(9, Math.min(W / 16, (raio * a) * 0.55));
     g.font = `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.lineWidth = Math.max(2, fs / 6); g.strokeStyle = '#000'; g.fillStyle = '#fff';
-    const t = String(itensR[i]).slice(0, 18); g.strokeText(t, raio - 10, 0); g.fillText(t, raio - 10, 0); g.restore();
+    const t = (dormindo.has(i) ? '💤 ' : '') + textoItem(itensR[i]).slice(0, 18); g.strokeText(t, raio - 10, 0); g.fillText(t, raio - 10, 0); g.restore();
   }
   g.beginPath(); g.moveTo(c - 14, 2); g.lineTo(c + 14, 2); g.lineTo(c, 30); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.stroke();
 }
-const rolItensForm = () => $('rolItens').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 40);
-$('rolItens').oninput = () => desenharRoda($('rolPrev'), rolItensForm());
-function limparRoleta() { rolEditando = null; $('rolNome').value = ''; $('rolItens').value = ''; $('rolTam').value = 600; $('rolPos').value = '960,540'; $('rolBits').value = '';
-  $('rolTitulo').textContent = '➕ Nova roleta'; $('rolCancelar').classList.add('oculto'); desenharRoda($('rolPrev'), []); }
+
+// ---- itens (linhas) ----
+function linhaItem(it = {}) {
+  const d = document.createElement('div'); d.className = 'rolItem';
+  d.innerHTML = `<input class="t" maxlength="40" placeholder="ex.: Dose 🥃" value="${esc(it.t || '')}">
+    <select class="p">${CHANCES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+    <span class="lim">cai <input class="l" type="number" min="0" value="${it.limite || ''}" placeholder="-">x → descansa <input class="r" type="number" min="0" value="${it.descanso || ''}" placeholder="-"></span>
+    <button class="lixo mini" title="tirar">✕</button>`;
+  const p = String(it.peso ?? 1); d.querySelector('.p').value = CHANCES.some(c => c[0] === p) ? p : '1';
+  d.querySelector('button').onclick = () => { d.remove(); rolAtualizar(); };
+  d.querySelector('.t').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const n = linhaItem(); d.after(n); n.querySelector('.t').focus(); } };
+  return d;
+}
+function rolItensForm() {
+  return [...$('rolLista').querySelectorAll('.rolItem')].map(d => {
+    const t = d.querySelector('.t').value.trim(); if (!t) return null;
+    const o = { t, peso: Number(d.querySelector('.p').value) || 1 };
+    const l = parseInt(d.querySelector('.l').value, 10), r = parseInt(d.querySelector('.r').value, 10);
+    if (l > 0 && r > 0) { o.limite = l; o.descanso = r; }
+    return o;
+  }).filter(Boolean).slice(0, 40);
+}
+function rolMostrarChances() {
+  const its = rolItensForm(), tot = its.reduce((a, b) => a + b.peso, 0) || 1;
+  [...$('rolLista').querySelectorAll('.rolItem')].forEach(d => {
+    const t = d.querySelector('.t').value.trim(), it = its.find(x => x.t === t);
+    d.querySelector('.p').title = it ? `≈ ${Math.round(it.peso * 100 / tot)}% de chance` : '';
+  });
+}
+$('rolAdd').onclick = () => { const n = linhaItem(); $('rolLista').appendChild(n); n.querySelector('.t').focus(); };
+$('rolLista').addEventListener('input', () => rolAtualizar());
+$('rolLista').addEventListener('change', () => rolAtualizar());
+
+// ---- prévia na tela 1920x1080: arrastar e tamanho ----
+function rolAtualizar() {
+  const tam = Number($('rolTam').value) || 600; $('rolTamV').textContent = tam;
+  const P = $('rolPalco'), k = P.clientWidth / 1920 || 0.25, cv = $('rolPrev');
+  rolPos.x = Math.max(tam / 2, Math.min(1920 - tam / 2, rolPos.x)); rolPos.y = Math.max(tam / 2, Math.min(1080 - tam / 2, rolPos.y));
+  Object.assign(cv.style, { width: tam * k + 'px', height: tam * k + 'px', left: (rolPos.x - tam / 2) * k + 'px', top: (rolPos.y - tam / 2) * k + 'px' });
+  const al = $('rolAlca'); al.style.left = ((rolPos.x + tam / 2) * k - 10) + 'px'; al.style.top = ((rolPos.y + tam / 2) * k - 10) + 'px';
+  const its = rolItensForm(); desenharRoda(cv, its.length ? its : [{ t: '…' }, { t: '…' }]); rolMostrarChances();
+}
+$('rolTam').oninput = rolAtualizar;
+addEventListener('resize', () => { if (!$('aba-roleta').classList.contains('oculto')) rolAtualizar(); });
+document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
+  const tam = Number($('rolTam').value) || 600, v = b.dataset.rp;
+  if (v === 'left') rolPos.x = tam / 2 + 40; else if (v === 'right') rolPos.x = 1920 - tam / 2 - 40;
+  else if (v === 'top') rolPos.y = tam / 2 + 30; else if (v === 'bottom') rolPos.y = 1080 - tam / 2 - 30;
+  else { rolPos.x = 960; rolPos.y = 540; }
+  rolAtualizar();
+});
+(() => {
+  let arr = null;
+  const ini = (modo, e) => { arr = { modo, sx: e.clientX, sy: e.clientY, x: rolPos.x, y: rolPos.y, tam: Number($('rolTam').value) }; e.target.setPointerCapture(e.pointerId); e.preventDefault(); };
+  $('rolPrev').addEventListener('pointerdown', e => ini('mover', e));
+  $('rolAlca').addEventListener('pointerdown', e => ini('tam', e));
+  const mov = e => {
+    if (!arr) return; const k = $('rolPalco').clientWidth / 1920, dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
+    if (arr.modo === 'mover') { rolPos.x = arr.x + dx; rolPos.y = arr.y + dy; }
+    else $('rolTam').value = Math.round(Math.max(200, Math.min(1080, arr.tam + Math.max(dx, dy) * 2)) / 10) * 10;
+    rolAtualizar();
+  };
+  ['rolPrev', 'rolAlca'].forEach(id => { $(id).addEventListener('pointermove', mov); $(id).addEventListener('pointerup', () => arr = null); });
+})();
+
+// ---- gatilhos e pausa ----
+function rolLerGatilhos() {
+  return [...$('rolGat').querySelectorAll('[data-g]')].filter(c => c.checked).map(c => {
+    const m = $('rolGat').querySelector(`[data-m="${c.dataset.g}"]`);
+    return { evento: c.dataset.g, minimo: Number(m && m.value) || 1 };
+  });
+}
+function rolPorGatilhos(gs) {
+  $('rolGat').querySelectorAll('[data-g]').forEach(c => {
+    const g = (gs || []).find(x => x.evento === c.dataset.g); c.checked = !!g;
+    const m = $('rolGat').querySelector(`[data-m="${c.dataset.g}"]`); if (m && m.type !== 'hidden') m.value = g ? g.minimo : '';
+  });
+}
+function rolLerPausa() {
+  const p = {}, i = Number($('rolIntervalo').value), v = Number($('rolPzValor').value), m = Number($('rolPzMin').value);
+  if (i > 0) p.intervalo_min = i;
+  if (v > 0 && m > 0) { p.evento = $('rolPzEv').value; p.valor = v; p.minutos = m; }
+  return p;
+}
+function limparRoleta() {
+  rolEditando = null; $('rolNome').value = ''; $('rolTam').value = 600; rolPos.x = 960; rolPos.y = 540;
+  $('rolLista').innerHTML = ''; for (let i = 0; i < 4; i++) $('rolLista').appendChild(linhaItem());
+  rolPorGatilhos([]); $('rolIntervalo').value = ''; $('rolPzEv').value = 'tip'; $('rolPzValor').value = ''; $('rolPzMin').value = '';
+  $('rolTitulo').textContent = '➕ Nova roleta'; $('rolCancelar').classList.add('oculto'); rolAtualizar();
+}
 $('rolCancelar').onclick = limparRoleta;
 $('rolSalvar').onclick = async () => {
   const itensR = rolItensForm();
   if (!$('rolNome').value.trim()) return toast('Dê um nome à roleta.');
-  if (itensR.length < 2) return toast('Coloque pelo menos 2 itens (um por linha).');
-  const [x, y] = $('rolPos').value.split(',').map(Number);
-  await rpc('meme_roleta_salvar', { p_id: rolEditando, p: { nome: $('rolNome').value.trim(), itens: itensR, tamanho: Number($('rolTam').value) || 600, x, y, bits: $('rolBits').value ? String(Math.round(Number($('rolBits').value))) : '' } });
+  if (itensR.length < 2) return toast('Coloque pelo menos 2 itens.');
+  if (itensR.every(i => i.limite) ) return toast('Pelo menos 1 item precisa ficar sem limite (senão a roleta pode travar).');
+  await rpc('meme_roleta_salvar', { p_id: rolEditando, p: { nome: $('rolNome').value.trim(), itens: itensR, tamanho: Number($('rolTam').value) || 600,
+    x: Math.round(rolPos.x), y: Math.round(rolPos.y), gatilhos: rolLerGatilhos(), pausa: rolLerPausa() } });
   toast('✅ Roleta salva'); limparRoleta(); await recarregar('meme_roletas');
 };
-function renderRoletas() {
-  $('listaRoletas').innerHTML = roletas.map(r => `<div class="rol" data-id="${r.id}"><canvas width="220" height="220"></canvas>
-    <div style="flex:1;min-width:0"><b style="font-size:15px">🎡 ${esc(r.nome)}</b><div class="sub">${(r.itens || []).length} itens • ${r.bits ? `💎 ${r.bits} bits: <code>Cheer${r.bits} ${slugN(r.nome)}</code>` : 'só mods giram'}</div>
-    <div class="linha" style="margin-top:8px"><button class="pri mini" data-a="fila">▶ girar (fila)</button><button class="mini" data-a="agora">⚡ girar agora</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑</button></div></div></div>`).join('')
-    || '<p class="sub">Nenhuma roleta ainda. Crie no formulário acima.</p>';
-  $('listaRoletas').querySelectorAll('.rol').forEach(el => { const r = roletas.find(x => x.id === el.dataset.id); if (r) desenharRoda(el.querySelector('canvas'), r.itens || []); });
+const NOMES_EV = { bits: '💎 bits', tip: '💰 Pix R$', sub: '⭐ sub', subgift: '🎁 subs presente', follow: '❤️ follow', raid: '🚀 raid' };
+function rolEstado(r) {
+  const e = r.estado || {}, its = r.itens || [], partes = [];
+  const ate = e.pausa_ate && new Date(e.pausa_ate);
+  if (ate && ate > new Date()) partes.push(`<span class="pausa">⏸ pausada até ${ate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span> <button class="mini" data-a="liberar">liberar agora</button>`);
+  if (e.pendentes > 0) partes.push(`📦 ${e.pendentes} giro(s) guardado(s) <button class="mini" data-a="pendente">girar 1 guardado</button>`);
+  const dorm = Object.entries(e.descanso || {}).filter(([, v]) => v > 0).map(([i, v]) => `💤 ${esc(textoItem(its[i]))} (${v} rodada${v > 1 ? 's' : ''})`);
+  if (dorm.length) partes.push(dorm.join(' • '));
+  if (e.ultimo) partes.push(`último: <b>${esc(e.ultimo.t || '')}</b>${e.ultimo.quem ? ' — ' + esc(e.ultimo.quem) : ''}`);
+  if (Object.keys(e).length) partes.push(`<button class="mini" data-a="zerar" title="zera contagens, descansos e pausa">↺ zerar</button>`);
+  return partes.join('<br>');
 }
+function renderRoletas() {
+  $('listaRoletas').innerHTML = roletas.map(r => {
+    const gs = (r.gatilhos || []).map(g => `${NOMES_EV[g.evento] || g.evento}${['follow', 'sub'].includes(g.evento) ? '' : ' ≥ ' + g.minimo}`).join(', ');
+    return `<div class="rol" data-id="${r.id}"><canvas width="220" height="220"></canvas>
+    <div style="flex:1;min-width:0"><b style="font-size:15px">🎡 ${esc(r.nome)}</b><div class="sub">${(r.itens || []).length} itens • ${gs ? 'gira sozinha com: ' + gs : 'só mods giram'}${r.bits ? ` • chat: <code>Cheer${r.bits} ${slugN(r.nome)}</code>` : ''}</div>
+    <div class="rolEst">${rolEstado(r)}</div>
+    <div class="linha" style="margin-top:8px"><button class="pri mini" data-a="fila">▶ girar (fila)</button><button class="mini" data-a="agora">⚡ girar agora</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑</button></div></div></div>`;
+  }).join('') || '<p class="sub">Nenhuma roleta ainda. Crie no formulário acima.</p>';
+  $('listaRoletas').querySelectorAll('.rol').forEach(el => {
+    const r = roletas.find(x => x.id === el.dataset.id); if (!r) return;
+    const d = (r.estado && r.estado.descanso) || {};
+    desenharRoda(el.querySelector('canvas'), r.itens || [], new Set(Object.keys(d).filter(k => d[k] > 0).map(Number)));
+  });
+}
+setInterval(() => { if (roletas.some(r => r.estado && r.estado.pausa_ate)) renderRoletas(); }, 30000);
 $('listaRoletas').onclick = async ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.rol')?.dataset.id; if (!a || !id) return;
   const r = roletas.find(x => x.id === id); if (!r) return;
   if (a === 'fila' || a === 'agora') {
     await rpc('meme_roleta_girar', { p_id: id, p_agora: a === 'agora' });
     toast(overlayAberto() ? '🎡 ' + r.nome + (a === 'agora' ? ' girando!' : ' entrou na fila') : '⚠️ O overlay do OBS está fechado: a roleta não vai aparecer.');
+    await recarregar('meme_roletas');
+  }
+  if (['liberar', 'pendente', 'zerar'].includes(a)) {
+    if (a === 'zerar' && !confirm('Zerar contagens, descansos e pausa desta roleta?')) return;
+    const res = await rpc('meme_roleta_acao', { p_id: id, p_acao: a });
+    if (a === 'pendente' && res === 'nenhum') toast('Nenhum giro guardado.');
+    await recarregar('meme_roletas');
   }
   if (a === 'del') { if (!confirm(`Apagar a roleta "${r.nome}"?`)) return; await rpc('meme_roleta_del', { p_id: id }); await recarregar('meme_roletas'); }
   if (a === 'edit') {
-    rolEditando = id; $('rolNome').value = r.nome; $('rolItens').value = (r.itens || []).join('\n'); $('rolTam').value = r.tamanho || 600; $('rolBits').value = r.bits || '';
-    const pos = `${Math.round(r.x)},${Math.round(r.y)}`; $('rolPos').value = [...$('rolPos').options].some(o => o.value === pos) ? pos : '960,540';
-    $('rolTitulo').textContent = '✏️ Editando: ' + r.nome; $('rolCancelar').classList.remove('oculto'); desenharRoda($('rolPrev'), r.itens || []);
+    rolEditando = id; $('rolNome').value = r.nome; $('rolTam').value = r.tamanho || 600; rolPos.x = r.x ?? 960; rolPos.y = r.y ?? 540;
+    $('rolLista').innerHTML = ''; (r.itens || []).forEach(it => $('rolLista').appendChild(linhaItem(typeof it === 'object' ? it : { t: String(it) })));
+    let gs = r.gatilhos || []; if (!gs.length && r.bits) gs = [{ evento: 'bits', minimo: r.bits }];
+    rolPorGatilhos(gs);
+    const p = r.pausa || {}; $('rolIntervalo').value = p.intervalo_min || ''; $('rolPzEv').value = p.evento || 'tip'; $('rolPzValor').value = p.valor || ''; $('rolPzMin').value = p.minutos || '';
+    $('rolTitulo').textContent = '✏️ Editando: ' + r.nome; $('rolCancelar').classList.remove('oculto'); rolAtualizar();
     $('aba-roleta').scrollIntoView({ behavior: 'smooth' });
   }
 };
+limparRoleta();
 
 // ================= CONFIGURAÇÕES =================
 const opcoesAlertas = () => alertas().map(i => `<option value="${i.id}">${esc(i.nome)}</option>`).join('');
@@ -1093,19 +1249,25 @@ $('listaRegras').onclick = async ev => { const id = ev.target.dataset.r; if (!id
 async function montarWidgetSE() {
   let chave; try { chave = await rpc('meme_chave_eventos'); } catch { return; }
   $('seFields').value = '{}';
-  $('seJs').value = `// Widget "Painel de memes" - tip/sub/follow/raid (bits vêm pelo chat direto no overlay)
+  $('seJs').value = `// Widget "Painel de memes" - tip/sub/sub de presente/follow/raid/bits
+// (alertas por bits continuam vindo do chat no overlay; aqui os bits só servem para as roletas)
 const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
 const KEY = '${CFG.SUPABASE_KEY}';
 const CHAVE = '${chave}'; // NÃO mostre esta chave na live
-function enviar(evento, valor, usuario) {
+function enviar(evento, valor, usuario, texto) {
   fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
-    body: JSON.stringify({ p_chave: CHAVE, p_evento: evento, p_valor: valor, p_usuario: usuario }) }).catch(() => {});
+    body: JSON.stringify({ p_chave: CHAVE, p_evento: evento, p_valor: valor, p_usuario: usuario, p_texto: texto || null }) }).catch(() => {});
 }
 window.addEventListener('onEventReceived', function (obj) {
   const d = obj.detail || {}; const ev = d.event || {};
   switch (d.listener) {
     case 'tip-latest':        enviar('tip',    ev.amount || 0, ev.name); break;
-    case 'subscriber-latest': enviar('sub',    ev.amount || 1, ev.name); break;
+    case 'cheer-latest':      enviar('bits',   ev.amount || 0, ev.name, ev.message); break;
+    case 'subscriber-latest':
+      if (ev.isCommunityGift) break;                                         // cada sub do pacote: ignora (já contou no pacote)
+      if (ev.bulkGifted) { enviar('subgift', ev.amount || 1, ev.sender || ev.name); break; }  // pacote de presentes
+      if (ev.gifted)     { enviar('subgift', 1, ev.sender || ev.name); break; }               // 1 presente
+      enviar('sub', ev.amount || 1, ev.name); break;
     case 'follower-latest':   enviar('follow', 1,             ev.name); break;
     case 'raid-latest':       enviar('raid',   ev.amount || 0, ev.name); break;
   }

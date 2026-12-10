@@ -83,7 +83,7 @@ create table if not exists public.meme_gatilhos (
 -- regras de alertas (StreamElements): bits, tip, sub, follow, raid...
 create table if not exists public.meme_regras (
   id          uuid primary key default gen_random_uuid(),
-  evento      text not null check (evento in ('bits','tip','sub','follow','raid','resgate')),
+  evento      text not null check (evento in ('bits','tip','sub','subgift','follow','raid','resgate')),
   minimo      numeric not null default 1,
   item_id     uuid not null references public.meme_itens(id) on delete cascade,
   duracao_seg int not null default 8 check (duracao_seg between 1 and 600),
@@ -830,6 +830,216 @@ revoke all on function public.meme_item_set(text, uuid, jsonb), public.meme_role
   public.meme_roleta_del(text, uuid), public.meme_roleta_girar(text, uuid, boolean) from public;
 grant execute on function public.meme_item_set(text, uuid, jsonb), public.meme_roleta_salvar(text, uuid, jsonb),
   public.meme_roleta_del(text, uuid), public.meme_roleta_girar(text, uuid, boolean) to anon, authenticated;
+
+-- ---------- ROLETA v2 (gatilhos, pausa, limites, chance) ----------
+-- ===== ROLETA v2: gatilhos, pausas, chance e descanso por item (10/12) =====
+alter table public.meme_roletas add column if not exists gatilhos jsonb not null default '[]'::jsonb;  -- [{evento, minimo}]
+alter table public.meme_roletas add column if not exists pausa    jsonb not null default '{}'::jsonb;  -- {intervalo_min, evento, valor, minutos}
+alter table public.meme_roletas add column if not exists estado   jsonb not null default '{}'::jsonb;  -- {contagem, descanso, pausa_ate, pendentes, ultimo}
+
+create or replace function public.meme__slug(t text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(lower(translate(coalesce(t,''), 'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç', 'AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc')), '[^a-z0-9]', '', 'g')
+$$;
+
+-- sorteia o item no servidor (respeita chance, descanso e pausa) e manda o overlay girar até ele
+create or replace function public.meme__roleta_sortear(p_id uuid, p_quem text, p_manual boolean, p_agora boolean, p_evento text, p_valor numeric)
+returns text language plpgsql security definer set search_path = '' as $$
+declare r public.meme_roletas; est jsonb; n int; i int; it jsonb; peso numeric; total numeric := 0; pesos numeric[] := '{}';
+  x numeric; g int := 0; desc_i int; cont int; lim int; rod int; pz jsonb; ate timestamptz; txt text;
+begin
+  select * into r from public.meme_roletas where id = p_id for update;
+  if r.id is null then return 'sem roleta'; end if;
+  est := coalesce(r.estado, '{}'::jsonb);
+  n := jsonb_array_length(r.itens);
+  if n < 2 then return 'poucos itens'; end if;
+  -- em pausa: giro automático fica guardado
+  if not p_manual and (est->>'pausa_ate') is not null and (est->>'pausa_ate')::timestamptz > now() then
+    est := jsonb_set(est, '{pendentes}', to_jsonb(coalesce((est->>'pendentes')::int, 0) + 1));
+    update public.meme_roletas set estado = est where id = p_id;
+    perform public.meme__log(coalesce(p_quem,'?'), 'roleta em pausa: giro guardado', r.nome);
+    return 'pausa';
+  end if;
+  for i in 0..n-1 loop
+    it := r.itens->i;
+    peso := case when jsonb_typeof(it) = 'object' then coalesce((it->>'peso')::numeric, 1) else 1 end;
+    if coalesce((est->'descanso'->>i::text)::int, 0) > 0 then peso := 0; end if;
+    pesos := pesos || greatest(peso, 0); total := total + greatest(peso, 0);
+  end loop;
+  if total <= 0 then pesos := array_fill(1::numeric, array[n]); total := n; end if;
+  x := random() * total;
+  for i in 1..n loop
+    x := x - pesos[i];
+    if x < 0 then g := i - 1; exit; end if;
+    g := i - 1;
+  end loop;
+  -- rodada passou: quem está descansando perde 1
+  for i in 0..n-1 loop
+    desc_i := coalesce((est->'descanso'->>i::text)::int, 0);
+    if desc_i > 0 then est := jsonb_set(est, array['descanso', i::text], to_jsonb(desc_i - 1), true); end if;
+  end loop;
+  if est->'descanso' is null then est := est || '{"descanso":{}}'; end if;
+  if est->'contagem' is null then est := est || '{"contagem":{}}'; end if;
+  it := r.itens->g;
+  txt := case when jsonb_typeof(it) = 'object' then it->>'t' else it #>> '{}' end;
+  cont := coalesce((est->'contagem'->>g::text)::int, 0) + 1;
+  lim := case when jsonb_typeof(it) = 'object' then coalesce((it->>'limite')::int, 0) else 0 end;
+  rod := case when jsonb_typeof(it) = 'object' then coalesce((it->>'descanso')::int, 0) else 0 end;
+  if lim > 0 and cont >= lim and rod > 0 then
+    est := jsonb_set(est, array['descanso', g::text], to_jsonb(rod), true);
+    cont := 0;
+  end if;
+  est := jsonb_set(est, array['contagem', g::text], to_jsonb(cont), true);
+  -- pausas
+  pz := coalesce(r.pausa, '{}'::jsonb);
+  ate := null;
+  if not p_manual and coalesce((pz->>'intervalo_min')::numeric, 0) > 0 then
+    ate := now() + make_interval(secs => (pz->>'intervalo_min')::numeric * 60);
+  end if;
+  if coalesce((pz->>'minutos')::numeric, 0) > 0 and coalesce((pz->>'valor')::numeric, 0) > 0
+     and p_evento is not null and (pz->>'evento' = p_evento or pz->>'evento' = 'qualquer')
+     and coalesce(p_valor, 0) >= (pz->>'valor')::numeric then
+    ate := greatest(coalesce(ate, now()), now() + make_interval(secs => (pz->>'minutos')::numeric * 60));
+  end if;
+  if ate is not null then est := jsonb_set(est, '{pausa_ate}', to_jsonb(ate)); end if;
+  est := jsonb_set(est, '{ultimo}', jsonb_build_object('i', g, 't', txt, 'quem', p_quem, 'quando', now()));
+  update public.meme_roletas set estado = est where id = p_id;
+  insert into public.meme_comandos (acao, quem, extra) values ('roleta', p_quem, jsonb_build_object('roleta', r.id, 'agora', coalesce(p_agora, false), 'ganhador', g));
+  perform public.meme__log(coalesce(p_quem,'?'), 'roleta ' || r.nome || ' →', txt);
+  return txt;
+end $$;
+
+drop function if exists public.meme_roleta_girar(text, uuid, boolean);
+create or replace function public.meme_roleta_girar(p_token text, p_id uuid, p_agora boolean default false) returns text
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  return public.meme__roleta_sortear(p_id, m.nome, true, p_agora, null, null);
+end $$;
+
+-- liberar pausa / girar um pendente / zerar contagens e descansos
+create or replace function public.meme_roleta_acao(p_token text, p_id uuid, p_acao text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_roletas; est jsonb;
+begin
+  select * into r from public.meme_roletas where id = p_id;
+  if r.id is null then raise exception 'Roleta não encontrada'; end if;
+  est := coalesce(r.estado, '{}'::jsonb);
+  if p_acao = 'liberar' then
+    update public.meme_roletas set estado = est - 'pausa_ate' where id = p_id;
+    perform public.meme__log(m.nome, 'liberou a pausa da roleta', r.nome); return 'ok';
+  elsif p_acao = 'pendente' then
+    if coalesce((est->>'pendentes')::int, 0) < 1 then return 'nenhum'; end if;
+    update public.meme_roletas set estado = jsonb_set(est, '{pendentes}', to_jsonb((est->>'pendentes')::int - 1)) where id = p_id;
+    return public.meme__roleta_sortear(p_id, m.nome || ' (guardado)', true, false, null, null);
+  elsif p_acao = 'zerar' then
+    update public.meme_roletas set estado = '{}'::jsonb where id = p_id;
+    perform public.meme__log(m.nome, 'zerou contagens da roleta', r.nome); return 'ok';
+  end if;
+  raise exception 'ação inválida';
+end $$;
+
+drop function if exists public.meme_roleta_salvar(text, uuid, jsonb);
+create or replace function public.meme_roleta_salvar(p_token text, p_id uuid, p jsonb) returns public.meme_roletas
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_roletas; its jsonb; gs jsonb; pz jsonb;
+begin
+  its := coalesce(p->'itens', '[]'::jsonb);
+  if jsonb_typeof(its) <> 'array' or jsonb_array_length(its) < 2 then raise exception 'A roleta precisa de pelo menos 2 itens'; end if;
+  if jsonb_array_length(its) > 40 then raise exception 'Máximo de 40 itens'; end if;
+  gs := coalesce(p->'gatilhos', '[]'::jsonb); if jsonb_typeof(gs) <> 'array' then gs := '[]'; end if;
+  pz := coalesce(p->'pausa', '{}'::jsonb); if jsonb_typeof(pz) <> 'object' then pz := '{}'; end if;
+  if p_id is null then
+    insert into public.meme_roletas (nome, itens, x, y, tamanho, bits, gatilhos, pausa, criado_por)
+    values (left(coalesce(nullif(trim(p->>'nome'),''),'Roleta'),40), its, coalesce((p->>'x')::real,960), coalesce((p->>'y')::real,540),
+            greatest(200, least(1080, coalesce((p->>'tamanho')::real,600))), null, gs, pz, m.nome)
+    returning * into r;
+    perform public.meme__log(m.nome, 'criou roleta', r.nome);
+  else
+    update public.meme_roletas set nome = left(coalesce(nullif(trim(p->>'nome'),''),nome),40), itens = its,
+      x = coalesce((p->>'x')::real, x), y = coalesce((p->>'y')::real, y),
+      tamanho = greatest(200, least(1080, coalesce((p->>'tamanho')::real, tamanho))),
+      gatilhos = gs, pausa = pz,
+      bits = (select (g->>'minimo')::int from jsonb_array_elements(gs) g where g->>'evento' = 'bits' limit 1)
+    where id = p_id returning * into r;
+    perform public.meme__log(m.nome, 'editou roleta', r.nome);
+  end if;
+  update public.meme_roletas set bits = (select (g->>'minimo')::int from jsonb_array_elements(gs) g where g->>'evento' = 'bits' limit 1) where id = r.id
+    returning * into r;
+  return r;
+end $$;
+
+-- eventos (StreamElements): regras de alerta + roletas
+drop function if exists public.meme_evento(text, text, numeric, text);
+create or replace function public.meme_evento(p_chave text, p_evento text, p_valor numeric default 1, p_usuario text default null, p_texto text default null) returns text
+language plpgsql security definer set search_path = '' as $$
+declare rg public.meme_regras; ro public.meme_roletas; quem text := coalesce(left(p_usuario,40),'?'); res text := ''; v numeric := coalesce(p_valor, 1);
+  palavra text; alvo uuid;
+begin
+  if not exists (select 1 from public.meme_segredo where id = 1 and chave_eventos = p_chave) then
+    perform pg_sleep(1); raise exception 'chave inválida';
+  end if;
+  -- alertas por regra (bits ficam com o overlay, que lê o chat)
+  if p_evento <> 'bits' then
+    select * into rg from public.meme_regras
+     where ativo and evento = p_evento and minimo <= v order by minimo desc limit 1;
+    if rg.id is not null then
+      insert into public.meme_comandos (item_id, acao, segundos, quem)
+      values (rg.item_id, 'pulso', rg.duracao_seg, quem || ' (' || p_evento || ')');
+      perform public.meme__log(quem, p_evento || ' ' || v, (select nome from public.meme_itens where id = rg.item_id));
+      res := 'alerta';
+    end if;
+  end if;
+  -- roleta: bits com o nome da roleta na mensagem tem prioridade
+  if p_evento = 'bits' and p_texto is not null then
+    for palavra in select public.meme__slug(w) from regexp_split_to_table(p_texto, '\s+') w loop
+      continue when length(palavra) < 3 or palavra ~ '^[a-z]+[0-9]+$';
+      select r.id into alvo from public.meme_roletas r, jsonb_array_elements(r.gatilhos) g
+       where g->>'evento' = 'bits' and coalesce((g->>'minimo')::numeric,0) <= v
+         and (public.meme__slug(r.nome) = palavra or public.meme__slug(r.nome) like palavra || '%') limit 1;
+      exit when alvo is not null;
+      -- a pessoa escolheu um alerta pelo nome: o overlay cuida, não gira roleta
+      if exists (select 1 from public.meme_itens where alerta and bits is not null and bits <= v and public.meme__slug(nome) = palavra) then
+        return case when res = '' then 'alerta pelo chat' else res end;
+      end if;
+    end loop;
+  end if;
+  if alvo is null then
+    select r.id into alvo from public.meme_roletas r, jsonb_array_elements(r.gatilhos) g
+     where g->>'evento' = p_evento and coalesce((g->>'minimo')::numeric,0) <= v
+     order by coalesce((g->>'minimo')::numeric,0) desc limit 1;
+  end if;
+  if alvo is not null then
+    res := res || ' roleta: ' || public.meme__roleta_sortear(alvo, quem || ' (' || p_evento || ' ' || v || ')', false, false, p_evento, v);
+  end if;
+  -- pausas por valor (ex.: Pix de R$80 ou mais pausa por 20 min) valem para todas as roletas configuradas
+  update public.meme_roletas r
+     set estado = jsonb_set(coalesce(r.estado, '{}'::jsonb), '{pausa_ate}',
+           to_jsonb(greatest(coalesce((r.estado->>'pausa_ate')::timestamptz, now()), now() + make_interval(secs => (r.pausa->>'minutos')::numeric * 60))))
+   where coalesce((r.pausa->>'minutos')::numeric, 0) > 0 and coalesce((r.pausa->>'valor')::numeric, 0) > 0
+     and (r.pausa->>'evento' = p_evento or r.pausa->>'evento' = 'qualquer') and v >= (r.pausa->>'valor')::numeric;
+  if found then res := res || ' pausa'; end if;
+  if res = '' then return 'sem regra'; end if;
+  return trim(res);
+end $$;
+
+alter table public.meme_regras drop constraint if exists meme_regras_evento_check;
+alter table public.meme_regras add constraint meme_regras_evento_check check (evento in ('bits','tip','sub','subgift','follow','raid','resgate'));
+
+
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'meme\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    if f not like 'meme\_\_%' then
+      execute format('grant execute on function %s to anon, authenticated', f);
+    end if;
+  end loop;
+end $$;
+
+
 
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$

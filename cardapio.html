@@ -45,7 +45,7 @@ async function carregar() {
   if (!data.length) { g.innerHTML = '<p class="sub">Nenhum meme à venda no momento.</p>'; return; }
   document.getElementById('ex').textContent = `Cheer${data[0].bits} ${slug(data[0].nome)}`;
   g.innerHTML = data.map(i => {
-    const midia = i.tipo === 'roleta' ? `<span class="som" title="${esc((i.itens || []).join(' • '))}">🎡</span>`
+    const midia = i.tipo === 'roleta' ? `<span class="som" title="${esc((i.itens || []).map(x => x && typeof x === 'object' ? x.t : x).join(' • '))}">🎡</span>`
       : i.tipo === 'som' ? '<span class="som">🔊</span>'
       : i.tipo === 'video' ? `<video src="${esc(i.url)}" muted loop autoplay playsinline></video>` : `<img src="${esc(i.url)}" loading="lazy" alt="">`;
     const cmd = `Cheer${i.bits} ${slug(i.nome)}`;

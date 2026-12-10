@@ -203,7 +203,7 @@ function proximo() {
     const e = fila.shift();
     if (e.roleta) {
       const r = roletas.get(e.roleta); if (!r) continue;
-      const dur = girarRoleta(r, e.quem);
+      const dur = girarRoleta(r, e.quem, e.ganhador);
       atual = { ...e, seg: dur, fim: Date.now() + dur * 1000 };
       filaTimer = setTimeout(proximo, dur * 1000 + 600);
       break;
@@ -246,7 +246,7 @@ setInterval(publicarFila, 3000);
 function comando(c) {
   const it = itens.get(c.item_id);
   if (c.acao === 'parar_tudo') { fila = []; atual = null; clearTimeout(filaTimer); pararRoleta(); pararTudo(); publicarFila(); return; }
-  if (c.acao === 'roleta') { const r = roletas.get(c.extra && c.extra.roleta); if (r) enfileirarRoleta(r, c.quem, c.extra && c.extra.agora); return; }
+  if (c.acao === 'roleta') { const r = roletas.get(c.extra && c.extra.roleta); if (r) enfileirarRoleta(r, c.quem, c.extra && c.extra.agora, c.extra && c.extra.ganhador); return; }
   if (c.acao === 'limpar_fila') return limparFila();
   if (c.acao === 'pular') return pularAtual();
   if (c.acao === 'cancelar') { fila = fila.filter(f => f.id !== c.segundos); publicarFila(); return; }
@@ -264,39 +264,44 @@ function comando(c) {
 const roletas = new Map();
 let roletaEl = null, roletaTimer = null;
 const corRoleta = (i, n) => `hsl(${Math.round(i * 360 / n)}, 80%, 52%)`;
-function desenharRoda(canvas, itensR) {
+const textoItem = it => (it && typeof it === 'object') ? String(it.t || '') : String(it ?? '');
+function desenharRoda(canvas, itensR, dormindo = new Set()) {
   const n = itensR.length, W = canvas.width, c = W / 2, raio = c - 6, a = 2 * Math.PI / n, g = canvas.getContext('2d');
   g.clearRect(0, 0, W, W);
   for (let i = 0; i < n; i++) {
     const ini = -Math.PI / 2 + i * a;
     g.beginPath(); g.moveTo(c, c); g.arc(c, c, raio, ini, ini + a); g.closePath();
-    g.fillStyle = corRoleta(i, n); g.fill(); g.lineWidth = 3; g.strokeStyle = '#111'; g.stroke();
+    g.fillStyle = dormindo.has(i) ? '#555' : corRoleta(i, n); g.fill(); g.lineWidth = 3; g.strokeStyle = '#111'; g.stroke();
     g.save(); g.translate(c, c); g.rotate(ini + a / 2);
     const fs = Math.max(14, Math.min(W / 16, (raio * a) * 0.55));
     g.font = `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
     g.lineWidth = Math.max(3, fs / 6); g.strokeStyle = '#000'; g.fillStyle = '#fff';
-    const t = String(itensR[i]).slice(0, 18);
+    const t = (dormindo.has(i) ? '💤 ' : '') + String(itensR[i]).slice(0, 18);
     g.strokeText(t, raio - 16, 0); g.fillText(t, raio - 16, 0); g.restore();
   }
   g.beginPath(); g.arc(c, c, raio * 0.09, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke();
 }
 function pararRoleta() { clearTimeout(roletaTimer); if (roletaEl) { roletaEl.remove(); roletaEl = null; } }
-function enfileirarRoleta(r, quem, agora = false) {
-  if (agora || modoFila() === 'juntos') { girarRoleta(r, quem); publicarFila(); return; }
-  fila.push({ id: ++filaSeq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: quem || '' });
+function enfileirarRoleta(r, quem, agora = false, ganhador = null) {
+  if (agora || modoFila() === 'juntos') { girarRoleta(r, quem, ganhador); publicarFila(); return; }
+  fila.push({ id: ++filaSeq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: quem || '', ganhador });
   proximo();
 }
 // gira 2 a 3 s e para num item sorteado; o resultado fica 4,5 s na tela. Devolve a duração total (s).
-function girarRoleta(r, quem) {
+// O item é sorteado no servidor (chance, limite e descanso) e chega em 'ganhador'.
+function girarRoleta(r, quem, ganhadorServ = null) {
   pararRoleta();
-  const itensR = (r.itens || []).map(String).filter(Boolean); if (itensR.length < 2) return 0;
-  const n = itensR.length, ganhador = Math.floor(Math.random() * n), passo = 360 / n;
+  const itensR = (r.itens || []).map(textoItem); if (itensR.length < 2) return 0;
+  const n = itensR.length, passo = 360 / n;
+  const ganhador = Number.isInteger(ganhadorServ) && ganhadorServ >= 0 && ganhadorServ < n ? ganhadorServ : Math.floor(Math.random() * n);
+  const desc = (r.estado && r.estado.descanso) || {};
+  const dormindo = new Set(Object.keys(desc).filter(k => desc[k] > 0 && +k !== ganhador).map(Number));
   const centro = (ganhador + 0.5) * passo, folga = (Math.random() - 0.5) * passo * 0.7;
   const voltas = 4 + Math.floor(Math.random() * 3), giro = voltas * 360 + (360 - centro) + folga;
   const durMs = 2000 + Math.random() * 1000, tam = Math.max(200, Math.min(1080, r.tamanho || 600));
   const box = document.createElement('div'); box.className = 'roleta';
   box.style.left = (r.x ?? 960) + 'px'; box.style.top = (r.y ?? 540) + 'px'; box.style.width = tam + 'px'; box.style.height = tam + 'px';
-  const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(tam); desenharRoda(cv, itensR);
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(tam); desenharRoda(cv, itensR, dormindo);
   const seta = document.createElement('div'); seta.className = 'seta';
   box.append(cv, seta); document.body.appendChild(box); roletaEl = box;
   cv.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${giro}deg)` }],
@@ -406,12 +411,14 @@ function twMensagem(linha) {
     const limpo = texto.replace(/\b[A-Za-z]+\d+\b/g, ' ').trim();
     let it = null;
     const tentativas = [limpo, ...limpo.split(/\s+/)];
-    for (const t of tentativas) {   // roleta com preço: "Cheer100 roleta" / nome da roleta
+    // Roletas com bits são giradas pelo servidor (widget do StreamElements manda o cheer). Aqui só não atrapalha.
+    const rolBits = [...roletas.values()].filter(x => x.bits && x.bits <= n);
+    for (const t of tentativas) {
       const alvo = slug(t); if (!alvo) continue;
-      const r = [...roletas.values()].find(x => x.bits && x.bits <= n && (slug(x.nome) === alvo || (alvo.length >= 3 && slug(x.nome).startsWith(alvo))));
-      if (r) { console.log('bits roleta:', quem, n, r.nome); enfileirarRoleta(r, quem + ' (' + n + ' bits)'); return; }
+      if (rolBits.some(x => slug(x.nome) === alvo || (alvo.length >= 3 && slug(x.nome).startsWith(alvo)))) { console.log('bits roleta (servidor):', quem, n); return; }
     }
     for (const t of tentativas) { const c = acharMeme(t); if (c && c.bits && c.bits <= n) { it = c; break; } }
+    if (!it && rolBits.length) { console.log('bits → roleta (servidor):', quem, n); return; }
     if (!it) {
       const r = regrasBits.filter(x => x.ativo && x.evento === 'bits' && Number(x.minimo) <= n).sort((a, b) => b.minimo - a.minimo)[0];
       if (r) it = itens.get(r.item_id);
