@@ -85,6 +85,9 @@
   #tour #tourBloq { position:fixed; inset:0; z-index:20000; }
   #tourFoco { position:fixed; z-index:20001; border:3px solid #ffd166; border-radius:10px; box-shadow:0 0 0 9999px rgba(0,0,0,.68); pointer-events:none; transition:all .25s; }
   #tourBalao { position:fixed; z-index:20002; width:460px; max-width:calc(100vw - 20px); background:#1a1630; border:2px solid #ffd166; border-radius:16px; padding:20px 22px; box-shadow:0 10px 40px #000c; line-height:1.4; font-size:18px; }
+  #tourOnde { font-size:14px; font-weight:700; color:#1a1630; background:#ffd166; display:inline-block; padding:3px 10px; border-radius:20px; margin-bottom:8px; }
+  #tourOnde:empty { display:none; }
+  #tourBalao.capa { border-color:#ff4fa3; }
   #tourBalao .tTopo { display:flex; align-items:center; gap:12px; }
   #tourIc { font-size:40px; line-height:1; }
   #tourTit { font-size:24px; color:#ffd166; }
@@ -458,6 +461,7 @@
   <div id="tourBloq"></div>
   <div id="tourFoco"></div>
   <div id="tourBalao">
+    <div id="tourOnde"></div>
     <div class="tTopo"><span id="tourIc"></span><b id="tourTit"></b></div>
     <div id="tourTxt"></div>
     <div id="tourN"></div>
@@ -577,7 +581,7 @@ async function iniciar() {
   if (ehDono()) { carregarTwitch(); montarWidgetSE(); mostrarLinks(); }
   renderComo();
   let viu = !!eu.tour; try { viu = viu || localStorage.getItem('meme_tour_' + meuNome) === '1'; } catch {}
-  if (!viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
+  if (TOUR_SEMPRE || !viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
 }
 
 // ---------------- estado ----------------
@@ -1252,26 +1256,41 @@ const cardDe = txt => () => [...document.querySelectorAll('h2')].find(h => h.tex
 const elId = id => () => $(id);
 const perto = (id, sel) => () => $(id)?.closest(sel || 'div');
 // dono:true = só aparece para o dono • mod:true = só para mod
+// Passos "capa" (capa:true) avisam que o tour vai entrar numa aba e o que tem nela.
+const ABA_NOME = { vivo: '🎮 Ao vivo', arquivos: '📁 Arquivos', alertas: '🎬 Alertas', roleta: '🎡 Roleta', dono: '⚙️ Configurações', ajuda: '❓ Como funciona' };
+const abaBt = n => () => document.querySelector(`nav.abas button[data-aba="${n}"]`);
 const TOUR = [
-  { ic: '👋', titulo: 'Bem-vindo!', itens: ['Um passeio rápido pelo painel', 'Use <b>Próximo</b> e <b>Voltar</b>', 'Rever depois: botão <b>🧭 tour</b>'] },
-  { ic: '🗂️', alvo: () => document.querySelector('nav.abas'), titulo: 'As abas', itens: ['<b>🎮 Ao vivo</b> → usar na live', '<b>🎬 Alertas</b> → montar alertas', '<b>📁 Arquivos</b> → enviar imagens e sons', '<b>🎡 Roleta</b> → roleta de prêmios'], donoItens: ['<b>⚙️ Configurações</b> → só você vê'] },
+  { ic: '👋', titulo: 'Bem-vindo!', itens: ['Um passeio rápido pelo painel', 'Vamos passar <b>aba por aba</b>', 'Use <b>Próximo</b> e <b>Voltar</b>', 'Rever depois: botão <b>🧭 tour</b>'] },
+  { ic: '🗂️', alvo: () => document.querySelector('nav.abas'), titulo: 'O painel tem abas', itens: ['Cada aba é uma parte do painel', 'Clique no nome para trocar', 'Agora vamos ver uma de cada vez 👇'] },
+
+  { capa: true, ic: '🎮', aba: 'vivo', alvo: abaBt('vivo'), titulo: 'Aba Ao vivo', itens: ['É onde você <b>trabalha durante a live</b>', 'Aqui você vai ver:', '⚡ disparar alertas • 🎞️ fila', '📺 tela da live • ⛔ emergência'] },
   { ic: '⚡', aba: 'vivo', alvo: () => $('botoesVivo')?.closest('.card'), titulo: 'Disparar alerta', itens: ['<b>▶ fila</b> → espera a vez', '<b>⚡ agora</b> → toca na hora', '<b>📌</b> → fica fixo • <b>⏹</b> → tira da tela'] },
   { ic: '🎞️', aba: 'vivo', alvo: () => $('modoFila')?.closest('.card'), titulo: 'Fila da live', itens: ['Mostra o que está tocando e o que vem depois', '<b>● NA LIVE AGORA</b> = o que aparece de verdade', '<b>🎧 ouvir aqui</b> → escuta no fone'] },
   { ic: '📺', aba: 'vivo', alvo: () => $('palco')?.closest('.card'), titulo: 'Tela da live', itens: ['Escolha o alerta em <b>Posicionar</b>', 'Arraste para mover', 'Roda do mouse → tamanho'] },
-  { ic: '⛔', aba: 'vivo', alvo: elId('btPanico'), titulo: 'Emergência', itens: ['<b>ESCONDER TUDO</b> → limpa a tela e a fila', '<b>TRAZER DE VOLTA</b> → desfaz'] },
+  { ic: '⛔', aba: 'vivo', alvo: elId('btPanico'), titulo: 'Emergência', itens: ['Fica no topo, aparece em todas as abas', '<b>ESCONDER TUDO</b> → limpa a tela e a fila', '<b>TRAZER DE VOLTA</b> → desfaz'] },
+
+  { capa: true, ic: '📁', aba: 'arquivos', alvo: abaBt('arquivos'), titulo: 'Aba Arquivos', itens: ['É o <b>depósito</b> de imagens, GIFs, vídeos e sons', 'Aqui você vai:', '📤 enviar arquivos • ✂️ tirar o fundo', '🗑 apagar o que não usa'] },
   { ic: '📤', aba: 'arquivos', alvo: elId('drop'), titulo: 'Enviar arquivos', itens: ['Arraste imagens, GIFs e sons aqui', '<b>O fundo da imagem sai sozinho</b> ✂️', 'Até 15 MB cada'] },
-  { ic: '🖼️', aba: 'arquivos', alvo: () => $('galImg')?.closest('.duas'), titulo: 'Seus arquivos', itens: ['▶ ouvir • ✂️ recortar • 🗑 apagar', 'Depois junte tudo em <b>🎬 Alertas</b>'] },
-  { ic: '🎬', aba: 'alertas', alvo: () => $('faNome')?.closest('.card'), titulo: 'Criar um alerta', itens: ['1. Nome curto (ex.: <b>susto1</b>)', '2. Clique na imagem + escolha o som', '3. Tempo <b>automático</b> = duração do áudio', '4. <b>💾 Salvar</b>'] },
+  { ic: '🖼️', aba: 'arquivos', alvo: () => $('galImg')?.closest('.duas'), titulo: 'Seus arquivos', itens: ['▶ ouvir • ✂️ recortar • 🗑 apagar', 'Arquivo sozinho <b>não</b> vai para a live', 'Próxima aba: juntar imagem + som 👉'] },
+
+  { capa: true, ic: '🎬', aba: 'alertas', alvo: abaBt('alertas'), titulo: 'Aba Alertas', itens: ['Aqui você <b>monta o alerta</b>: imagem + som', 'Aqui você vai ver:', '🎬 criar alerta • 💬 texto', '🧲 seguir o rosto • 💎 preço em bits'] },
+  { ic: '🎬', aba: 'alertas', alvo: () => $('faNome')?.closest('.card'), titulo: 'Criar um alerta', itens: ['Nome curto (ex.: <b>susto1</b>)', 'Clique na imagem + escolha o som', 'Tempo <b>automático</b> = duração do áudio', '<b>💾 Salvar</b>'] },
   { ic: '💬', aba: 'alertas', alvo: perto('faTxt', 'div'), titulo: 'Texto no alerta', itens: ['Escreva o texto', 'Escolha cor, tamanho e posição'] },
   { ic: '🧲', aba: 'alertas', alvo: () => $('faIma')?.closest('div'), titulo: 'Imagem que segue o rosto', itens: ['Marque <b>Seguir rosto</b>', '<b>📷 testar com a minha câmera</b>', 'Arraste a imagem até o ponto certo'] },
   { ic: '💎', aba: 'alertas', alvo: perto('faBits', 'div'), titulo: 'Preço em bits', itens: ['Público manda <b>Cheer100 susto1</b>', 'Vazio = só mods disparam'] },
-  { ic: '🎡', aba: 'roleta', alvo: () => $('rolLista')?.closest('.card'), titulo: 'Roleta', itens: ['Adicione os itens (cores automáticas)', '<b>▶ girar</b> ou <b>⚡ girar agora</b>'], donoItens: ['Chance, limite, gatilhos e pausas: só você'], modItens: ['Mod adiciona e tira itens'] },
+
+  { capa: true, ic: '🎡', aba: 'roleta', alvo: abaBt('roleta'), titulo: 'Aba Roleta', itens: ['Roleta de prêmios que aparece na live', 'Aqui você vai:', '➕ criar a roleta • ▶ girar'], donoItens: ['🎯 chances, gatilhos e pausas'] },
+  { ic: '🎡', aba: 'roleta', alvo: () => $('rolLista')?.closest('.card'), titulo: 'Criar a roleta', itens: ['Adicione os itens (cores automáticas)', '<b>▶ girar</b> ou <b>⚡ girar agora</b>'], donoItens: ['Chance, limite, gatilhos e pausas: só você'], modItens: ['Mod adiciona e tira itens'] },
   { ic: '📍', aba: 'roleta', alvo: elId('rolPalco'), dono: true, titulo: 'Lugar da roleta', itens: ['Arraste para posicionar', 'Bolinha verde → tamanho'] },
+
+  { capa: true, dono: true, ic: '⚙️', aba: 'dono', alvo: abaBt('dono'), titulo: 'Aba Configurações', itens: ['<b>Só o dono</b> vê esta aba', 'Aqui você vai:', '🟣 ligar a Twitch • 💰 Pix/sub/follow', '⏰ automáticos • 👥 mods • 🔗 links'] },
   { ic: '🟣', aba: 'dono', dono: true, alvo: elId('cardTwitch'), titulo: 'Twitch (bits)', itens: ['Digite o canal', 'Marque <b>Ligado</b> e <b>Bits</b>', '<b>Salvar</b>'] },
   { ic: '💰', aba: 'dono', dono: true, alvo: elId('cardRegras'), titulo: 'Pix, sub, follow, raid', itens: ['Crie a regra (ex.: sub → festa)', 'Copie o <b>código do widget</b>', 'Cole no <b>StreamElements</b> (Custom widget)'] },
   { ic: '⏰', aba: 'dono', dono: true, alvo: cardDe('Automáticos'), titulo: 'Automáticos', itens: ['Um alerta a cada X minutos'] },
   { ic: '👥', aba: 'dono', dono: true, alvo: cardDe('Moderadores'), titulo: 'Moderadores', itens: ['Nome → <b>gerar código</b> → <b>Liberar</b>', 'Mande o link, o nome e o código'] },
   { ic: '🔗', aba: 'dono', dono: true, alvo: cardDe('Links'), titulo: 'Links', itens: ['<b>Overlay</b> → OBS (Navegador 1920x1080)', '<b>Painel</b> → você e os mods', '<b>Cardápio</b> → público'] },
+
+  { capa: true, ic: '❓', aba: 'ajuda', alvo: abaBt('ajuda'), titulo: 'Aba Como funciona', itens: ['Sua <b>ajuda</b> quando esquecer algo', 'Tem busca e passo a passo'] },
   { ic: '🔎', aba: 'ajuda', alvo: elId('comoBusca'), titulo: 'Ficou com dúvida?', itens: ['Digite o que quer fazer', 'Clique em <b>👉 me mostra</b>', 'Pronto! 🎉'] }
 ];
 const COMO = [
@@ -1300,6 +1319,9 @@ const COMO = [
   { q: 'Alerta automático de tempos em tempos', dono: true, p: ['⚙️ Configurações → ⏰ Automáticos.', 'Escolha o alerta, a cada X min, Criar.'], aba: 'dono', alvo: 'gItem' },
   { q: 'Colocar o overlay no OBS', dono: true, p: ['⚙️ Configurações → 🔗 Links → copie o link do overlay.', 'OBS → + → Navegador → cole o link, 1920 x 1080.', 'Para o 🧲: abra o OBS com --enable-media-stream --use-fake-ui-for-media-stream no atalho.'], aba: 'dono', alvo: 'lnkOverlay' }
 ];
+// TOUR_SEMPRE = true → o tour abre toda vez que alguém entra (fase de testes).
+// Quando terminar os testes: mude para false e zere meme_mods.tour_em (todos veem 1 última vez).
+var TOUR_SEMPRE = true;
 let tourPassos = [], tourI = 0;
 function tourMontar() {
   return TOUR.filter(s => !(s.dono && !ehDono()) && !(s.mod && ehDono())).map(s => ({ ...s, itens: [...s.itens, ...(ehDono() ? (s.donoItens || []) : (s.modItens || []))] }));
@@ -1314,6 +1336,9 @@ function tourFechar(fim) {
 function tourMostrar() {
   const s = tourPassos[tourI]; if (!s) return tourFechar(true);
   if (s.aba) abrirAba(s.aba);
+  $('tourOnde').textContent = s.aba ? (s.capa ? '➡️ Mudando para a aba ' : '📍 Você está na aba ') + ABA_NOME[s.aba] : '';
+  $('tourBalao').classList.toggle('capa', !!s.capa);
+  if (s.capa) { const b = s.alvo && s.alvo(); if (b) { b.classList.remove('piscar'); void b.offsetWidth; b.classList.add('piscar'); } }
   $('tourIc').textContent = s.ic || '✨'; $('tourTit').innerHTML = s.titulo;
   $('tourTxt').innerHTML = '<ul>' + s.itens.map(x => `<li>${x}</li>`).join('') + '</ul>';
   $('tourN').innerHTML = tourPassos.map((_, k) => `<i class="${k === tourI ? 'on' : k < tourI ? 'ja' : ''}"></i>`).join('');
