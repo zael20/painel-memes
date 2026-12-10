@@ -436,7 +436,7 @@ function montarGatilhos() {
   timersGatilho.forEach(clearInterval);
   timersGatilho = ativos.map(g => setInterval(() => {
     const it = itens.get(g.item_id);
-    if (it) enfileirar(it, it.duracao_seg || g.duracao_seg, 'automático');
+    if (it) { enfileirar(it, it.duracao_seg || g.duracao_seg, 'automático'); sb.rpc('meme_auto_log', { p_gatilho: g.id }).then(() => {}, () => {}); }
   }, g.a_cada_seg * 1000));
 }
 

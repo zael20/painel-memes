@@ -1567,6 +1567,21 @@ begin
   delete from public.meme_log where quando < now() - interval '365 days';
 end $$;
 
+
+-- ---------- patch11: registra os disparos automáticos no histórico ----------
+create or replace function public.meme_auto_log(p_gatilho uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare g public.meme_gatilhos; n text;
+begin
+  select * into g from public.meme_gatilhos where id = p_gatilho and ativo;
+  if g.id is null then return; end if;
+  n := (select nome from public.meme_itens where id = g.item_id);
+  -- 2 overlays abertos não contam em dobro
+  if exists (select 1 from public.meme_log where quem = 'automático' and detalhe is not distinct from n
+             and quando > now() - make_interval(secs => greatest(5, g.a_cada_seg * 0.5))) then return; end if;
+  perform public.meme__log('automático', 'automático', n);
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

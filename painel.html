@@ -478,7 +478,7 @@
       <div class="linha" style="gap:6px;flex-wrap:wrap">
         <button class="mini" data-per="hoje">Hoje</button><button class="mini" data-per="ontem">Ontem</button><button class="mini" data-per="7">7 dias</button><button class="mini" data-per="30">30 dias</button><button class="mini" data-per="365">1 ano</button>
         <span class="sub" style="margin-left:8px">de</span><input type="date" id="relDe"><span class="sub">até</span><input type="date" id="relAte">
-        <select id="relCat"><option value="">tudo</option><option value="pix">💰 Pix / doação</option><option value="bits">💎 Bits</option><option value="sub">⭐ Subs</option><option value="follow">❤️ Follow</option><option value="raid">🚀 Raid</option><option value="roleta">🎡 Roleta (resultado)</option><option value="alerta">⚡ Alertas disparados</option><option value="acesso">🔑 Entradas</option><option value="config">⚙️ Mudanças no painel</option></select>
+        <select id="relCat"><option value="">tudo</option><option value="pix">💰 Pix / doação</option><option value="bits">💎 Bits</option><option value="sub">⭐ Subs</option><option value="follow">❤️ Follow</option><option value="raid">🚀 Raid</option><option value="roleta">🎡 Roleta (resultado)</option><option value="alerta">⚡ Alertas disparados</option><option value="auto">⏰ Automáticos</option><option value="acesso">🔑 Entradas</option><option value="config">⚙️ Mudanças no painel</option></select>
         <input id="relBusca" type="search" placeholder="🔎 buscar (nome, alerta, prêmio…)" style="flex:1;min-width:180px">
         <button class="pri" id="relBuscar">Buscar</button><button id="relCsv">⬇️ baixar Excel</button>
       </div>
@@ -489,6 +489,7 @@
       <div class="card"><h2>📈 Por dia</h2><div id="relGraf"></div></div>
       <div class="card"><h2>🏆 Mais frequentes</h2><div id="relTop"></div></div>
     </div>
+    <div class="card"><h2>🎯 De onde vieram os disparos</h2><div class="sub" style="margin-bottom:6px">Alertas, roleta, Pix, bits, subs, follow, raid e automáticos: quem ou o que fez disparar.</div><div id="relFonte"></div></div>
     <div class="card"><h2>📋 Registros</h2><div id="relTabela" style="max-height:480px;overflow:auto"></div></div>
   </section>
 
@@ -640,7 +641,7 @@ async function iniciar() {
   lerLog(); setInterval(lerLog, 4000);
   if (ehDono()) { carregarTwitch(); montarWidgetSE(); mostrarLinks(); }
   renderComo();
-  let viu = !!eu.tour; try { viu = viu || localStorage.getItem('meme_tour_' + meuNome) === '1'; } catch {}
+  let viu = !!eu.tour; try { viu = viu || localStorage.getItem('meme_tour2_' + meuNome) === '1'; } catch {}
   if (TOUR_SEMPRE || !viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
 }
 
@@ -1593,7 +1594,7 @@ const COMO = [
 ];
 // TOUR_SEMPRE = true → o tour abre toda vez que alguém entra (fase de testes).
 // Quando terminar os testes: mude para false e zere meme_mods.tour_em (todos veem 1 última vez).
-var TOUR_SEMPRE = true;
+var TOUR_SEMPRE = false;   // fase de testes terminou (10/12): cada um vê 1 vez, depois só pelo botão 🧭 tour
 let tourPassos = [], tourI = 0;
 function tourMontar() {
   return TOUR.filter(s => !(s.dono && !ehDono()) && !(s.mod && ehDono())).map(s => ({ ...s, itens: [...s.itens, ...(ehDono() ? (s.donoItens || []) : (s.modItens || []))] }));
@@ -1601,7 +1602,7 @@ function tourMontar() {
 function tourIniciar() { tourPassos = tourMontar(); tourI = 0; $('tour').classList.remove('oculto'); tourMostrar(); }
 function tourFechar(fim) {
   $('tour').classList.add('oculto');
-  try { localStorage.setItem('meme_tour_' + meuNome, '1'); } catch {}
+  try { localStorage.setItem('meme_tour2_' + meuNome, '1'); } catch {}
   rpc('meme_tour_ok').catch(() => {});
   if (fim) toast('🧭 Tour concluído! Para ver de novo: botão 🧭 tour lá em cima.', 6000);
 }
@@ -1659,11 +1660,12 @@ renderComo();
 
 // ================= 📊 RELATÓRIOS (só dono) =================
 const REL = { dados: null, cat: '' };
-const CATS = { pix: '💰 Pix / doação', bits: '💎 Bits', sub: '⭐ Subs', follow: '❤️ Follow', raid: '🚀 Raid', roleta: '🎡 Roleta', alerta: '⚡ Alertas disparados', acesso: '🔑 Entradas', config: '⚙️ Mudanças' };
+const CATS = { auto: '⏰ Automáticos', pix: '💰 Pix / doação', bits: '💎 Bits', sub: '⭐ Subs', follow: '❤️ Follow', raid: '🚀 Raid', roleta: '🎡 Roleta', alerta: '⚡ Alertas disparados', acesso: '🔑 Entradas', config: '⚙️ Mudanças' };
 function catLog(l) {
   const a = l.acao || '';
   if (/^tip /.test(a)) return 'pix'; if (/^bits /.test(a)) return 'bits'; if (/^(sub|subgift) /.test(a)) return 'sub';
   if (/^follow/.test(a)) return 'follow'; if (/^raid/.test(a)) return 'raid'; if (/^roleta .*→$/.test(a)) return 'roleta';
+  if (a === 'automático') return 'auto';
   if (a === 'pulso' || a === 'agora') return 'alerta'; if (a === 'entrou') return 'acesso'; return 'config';
 }
 const valorLog = l => { const v = parseFloat(String(l.acao || '').split(' ')[1]); return isNaN(v) ? 0 : v; };
@@ -1706,6 +1708,21 @@ function relDesenhar() {
   const top = {}; lista.forEach(l => { const k = chave(l); top[k] = (top[k] || 0) + 1; });
   const tl = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 12), tmax = tl[0]?.[1] || 1;
   $('relTop').innerHTML = tl.map(([k, v]) => `<div class="topL"><span class="nm" title="${esc(k)}">${esc(k)}</span><div class="bar" style="width:${v / tmax * 45}%"></div><b>${v}</b></div>`).join('') || '<p class="sub">Nada no período.</p>';
+  // de onde vieram os disparos
+  const DISP = new Set(['alerta', 'roleta', 'pix', 'bits', 'sub', 'follow', 'raid', 'auto']);
+  const papel = {}; (mods || []).forEach(m => papel[m.nome] = m.papel);
+  const EV = { pix: '💰 Pix', bits: '💎 Bits', sub: '⭐ Sub', follow: '❤️ Follow', raid: '🚀 Raid' };
+  const fonte = l => {
+    if (l.cat === 'auto') return '⏰ Automático (programado)';
+    if (EV[l.cat]) return '🟣 Twitch / StreamElements: ' + EV[l.cat];
+    if (papel[l.quem] === 'dono') return '👑 Dono: ' + l.quem;
+    if (papel[l.quem]) return '🛡️ Mod: ' + l.quem;
+    if (l.cat === 'roleta') return '🟣 Público (gatilho da roleta)';
+    return '❔ ' + (l.quem || 'desconhecido');
+  };
+  const fn = {}; lista.filter(l => DISP.has(l.cat)).forEach(l => { const k = fonte(l); fn[k] = (fn[k] || 0) + 1; });
+  const fl = Object.entries(fn).sort((a, b) => b[1] - a[1]), fmax = fl[0]?.[1] || 1, ftot = fl.reduce((s2, x) => s2 + x[1], 0);
+  $('relFonte').innerHTML = fl.map(([k, v]) => `<div class="topL"><span class="nm" title="${esc(k)}">${esc(k)}</span><div class="bar" style="width:${v / fmax * 40}%"></div><b>${v}</b><span class="sub">${Math.round(v / ftot * 100)}%</span></div>`).join('') || '<p class="sub">Nenhum disparo no período.</p>';
   // tabela
   $('relTabela').innerHTML = lista.length ? `<table><tr><th>Quando</th><th>Quem</th><th>Tipo</th><th>O quê</th><th>Detalhe</th></tr>${lista.slice(0, 500).map(l => `<tr><td>${new Date(l.quando).toLocaleString('pt-BR')}</td><td>${esc(l.quem || '')}</td><td>${CATS[l.cat]}</td><td>${esc(l.acao)}</td><td>${esc(l.detalhe || '')}</td></tr>`).join('')}</table>${lista.length > 500 ? `<p class="sub">Mostrando 500 de ${lista.length}. O Excel leva todos.</p>` : ''}` : '<p class="sub">Nenhum registro.</p>';
 }
