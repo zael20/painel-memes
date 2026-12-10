@@ -1120,8 +1120,9 @@ document.querySelectorAll('[data-ima]').forEach(b => b.onclick = () => { const [
   $('imaImg').addEventListener('pointerdown', e => { arr = true; $('imaImg').setPointerCapture(e.pointerId); e.preventDefault(); });
   $('imaImg').addEventListener('pointermove', e => {
     if (!arr) return; const r = imaRostoPx(); if (!r) return; const T = $('imaTela').getBoundingClientRect();
-    imaCfg.ox = +((e.clientX - T.left - r.x - r.w / 2) / r.w).toFixed(2);
-    imaCfg.oy = +((e.clientY - T.top - r.y - r.h / 2) / r.w).toFixed(2);
+    const cx = Math.max(0, Math.min(T.width, e.clientX - T.left)), cy = Math.max(0, Math.min(T.height, e.clientY - T.top));
+    imaCfg.ox = +((cx - r.x - r.w / 2) / r.w).toFixed(2);
+    imaCfg.oy = +((cy - r.y - r.h / 2) / r.w).toFixed(2);
     imaDesenhar();
   });
   $('imaImg').addEventListener('pointerup', () => arr = null);

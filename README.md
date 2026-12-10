@@ -168,6 +168,19 @@ Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
 - Os gatilhos automáticos usam o widget do StreamElements (seção abaixo). Para bits na roleta, o público manda `Cheer100 nome-da-roleta`.
 - Pix só chega se a sua plataforma de Pix aparecer como **tip** no StreamElements (o Pix do próprio StreamElements aparece). Se você usa LivePix ou outra, confira se ela manda o evento para o StreamElements.
 
+### 🧲 Modo ímã: imagem segue o rosto (dono e mods)
+1. No formulário do alerta, escolha uma imagem/GIF e marque **🧲 Seguir rosto**.
+2. Use os botões (🎩 na cabeça, 🕶 no rosto, ➡️ do lado…) ou **arraste a imagem** na prévia. A roda do mouse muda o tamanho.
+3. **📷 testar com a minha câmera**: qualquer mod com câmera vê a IA achando o rosto e a imagem grudando. Sem câmera, aparece um rosto de exemplo.
+4. **📺 Onde a câmera aparece na live**: arraste o quadro verde até onde a câmera fica na cena (ou use canto/tela inteira) e clique em **salvar câmera**. Mude quando trocar de cena.
+5. Salve o alerta. Quando ele aparecer, o overlay liga a câmera, acha o rosto e a imagem acompanha a pessoa. A câmera é solta 20 s depois que o último alerta com ímã sai da tela.
+
+**No OBS (uma vez só):**
+- O overlay precisa poder abrir a câmera. Feche o OBS, clique com o botão direito no atalho → **Propriedades** → em **Destino**, depois das aspas, acrescente ` --enable-media-stream --use-fake-ui-for-media-stream`. Abra o OBS por esse atalho.
+- No Windows, quase toda webcam só pode ser usada por **um programa por vez**. Se o painel mostrar "câmera em uso pelo OBS", ligue a **Câmera Virtual** do OBS (botão "Iniciar câmera virtual") e escreva `OBS Virtual Camera` em **câmera usada no OBS**. Nesse caso, a câmera virtual é a tela inteira da live: deixe o quadro em **tela inteira**.
+- O status ("câmera OK", "rosto achado", quadros/s) aparece no próprio formulário quando um alerta com 🧲 está na tela.
+- A IA roda no PC da live (grátis, nada é enviado para fora). 15 quadros/s ou mais já fica bom.
+
 ### 💬 Texto no alerta
 No formulário do alerta, preencha **Texto na tela** e escolha cor, tamanho e posição (embaixo, em cima ou no meio da imagem). Num alerta só de som, o texto aparece sozinho no meio.
 
