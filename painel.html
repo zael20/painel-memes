@@ -990,7 +990,7 @@ function renderPalco() {
 }
 // ---- roleta na tela da live (prévia, arrastar = só dono) ----
 const rolSel = () => typeof selId === 'string' && selId.startsWith('rol:') ? roletas.find(r => r.id === selId.slice(4)) : null;
-const rolNoAr = () => { const f = overlayAberto() ? filaDados : null; return f && f.roleta ? f.roleta : null; };
+const rolNoAr = () => { const f = filaDados && Date.now() - filaVisto < 12000 ? filaDados : null; return f && f.roleta ? f.roleta : null; };
 function rolDiv(cont, velho, r, res, marcado, apagado) {
   let d = velho;
   const itensR = (r.itens || []), sig = JSON.stringify(itensR.map(textoItem));
