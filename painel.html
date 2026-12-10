@@ -657,6 +657,7 @@ function ligarTempoReal() {
       tudo();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderFila(); if (!camCfg) camDesenhar(); } })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => simComando(p.new))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_cenas' }, () => recarregar('meme_cenas'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_presets' }, () => recarregar('meme_presets'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => recarregar('meme_gatilhos'))
@@ -766,9 +767,9 @@ function pararAlerta(it) {
   toast('⏹ ' + it.nome + ' saiu da tela');
 }
 // ---------------- FILA (o overlay no OBS manda a fila por broadcast) ----------------
-let filaDados = null, filaVisto = 0;
+let filaDados = null, filaVisto = 0, realVisto = 0;
 const canalFila = sb.channel('memes-fila');
-canalFila.on('broadcast', { event: 'fila' }, ({ payload }) => { filaDados = payload; filaVisto = Date.now(); renderFila(); renderPalco(); })
+canalFila.on('broadcast', { event: 'fila' }, ({ payload }) => { filaDados = payload; filaVisto = realVisto = Date.now(); renderFila(); renderPalco(); })
   .subscribe(st => { if (st === 'SUBSCRIBED') canalFila.send({ type: 'broadcast', event: 'pedir', payload: {} }).catch(() => {}); });
 function renderFila() {
   const modo = estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
@@ -782,7 +783,8 @@ function renderFila() {
   }
   const mini = id => { const it = id && itens.get(id); return `<span class="mini-m">${it ? midiaHtml(it) : '🎞️'}</span>`; };
   const quem = x => x.quem ? ' <span class="sub">por ' + esc(x.quem) + '</span>' : '';
-  let h = '<div class="fsec">▶️ TOCANDO AGORA</div>';
+  let h = f.sim ? '<div class="sub" style="color:#ffd166;margin-bottom:6px">🧪 <b>Prévia no painel</b>: o OBS está fechado, então isto <b>não</b> aparece na live.</div>' : '';
+  h += '<div class="fsec">▶️ TOCANDO AGORA</div>';
   h += f.atual ? `<div class="fl agora">${mini(f.atual.item)}<span class="nome"><b>${esc(f.atual.nome)}</b>${quem(f.atual)}<br><span class="sub">faltam ${f.atual.resta}s</span></span><button class="lixo" data-parar-atual="1" title="tirar da tela agora">⏹</button></div>` : '<div class="sub">Nada tocando.</div>';
   const fl = f.fila || [];
   h += `<div class="fsec">⏳ PRÓXIMOS (${fl.length})</div>`;
@@ -818,6 +820,74 @@ function renderMonitor(f) {
 }
 new ResizeObserver(() => renderMonitor(filaDados && Date.now() - filaVisto < 12000 ? filaDados : null)).observe($('monitor'));
 
+
+// ================= PRÉVIA NO PAINEL (quando o overlay do OBS está fechado) =================
+// Faz aqui a mesma fila do overlay, só para conferir: imagem na telinha, som (🎧) e roleta girando.
+const SIM = { fila: [], atual: null, tocados: [], tela: new Map(), timer: null, seq: 0, roleta: null, usado: false };
+function simTocou(nome, item, quem, como) { SIM.tocados.unshift({ nome, item: item || null, quem: quem || '', hora: Date.now(), como: como || '' }); SIM.tocados = SIM.tocados.slice(0, 12); }
+function simPublicar() {
+  if (overlayAberto()) return;
+  const agora = Date.now();
+  for (const [id, fim] of SIM.tela) if (fim < agora) SIM.tela.delete(id);
+  filaDados = { sim: true, modo: estado.modo_fila, atual: SIM.atual ? { id: SIM.atual.id, item: SIM.atual.item || null, nome: SIM.atual.nome, quem: SIM.atual.quem, resta: Math.max(0, Math.round((SIM.atual.fim - agora) / 1000)) } : null,
+    fila: SIM.fila.map(f => ({ id: f.id, item: f.item || null, nome: f.nome, quem: f.quem, seg: f.seg })), tocados: SIM.tocados,
+    na_tela: [...SIM.tela.keys(), ...[...itens.values()].filter(i => i.visivel && naCena(i)).map(i => i.id)], sons: [], roleta: SIM.roleta };
+  filaVisto = agora; renderFila(); renderPalco();
+}
+setInterval(() => { if (SIM.usado && !overlayAberto()) simPublicar(); }, 1000);
+function simMostrar(it, seg) {
+  if (it.tipo !== 'som') SIM.tela.set(it.id, Date.now() + seg * 1000);
+  const som = it.tipo === 'som' ? it.id : it.som_id; if (som) ouvirLive(som);
+}
+function simProximo() {
+  if (SIM.atual && SIM.atual.fim > Date.now()) return simPublicar();
+  SIM.atual = null; clearTimeout(SIM.timer);
+  while (SIM.fila.length) {
+    const e = SIM.fila.shift();
+    if (e.roleta) { const r = roletas.find(x => x.id === e.roleta); if (!r) continue; const d = simRoleta(r, e.ganhador, e.quem); SIM.atual = { ...e, fim: Date.now() + d * 1000 }; SIM.timer = setTimeout(simProximo, d * 1000 + 600); simTocou(e.nome, null, e.quem, 'roleta'); break; }
+    const it = itens.get(e.item); if (!it) continue;
+    SIM.atual = { ...e, fim: Date.now() + e.seg * 1000 }; simMostrar(it, e.seg); simTocou(e.nome, e.item, e.quem);
+    SIM.timer = setTimeout(simProximo, e.seg * 1000 + 600); break;
+  }
+  simPublicar();
+}
+function simRoleta(r, ganhador, quem) {
+  const n = (r.itens || []).length; if (n < 2) return 0;
+  const g = Number.isInteger(ganhador) && ganhador >= 0 && ganhador < n ? ganhador : Math.floor(Math.random() * n);
+  const passo = 360 / n, giro = (4 + Math.floor(Math.random() * 3)) * 360 + (360 - (g + 0.5) * passo) + (Math.random() - 0.5) * passo * 0.7;
+  const dur = 2000 + Math.random() * 2000, premio = textoItem(r.itens[g]);
+  SIM.roleta = { id: r.id, res: '' }; simPublicar();
+  girarNoPainel({ id: r.id, giro, dur, dormindo: [] });
+  setTimeout(() => {
+    SIM.roleta = { id: r.id, res: premio }; simPublicar();
+    [rolElPalco, rolElMon].forEach(d => { if (d) d.querySelector('.rres').textContent = '🎉 ' + premio; });
+    [523, 659, 784, 1047].forEach((f, i) => pbip(f, 0.22, 'triangle', 0.16, i * 0.11));
+    $('rolRes').textContent = 'Último resultado (prévia): 🎉 ' + r.nome + ': ' + premio;
+    setTimeout(() => { if (SIM.roleta && SIM.roleta.id === r.id) { SIM.roleta = null; simPublicar(); } }, 4500);
+  }, dur + 50);
+  return Math.ceil((dur + 4500) / 1000);
+}
+function simComando(c) {
+  if (!c || overlayAberto()) return;
+  SIM.usado = true;
+  const juntos = estado.modo_fila === 'juntos';
+  if (c.acao === 'parar_tudo') { SIM.fila = []; SIM.atual = null; SIM.tela.clear(); SIM.roleta = null; pararOuvir(); return simPublicar(); }
+  if (c.acao === 'limpar_fila') { SIM.fila = []; return simPublicar(); }
+  if (c.acao === 'pular') { if (SIM.atual && SIM.atual.item) { SIM.tela.delete(SIM.atual.item); pararOuvir(); } SIM.atual = null; return simProximo(); }
+  if (c.acao === 'cancelar') { SIM.fila = SIM.fila.filter(f => f.id !== c.segundos); return simPublicar(); }
+  if (c.acao === 'roleta') {
+    const r = roletas.find(x => x.id === (c.extra && c.extra.roleta)); if (!r) return;
+    const gan = c.extra && c.extra.ganhador;
+    if ((c.extra && c.extra.agora) || juntos) { simTocou('🎡 ' + r.nome, null, c.quem, 'roleta'); simRoleta(r, gan, c.quem); return simPublicar(); }
+    SIM.fila.push({ id: ++SIM.seq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: c.quem || '', ganhador: gan }); return simProximo();
+  }
+  const it = itens.get(c.item_id); if (!it) return;
+  if (c.acao === 'parar') { SIM.tela.delete(it.id); SIM.fila = SIM.fila.filter(f => f.item !== it.id); if (SIM.atual && SIM.atual.item === it.id) { SIM.atual = null; simProximo(); } return simPublicar(); }
+  const seg = Math.max(1, Number(c.segundos) || it.duracao_seg || 6);
+  if (c.acao === 'agora' || (c.acao === 'pulso' && juntos)) { simMostrar(it, seg); simTocou(it.nome, it.id, c.quem, c.acao === 'agora' ? 'agora' : ''); return simPublicar(); }
+  if (c.acao === 'pulso') { SIM.fila.push({ id: ++SIM.seq, item: it.id, nome: it.nome, seg, quem: c.quem || '' }); return simProximo(); }
+}
+
 // ---------------- SOM NO PAINEL ----------------
 // ouvirLive: toca aqui o mesmo som que o overlay do OBS tocou. previa: ▶/⏸ dos arquivos.
 const ouvindo = new Map();   // id do som -> { a, quando }
@@ -837,7 +907,7 @@ canalFila.on('broadcast', { event: 'roleta_resultado' }, ({ payload }) => { cons
 canalFila.on('broadcast', { event: 'tocou' }, ({ payload }) => ouvirLive(payload.id))
   .on('broadcast', { event: 'parou' }, ({ payload }) => pararOuvir(payload.tudo ? null : payload.id));
 $('ouvirAqui').onchange = () => { if (!$('ouvirAqui').checked) pararOuvir(); };
-const overlayAberto = () => filaDados && Date.now() - filaVisto < 12000;
+const overlayAberto = () => Date.now() - realVisto < 12000;
 // ▶/⏸ de prévia (um por vez)
 let previa = null;
 function alternarPrevia(id, vol) {
@@ -970,7 +1040,7 @@ function pbip(freq, dur, tipo = 'square', vol = 0.1, quando = 0) {
 }
 function girarNoPainel(p) {
   const r = roletas.find(x => x.id === p.id); if (!r) return;
-  filaDados = filaDados || {}; filaDados.roleta = { id: r.id, res: '' }; filaVisto = Date.now();
+  if (overlayAberto()) { filaDados = filaDados || {}; filaDados.roleta = { id: r.id, res: '' }; }
   renderRolPalco(); renderRolMon();
   const n = (r.itens || []).length, passo = 360 / Math.max(1, n), dorm = new Set(p.dormindo || []);
   [rolElPalco, rolElMon].forEach((d, k) => {
@@ -1269,11 +1339,8 @@ $('faTestar').onclick = () => {
 };
 function testar(it, seg) {
   cmd('agora', it.id, seg);
-  if (!overlayAberto()) {   // sem OBS aberto: pelo menos toca o som aqui para conferir
-    const som = it.tipo === 'som' ? it.id : it.som_id;
-    if (som) { const s = itens.get(som); const a = new Audio(s.url); a.volume = s.volume ?? 1; a.play().catch(() => {}); ouvindo.set(som, { a, quando: Date.now() }); }
-    toast('⚠️ O overlay do OBS está fechado: o som tocou só aqui no painel, na live não aparece nada.', 6000);
-  } else if (!$('ouvirAqui').checked) toast('Tocando na live. Marque 🎧 "ouvir aqui" na aba Ao vivo para escutar no painel.');
+  if (!overlayAberto()) toast('🧪 OBS fechado: mostrando só a prévia aqui no painel (na live não aparece).', 5000);
+  else if (!$('ouvirAqui').checked) toast('Tocando na live. Marque 🎧 "ouvir aqui" na aba Ao vivo para escutar no painel.');
 }
 function renderAlertas() {
   $('listaAlertas').innerHTML = alertas().map(a => {

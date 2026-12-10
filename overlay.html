@@ -281,6 +281,17 @@ function pararItem(id) {
 function pularAtual() { if (atual) { if (atual.roleta) pararRoleta(); else pararItem(atual.item); } atual = null; desenhar(); proximo(); }
 function limparFila() { fila = []; publicarFila(); }
 
+// recarrega sozinho quando sai versão nova do overlay (o OBS guarda a página antiga no cache)
+let versaoOverlay = null;
+async function checarVersao() {
+  try {
+    const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+    let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+    if (versaoOverlay === null) versaoOverlay = h;
+    else if (h !== versaoOverlay && !atual && !fila.length && !roletaEl) location.reload();
+  } catch {}
+}
+checarVersao(); setInterval(checarVersao, 60000);
 // a fila é mostrada no painel por "broadcast" (não grava nada no banco)
 const canalFila = sb.channel('memes-fila');
 let filaPronta = false;
@@ -382,7 +393,7 @@ function girarRoleta(r, quem, ganhadorServ = null) {
   (r.itens || []).forEach((it, i) => { const v = ia[textoItem(it)]; if (v && i !== ganhador && new Date(v.ate).getTime() > agoraMs && !(Number(v.peso) > 0)) dormindo.add(i); });
   const centro = (ganhador + 0.5) * passo, folga = (Math.random() - 0.5) * passo * 0.7;
   const voltas = 4 + Math.floor(Math.random() * 3), giro = voltas * 360 + (360 - centro) + folga;
-  const durMs = 2000 + Math.random() * 1000, tam = Math.max(200, Math.min(1080, r.tamanho || 600));
+  const durMs = 2000 + Math.random() * 2000, tam = Math.max(200, Math.min(1080, r.tamanho || 600));
   const box = document.createElement('div'); box.className = 'roleta';
   box.style.left = (r.x ?? 960) + 'px'; box.style.top = (r.y ?? 540) + 'px'; box.style.width = tam + 'px'; box.style.height = tam + 'px';
   const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(tam); desenharRoda(cv, itensR, dormindo);
