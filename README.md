@@ -39,10 +39,9 @@ Você precisa de:
 
 ### Passo 1: copiar o projeto para o seu GitHub
 1. Entre no GitHub com a sua conta.
-2. Nesta página do repositório, clique em **Use this template → Create a new repository**.
-   - Se esse botão não aparecer, use **Fork**.
-   - Ou baixe com **Code → Download ZIP** e depois envie os arquivos para um repositório seu.
-3. Nome: `painel-memes`, marque **Public** e clique em **Create repository**.
+2. Nesta página do repositório, clique em **Fork** (canto de cima) e depois em **Create fork**. Pronto: você tem uma cópia sua chamada `painel-memes`.
+   - Se aparecer o botão **Use this template**, também serve: clique nele, escolha **Create a new repository**, dê o nome `painel-memes`, marque **Public** e crie.
+   - Sem fork: use **Code → Download ZIP**, crie um repositório novo **Public** no seu GitHub e envie os arquivos por **Add file → Upload files**.
 
 ### Passo 2: criar o banco no Supabase
 1. Em https://supabase.com/dashboard, clique em **New project**.
