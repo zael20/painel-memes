@@ -140,6 +140,10 @@
   .pi img, .pi video { display:block; width:100%; height:auto; pointer-events:none; }
   .pi.escondido { opacity:.35 !important; outline:3px dashed #888; }
   .pi.sel { outline:4px solid var(--cor2); }
+  .pi.pr { border-radius:50%; }
+  .pi.pr canvas { display:block; width:100%; height:100%; pointer-events:none; }
+  .pi.pr .rres { position:absolute; left:50%; top:100%; margin-top:14px; transform:translateX(-50%); white-space:nowrap; font:900 54px 'Arial Black',Arial,sans-serif; color:#ffd400; text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000; pointer-events:none; }
+
   .pi .alca { position:absolute; right:-18px; bottom:-18px; width:36px; height:36px; background:var(--cor2); border-radius:50%; cursor:nwse-resize; display:none; }
   .pi.sel .alca { display:block; }
   .grade { display:grid; grid-template-columns: 120px 1fr 60px; gap:8px; align-items:center; }
@@ -224,7 +228,8 @@
         </div>
         <div class="card">
           <h2>📺 Tela da live</h2>
-          <div class="linha" style="margin-bottom:8px"><span class="sub">Posicionar:</span><select id="selPos"><option value="">— escolha um alerta —</option></select>
+          <div class="linha" style="margin-bottom:8px"><span class="sub">Posicionar:</span><select id="selPos"><option value="">— escolha um alerta ou roleta —</option></select>
+            <button class="mini pri oculto" id="btTestRol" title="gira esta roleta agora na live (teste)">🧪 girar teste</button>
             <span class="sub" style="margin-left:10px">Cena:</span><select id="selCena"></select><button class="mini" id="btNovaCena">+ cena</button><button class="mini" id="btApagaCena">apagar cena</button></div>
           <div id="palco"><span class="rot" id="palcoRot">● NA LIVE AGORA</span><div id="mundo"></div></div>
           <div class="sub" id="monSons" style="margin-top:4px"></div>
@@ -660,7 +665,7 @@ async function recarregar(tab) {
   if (tab === 'meme_presets') { presets = data; renderPresets(); }
   if (tab === 'meme_gatilhos') { gatilhos = data; renderGatilhos(); }
   if (tab === 'meme_regras') { regras = data; renderRegras(); }
-  if (tab === 'meme_roletas') { roletas = data; renderRoletas(); }
+  if (tab === 'meme_roletas') { roletas = data; renderRoletas(); renderPalco(); }
 }
 async function lerLog() {
   if (!token || document.hidden) return;
@@ -782,6 +787,7 @@ function renderMonitor(f) {
     st.width = it.largura + 'px'; st.left = it.x + 'px'; st.top = it.y + 'px';
     st.transform = `translate(-50%,-50%) rotate(${it.rotacao}deg)`; st.opacity = it.opacidade ?? 1; st.zIndex = 10 + (it.camada || 0);
   }
+  renderRolMon();
 }
 new ResizeObserver(() => renderMonitor(filaDados && Date.now() - filaVisto < 12000 ? filaDados : null)).observe($('monitor'));
 
@@ -883,9 +889,57 @@ function renderPalco() {
     }
     atualizarElPalco(it);
   }
+  renderRolPalco();
 }
+// ---- roleta na tela da live (prévia, arrastar = só dono) ----
+const rolSel = () => typeof selId === 'string' && selId.startsWith('rol:') ? roletas.find(r => r.id === selId.slice(4)) : null;
+const rolNoAr = () => { const f = overlayAberto() ? filaDados : null; return f && f.roleta ? f.roleta : null; };
+function rolDiv(cont, velho, r, res, marcado, apagado) {
+  let d = velho;
+  const itensR = (r.itens || []), sig = JSON.stringify(itensR.map(textoItem));
+  if (!d || d.dataset.rid !== r.id) { if (d) d.remove(); d = document.createElement('div'); d.className = 'pi pr'; d.dataset.rid = r.id; d.innerHTML = '<canvas width="360" height="360"></canvas><div class="rres"></div><div class="alca"></div>'; cont.appendChild(d); }
+  if (d.dataset.sig !== sig) { desenharRoda(d.querySelector('canvas'), itensR); d.dataset.sig = sig; }
+  const tam = r.tamanho || 600;
+  Object.assign(d.style, { left: (r.x ?? 960) + 'px', top: (r.y ?? 540) + 'px', width: tam + 'px', height: tam + 'px', transform: 'translate(-50%,-50%)', zIndex: 5000 });
+  d.querySelector('.rres').textContent = res ? '🎉 ' + res : '';
+  d.querySelector('.alca').style.display = marcado && ehDono() ? '' : 'none';
+  d.classList.toggle('sel', !!marcado); d.classList.toggle('escondido', !!apagado);
+  return d;
+}
+let rolElPalco = null, rolElMon = null;
+function renderRolPalco() {
+  const ar = rolNoAr(), rs = rolSel(), r = rs || (ar && roletas.find(x => x.id === ar.id));
+  if (!r) { if (rolElPalco) { rolElPalco.remove(); rolElPalco = null; } return; }
+  const live = ar && ar.id === r.id;
+  rolElPalco = rolDiv(mundo, rolElPalco, r, live ? ar.res : (rs ? 'Prêmio aparece aqui' : ''), !!rs, !live);
+}
+function renderRolMon() {
+  const ar = rolNoAr(), r = ar && roletas.find(x => x.id === ar.id);
+  if (!r) { if (rolElMon) { rolElMon.remove(); rolElMon = null; } return; }
+  rolElMon = rolDiv($('mundo2'), rolElMon, r, ar.res, false, false);
+}
+let rolSalvarT = null;
+function rolSalvarPos(r) {
+  clearTimeout(rolSalvarT);
+  rolSalvarT = setTimeout(() => rpc('meme_roleta_salvar', { p_id: r.id, p: { nome: r.nome, itens: r.itens, tamanho: Math.round(r.tamanho || 600), x: Math.round(r.x ?? 960), y: Math.round(r.y ?? 540), gatilhos: r.gatilhos || [], pausa: r.pausa || {} } })
+    .then(() => toast('📍 Lugar da roleta salvo')).catch(e => toast('Erro: ' + e.message)), 500);
+}
+$('btTestRol').onclick = async () => {
+  const r = rolSel(); if (!r) return;
+  if (!overlayAberto()) toast('⚠️ O overlay do OBS está fechado: a roleta só aparece com ele aberto.');
+  try { await rpc('meme_roleta_girar', { p_id: r.id, p_agora: true }); toast('🧪 Girando ' + r.nome + ' na live'); } catch (e) { toast('Erro: ' + e.message); }
+};
 let drag = null;
 mundo.addEventListener('pointerdown', ev => {
+  const dr = ev.target.closest('.pr');
+  if (dr) {
+    const r = roletas.find(x => x.id === dr.dataset.rid); if (!r) return;
+    if (selId !== 'rol:' + r.id) { selecionar('rol:' + r.id); return; }
+    if (!ehDono()) { toast('Só o dono muda o lugar da roleta.'); return; }
+    dr.setPointerCapture(ev.pointerId);
+    drag = { rol: r, modo: ev.target.classList.contains('alca') ? 'tam' : 'mover', sx: ev.clientX, sy: ev.clientY, x: r.x ?? 960, y: r.y ?? 540, l: r.tamanho || 600 };
+    ev.preventDefault(); return;
+  }
   const div = ev.target.closest('.pi'); if (!div) { selecionar(null); return; }
   const it = itens.get(div.dataset.id); if (!it) return;
   selecionar(it.id); div.setPointerCapture(ev.pointerId);
@@ -895,12 +949,18 @@ mundo.addEventListener('pointerdown', ev => {
 mundo.addEventListener('pointermove', ev => {
   if (!drag) return;
   const dx = (ev.clientX - drag.sx) / escala, dy = (ev.clientY - drag.sy) / escala;
+  if (drag.rol) {
+    const r = drag.rol;
+    if (drag.modo === 'mover') { r.x = Math.round(drag.x + dx); r.y = Math.round(drag.y + dy); } else r.tamanho = Math.max(200, Math.min(1080, Math.round(drag.l + dx * 2)));
+    renderRolPalco(); return;
+  }
   if (drag.modo === 'mover') salvar(drag.id, { x: Math.round(drag.x + dx), y: Math.round(drag.y + dy) });
   else { salvar(drag.id, { largura: Math.max(20, Math.round(drag.l + dx * 2)) }); valoresAjuste(); }
 });
-const soltar = () => { if (drag) { drag = null; setTimeout(() => arrastando = null, 800); } };
+const soltar = () => { if (drag && drag.rol) rolSalvarPos(drag.rol); if (drag) { drag = null; setTimeout(() => arrastando = null, 800); } };
 mundo.addEventListener('pointerup', soltar); mundo.addEventListener('pointercancel', soltar);
 palco.addEventListener('wheel', ev => {
+  const rr = rolSel(); if (rr && ev.target.closest('.pr')) { ev.preventDefault(); if (!ehDono()) return; rr.tamanho = Math.max(200, Math.min(1080, Math.round((rr.tamanho || 600) * (ev.deltaY < 0 ? 1.06 : 0.94)))); renderRolPalco(); rolSalvarPos(rr); return; }
   const it = itens.get(selId); if (!it || !ev.target.closest('.pi')) return;
   ev.preventDefault(); salvar(it.id, { largura: Math.max(20, Math.round(it.largura * (ev.deltaY < 0 ? 1.06 : 0.94))) }); valoresAjuste();
 }, { passive: false });
@@ -912,9 +972,11 @@ function noAr(it) {
 }
 function renderSelPos() {
   const el = $('selPos'), lista = alertas().filter(a => a.tipo !== 'som');
-  const html = '<option value="">— escolha um alerta —</option>' + lista.map(a => `<option value="${a.id}">${esc(a.nome)}</option>`).join('');
+  const html = '<option value="">— escolha um alerta ou roleta —</option>' + (lista.length ? '<optgroup label="Alertas">' + lista.map(a => `<option value="${a.id}">${esc(a.nome)}</option>`).join('') + '</optgroup>' : '')
+    + (roletas.length ? '<optgroup label="🎡 Roletas">' + roletas.map(r => `<option value="rol:${r.id}">🎡 ${esc(r.nome)}</option>`).join('') + '</optgroup>' : '');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
-  el.value = selId && itens.has(selId) ? selId : '';
+  el.value = selId && (itens.has(selId) || rolSel()) ? selId : '';
+  $('btTestRol').classList.toggle('oculto', !rolSel());
 }
 $('selPos').onchange = () => selecionar($('selPos').value || null);
 
@@ -1299,7 +1361,7 @@ const TOUR = [
   { capa: true, ic: '🎮', aba: 'vivo', alvo: abaBt('vivo'), titulo: 'Aba Ao vivo', itens: ['É onde você <b>trabalha durante a live</b>', 'Aqui você vai ver:', '⚡ disparar alertas • 🎞️ fila', '📺 tela da live • ⛔ emergência'] },
   { ic: '⚡', aba: 'vivo', alvo: () => $('botoesVivo')?.closest('.card'), titulo: 'Disparar alerta', itens: ['<b>🔎 busca</b> → digite o nome', '<b>▶ fila</b> → espera a vez', '<b>⚡ agora</b> → toca na hora', '<b>📌</b> → fica fixo • <b>⏹</b> → tira da tela'] },
   { ic: '🎞️', aba: 'vivo', alvo: () => $('modoFila')?.closest('.card'), titulo: 'Fila da live', itens: ['▶️ tocando • ⏳ próximos • ✅ já tocou', '<b>● NA LIVE AGORA</b> = o que aparece de verdade', '<b>🎧 ouvir aqui</b> → escuta no fone'] },
-  { ic: '📺', aba: 'vivo', alvo: () => $('palco')?.closest('.card'), titulo: 'Tela da live', itens: ['Escolha o alerta em <b>Posicionar</b>', 'Arraste para mover', 'Roda do mouse → tamanho'] },
+  { ic: '📺', aba: 'vivo', alvo: () => $('palco')?.closest('.card'), titulo: 'Tela da live', itens: ['Escolha o alerta ou a 🎡 roleta em <b>Posicionar</b>', 'Roleta: <b>🧪 girar teste</b>', 'Arraste para mover', 'Roda do mouse → tamanho'] },
   { ic: '⛔', aba: 'vivo', alvo: elId('btPanico'), titulo: 'Emergência', itens: ['Fica no topo, aparece em todas as abas', '<b>ESCONDER TUDO</b> → limpa a tela e a fila', '<b>TRAZER DE VOLTA</b> → desfaz'] },
 
   { capa: true, ic: '📁', aba: 'arquivos', alvo: abaBt('arquivos'), titulo: 'Aba Arquivos', itens: ['É o <b>depósito</b> de imagens, GIFs, vídeos e sons', 'Aqui você vai:', '📤 enviar arquivos • ✂️ tirar o fundo', '🗑 apagar o que não usa'] },
@@ -1343,6 +1405,7 @@ const COMO = [
   { q: 'Ouvir no fone o que toca na live', p: ['🎮 Ao vivo → marque 🎧 ouvir aqui no painel.'], aba: 'vivo', alvo: 'ouvirAqui' },
   { q: 'Tocar um alerta depois do outro ou todos juntos', p: ['🎮 Ao vivo → Fila da live → 🧍 um por vez ou 👯 todos juntos.'], aba: 'vivo', alvo: 'modoFila' },
   { q: 'Criar ou editar uma roleta', p: ['🎡 Roleta → nome e itens (➕ item ou Enter).', '💾 Salvar roleta. ✏️ edita depois.', 'Mod só adiciona/tira itens; o resto é do dono.'], aba: 'roleta', alvo: 'rolLista' },
+  { q: 'Colocar a roleta no lugar certo da live e testar', p: ['🎮 Ao vivo → 📺 Tela da live.', 'Em Posicionar, escolha 🎡 o nome da roleta.', 'Arraste para mover; bolinha ou roda do mouse = tamanho (só o dono). Salva sozinho.', '🧪 girar teste gira na live; o prêmio aparece embaixo dela.'], aba: 'vivo', alvo: 'selPos' },
   { q: 'Girar a roleta', p: ['🎡 Roleta → Suas roletas.', '▶ girar (fila) ou ⚡ girar agora.', 'O resultado aparece na live e no painel.'], aba: 'roleta', alvo: 'listaRoletas' },
   { q: 'Roleta girar sozinha com bits, Pix, sub, sub de presente, follow ou raid', dono: true, p: ['🎡 Roleta → ✏️ editar.', 'Em "O que faz girar sozinha", marque o evento e o valor mínimo.', 'Salvar. Pix/sub/follow/raid precisam do widget do StreamElements (⚙️ Configurações).'], aba: 'roleta', alvo: 'rolGat' },
   { q: 'Pausar a roleta (Pix alto, meta em R$, item que caiu muito)', dono: true, p: ['🎡 Roleta → ✏️ editar → Pausas.', '"Se chegar Pix de R$80 ou mais → pausar 20 min".', '"Meta: quando somar R$100 → pausar 30 min".', 'Pausa por item: "se cair Dose 3 vezes em 20 min → pausar esse item 30 min".', 'No card da roleta: liberar agora, girar 1 guardado, ↺ zerar.'], aba: 'roleta', alvo: 'rolPzItens' },

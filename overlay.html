@@ -291,6 +291,7 @@ function publicarFila() {
     modo: modoFila(), atual: atual ? { id: atual.id, item: atual.item || null, nome: atual.nome, quem: atual.quem, resta: Math.max(0, Math.round((atual.fim - Date.now()) / 1000)) } : null,
     fila: fila.map(f => ({ id: f.id, item: f.item || null, nome: f.nome, quem: f.quem, seg: f.seg })),
     tocados,
+    roleta: roletaEl ? { id: roletaEl.dataset.rid, res: roletaEl.dataset.res || '' } : null,
     na_tela: [...els.keys()],
     sons: [...audios.entries()].filter(([, l]) => l.some(a => !a.paused)).map(([id]) => id)
   } }).catch(() => {});
@@ -339,7 +340,7 @@ function desenharRoda(canvas, itensR, dormindo = new Set()) {
   }
   g.beginPath(); g.arc(c, c, raio * 0.09, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke();
 }
-function pararRoleta() { clearTimeout(roletaTimer); if (roletaEl) { roletaEl.remove(); roletaEl = null; } }
+function pararRoleta() { clearTimeout(roletaTimer); if (roletaEl) { roletaEl.remove(); roletaEl = null; publicarLogo(); } }
 function enfileirarRoleta(r, quem, agora = false, ganhador = null) {
   if (agora || modoFila() === 'juntos') { marcarTocou({ nome: '🎡 ' + r.nome, quem }, 'roleta'); girarRoleta(r, quem, ganhador); publicarFila(); return; }
   fila.push({ id: ++filaSeq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: quem || '', ganhador });
@@ -363,11 +364,11 @@ function girarRoleta(r, quem, ganhadorServ = null) {
   box.style.left = (r.x ?? 960) + 'px'; box.style.top = (r.y ?? 540) + 'px'; box.style.width = tam + 'px'; box.style.height = tam + 'px';
   const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(tam); desenharRoda(cv, itensR, dormindo);
   const seta = document.createElement('div'); seta.className = 'seta';
-  box.append(cv, seta); document.body.appendChild(box); roletaEl = box;
+  box.append(cv, seta); document.body.appendChild(box); roletaEl = box; box.dataset.rid = r.id; publicarLogo();
   cv.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${giro}deg)` }],
              { duration: durMs, easing: 'cubic-bezier(.15,.65,.12,1)', fill: 'forwards' });
   roletaTimer = setTimeout(() => {
-    const res = document.createElement('div'); res.className = 'res'; res.textContent = '🎉 ' + itensR[ganhador]; box.appendChild(res);
+    const res = document.createElement('div'); res.className = 'res'; res.textContent = '🎉 ' + itensR[ganhador]; box.appendChild(res); box.dataset.res = itensR[ganhador]; publicarLogo();
     avisar('roleta_resultado', { roleta: r.nome, premio: itensR[ganhador], quem: quem || '' });
     if (TESTE) setStatus('roleta ' + r.nome + ' → ' + itensR[ganhador]);
     roletaTimer = setTimeout(pararRoleta, 4500);
