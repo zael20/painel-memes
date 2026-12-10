@@ -152,6 +152,8 @@ Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
 - **Cenas, posições salvas e animação (keyframes)** ficam ao lado da tela.
 
 ### 🎡 Roleta de prêmios (dono e mods)
+> **Quem mexe em quê:** mod gira e adiciona/tira itens. Chance, limite, o que faz girar sozinha, pausas, tamanho, posição, apagar roleta e liberar pausa são só do dono.
+
 1. Na aba **🎡 Roleta**, dê um nome e adicione os itens (**➕ item** ou Enter). As cores vêm sozinhas.
 2. Em cada item:
    - **Chance**: normal, alta (2x), baixa ou bem baixa. O item continua na roda, só cai menos.
@@ -161,7 +163,9 @@ Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
 5. **Pausas** (opcional):
    - "Depois de cada giro automático, pausar X min".
    - "Se chegar Pix de R$80 ou mais → pausar 20 min".
-   - Durante a pausa, os giros automáticos ficam **guardados** e o mod solta depois com **girar 1 guardado**. Também dá para **liberar agora** a pausa.
+   - "🎯 Meta: quando os Pix somarem R$100 → pausar a roleta 30 min" (a soma recomeça depois e aparece no painel).
+   - **Pausa por item**: "se cair **Dose** → pausar esse item por 30 min" (fica na roda, mas não cai) ou "→ diminuir a chance dele por 10 min".
+   - Durante a pausa da roleta, os giros automáticos ficam **guardados** e o dono solta depois com **girar 1 guardado**. Também dá para **liberar agora** a pausa.
 6. **▶ girar** entra na fila. **⚡ girar agora** gira na hora. O giro manual de mod funciona mesmo com a roleta em pausa.
 - O sorteio é feito no servidor (respeita chance, limite e pausa). A roleta gira 2 a 3 s e para no item sorteado. O resultado fica 4,5 s na live e aparece no painel.
 - **↺ zerar** limpa contagens, descansos e pausa (bom no começo de cada live).
