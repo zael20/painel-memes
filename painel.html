@@ -82,6 +82,16 @@
   body.mod #rolPrev { cursor:default; }
   body.mod .rolItem { grid-template-columns: 1fr 30px; }
   body.mod .rolItem > :nth-child(2), body.mod .rolItem > :nth-child(3) { display:none; }
+  #tour #tourBloq { position:fixed; inset:0; z-index:300; }
+  #tourFoco { position:fixed; z-index:301; border:3px solid #ffd166; border-radius:10px; box-shadow:0 0 0 9999px rgba(0,0,0,.68); pointer-events:none; transition:all .25s; }
+  #tourBalao { position:fixed; z-index:302; width:380px; max-width:calc(100vw - 20px); background:#1a1630; border:1px solid #ffd166; border-radius:12px; padding:14px; box-shadow:0 8px 30px #000a; line-height:1.45; font-size:14px; }
+  #tourBalao #tourTit { font-size:16px; color:#ffd166; }
+  #tourTxt { margin-top:8px; }
+  details.como { border:1px solid var(--borda); border-radius:8px; padding:8px 10px; margin-bottom:6px; background:#141720; }
+  details.como summary { cursor:pointer; font-weight:600; }
+  details.como ol { margin:8px 0 8px 18px; padding:0; }
+  .piscar { animation:piscar 1.2s ease 2; border-radius:8px; }
+  @keyframes piscar { 0%,100% { box-shadow:0 0 0 0 transparent; } 50% { box-shadow:0 0 0 4px #ffd166; } }
   #rolPalco { position:relative; width:100%; aspect-ratio:16/9; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
   #rolPalco canvas { position:absolute; cursor:move; }
   #rolPalco .alca { position:absolute; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
@@ -152,6 +162,7 @@
     <button class="perigo" id="btPanico" title="Tira tudo da tela, para os sons e limpa a fila">⛔ ESCONDER TUDO</button>
     <button class="on" id="btVolta" title="Mostra de novo o que estava fixo na tela antes do ESCONDER TUDO">↩️ TRAZER DE VOLTA</button>
     <span class="sub" id="eu"></span>
+    <button class="mini" id="btTour" title="Ver o tour de novo">🧭 tour</button>
     <button class="mini" id="btSair">Sair</button>
   </header>
   <nav class="abas">
@@ -410,6 +421,11 @@
   </section>
 
   <section class="aba oculto" id="aba-ajuda">
+    <div class="card">
+      <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🔎 Como faço…?</h2><button class="pri" id="btTour2">🧭 ver o tour guiado</button></div>
+      <input id="comoBusca" placeholder="digite o que você quer fazer (ex.: recortar fundo, roleta pix, rosto, som do alerta)" style="width:100%;margin:10px 0;box-sizing:border-box">
+      <div id="comoLista"></div>
+    </div>
     <div class="duas">
       <div class="card"><h2>👑 Dono (e mods)</h2>
         <p>1. <b>📁 Arquivos</b>: envia imagens/GIFs e sons (o fundo das imagens sai sozinho). 🗑 apaga.</p>
@@ -428,6 +444,15 @@
   </section>
 </div>
 
+<div id="tour" class="oculto">
+  <div id="tourBloq"></div>
+  <div id="tourFoco"></div>
+  <div id="tourBalao"><div class="linha" style="justify-content:space-between"><b id="tourTit"></b><span class="sub" id="tourN"></span></div>
+    <div id="tourTxt"></div>
+    <div class="linha" style="justify-content:space-between;margin-top:10px"><button class="mini" id="tourPular">pular tour</button>
+      <span class="linha"><button class="mini" id="tourVoltar">← Voltar</button><button class="pri" id="tourProx">Próximo →</button></span></div>
+  </div>
+</div>
 <div id="recorte" class="oculto" style="position:fixed;inset:0;background:#000b;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px">
   <div class="card" style="max-width:900px;width:100%;max-height:95vh;overflow:auto">
     <h2>✂️ Recortar fundo</h2>
@@ -539,6 +564,9 @@ async function iniciar() {
   ligarTempoReal();
   lerLog(); setInterval(lerLog, 4000);
   if (ehDono()) { carregarTwitch(); montarWidgetSE(); mostrarLinks(); }
+  renderComo();
+  let viu = !!eu.tour; try { viu = viu || localStorage.getItem('meme_tour_' + meuNome) === '1'; } catch {}
+  if (!viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
 }
 
 // ---------------- estado ----------------
@@ -1207,6 +1235,116 @@ canalFila.on('broadcast', { event: 'ima_status' }, ({ payload: p }) => {
   $('camObs').innerHTML = `No OBS: ${p.erro ? '❌ ' + esc(p.erro) : `câmera <b>${esc(p.cam || '?')}</b> • ${p.rosto ? 'rosto ACHADO ✅' : 'procurando rosto…'} • ${p.fps || 0} quadros/s`}`
     + (p.lista && p.lista.length ? `<br><span class="sub">câmeras que o OBS enxerga: ${p.lista.map(esc).join(' • ')}</span>` : '');
 });
+
+// ================= 🧭 TOUR GUIADO + "COMO FAÇO…?" =================
+const cardDe = txt => () => [...document.querySelectorAll('h2')].find(h => h.textContent.includes(txt))?.closest('.card');
+const elId = id => () => $(id);
+const perto = (id, sel) => () => $(id)?.closest(sel || 'div');
+// dono:true = só aparece para o dono • mod:true = só para mod
+const TOUR = [
+  { titulo: '👋 Bem-vindo ao painel de memes!', texto: 'Este tour mostra, em 2 minutos, tudo o que dá para fazer aqui. Use <b>Próximo</b> e <b>Voltar</b>. Dá para ver de novo quando quiser no botão <b>🧭 tour</b> lá em cima ou na aba <b>❓ Como funciona</b>.' },
+  { alvo: () => document.querySelector('nav.abas'), titulo: 'As abas', texto: '<b>🎮 Ao vivo</b>: usar na live. <b>🎬 Alertas</b>: montar os alertas. <b>📁 Arquivos</b>: enviar imagens e sons. <b>🎡 Roleta</b>: roleta de prêmios. <b>❓ Como funciona</b>: ajuda e busca.', donoTexto: ' <b>⚙️ Configurações</b>: Twitch, StreamElements, moderadores (só o dono vê).' },
+  { aba: 'vivo', alvo: () => $('botoesVivo')?.closest('.card'), titulo: '⚡ Disparar alerta', texto: '<b>▶ fila</b>: entra na fila e toca quando o anterior terminar. <b>⚡ agora</b>: fura a fila. <b>📌</b>: deixa fixo na tela. <b>⏹</b>: tira da tela na hora.' },
+  { aba: 'vivo', alvo: () => $('modoFila')?.closest('.card'), titulo: '🎞️ Fila da live', texto: 'Mostra o que está tocando e quem está esperando (✖ tira da fila). <b>🧍 um por vez</b> ou <b>👯 todos juntos</b>. A telinha <b>● NA LIVE AGORA</b> mostra o que está aparecendo de verdade. Marque <b>🎧 ouvir aqui</b> para ouvir no fone o que toca na live.' },
+  { aba: 'vivo', alvo: () => $('palco')?.closest('.card'), titulo: '📺 Tela da live', texto: 'Miniatura da live. Para mudar o lugar ou o tamanho de um alerta, escolha ele em <b>Posicionar</b>: ele aparece tracejado. Arraste para mover; a bolinha azul ou a roda do mouse mudam o tamanho.' },
+  { aba: 'vivo', alvo: elId('btPanico'), titulo: '⛔ Emergência', texto: '<b>ESCONDER TUDO</b> tira tudo da tela, para os sons e limpa a fila. <b>↩️ TRAZER DE VOLTA</b> mostra de novo o que estava fixo.' },
+  { aba: 'arquivos', alvo: elId('drop'), titulo: '📁 Enviar arquivos', texto: 'Arraste imagens, GIFs, vídeos (WebM/MP4) e sons (MP3/OGG/WAV) aqui, até 15 MB cada. <b>Imagens PNG/JPG têm o fundo tirado sozinho por IA</b>: você confere, pinta com borracha/restaurar se precisar e salva.' },
+  { aba: 'arquivos', alvo: () => $('galImg')?.closest('.duas'), titulo: '🖼️ Seus arquivos', texto: 'Aqui ficam as imagens e os sons. ▶ ouve, ✂️ recorta o fundo de novo, ✏️ renomeia, 🗑 apaga. Depois você junta tudo na aba <b>🎬 Alertas</b>.' },
+  { aba: 'alertas', alvo: () => $('faNome')?.closest('.card'), titulo: '🎬 Criar um alerta', texto: '1) Dê um <b>nome</b> curto (ex.: <code>susto1</code>). 2) Clique na <b>imagem/GIF</b>. 3) Escolha o <b>som</b>. 4) <b>Tempo na tela</b>: com "automático" ele usa o tempo do áudio + 1 s. 5) <b>💾 Salvar</b>. <b>⚡ testar na live</b> mostra na hora.' },
+  { aba: 'alertas', alvo: perto('faTxt', 'div'), titulo: '💬 Texto no alerta', texto: 'Escreva um texto para aparecer junto da imagem e escolha cor, tamanho e se fica embaixo, em cima ou no meio.' },
+  { aba: 'alertas', alvo: () => $('faIma')?.closest('div'), titulo: '🧲 Imagem que segue o rosto', texto: 'Marque <b>Seguir rosto</b>: a imagem gruda na cabeça/rosto de quem está na câmera (peruca, chapéu, óculos, balãozinho do lado). <b>📷 testar com a minha câmera</b> mostra funcionando; arraste a imagem para escolher o ponto. Em <b>📺 Onde a câmera aparece na live</b>, diga onde a câmera fica na cena e salve.' },
+  { aba: 'alertas', alvo: perto('faBits', 'div'), titulo: '💎 Preço em bits', texto: 'Com preço, o público dispara pelo chat: <code>Cheer100 susto1</code>. O alerta aparece no <b>cardápio</b> público. Vazio = só os mods disparam.' },
+  { aba: 'roleta', alvo: () => $('rolLista')?.closest('.card'), titulo: '🎡 Roleta de prêmios', texto: 'Adicione os itens (as cores vêm sozinhas). <b>▶ girar</b> entra na fila e <b>⚡ girar agora</b> gira na hora; ela para em 2-3 s e o resultado aparece na live e aqui.', donoTexto: ' Você escolhe a <b>chance</b> de cada item, o <b>limite</b> (cai N vezes → descansa R rodadas), o que faz <b>girar sozinha</b> (bits, Pix, sub, sub de presente, follow, raid) e as <b>pausas</b> (Pix alto, meta em R$, pausa por item).', modTexto: ' Como mod, você gira e adiciona/tira itens. Chance, limite, gatilhos e pausas são do dono.' },
+  { aba: 'roleta', alvo: elId('rolPalco'), dono: true, titulo: '📍 Tamanho e posição da roleta', texto: 'Arraste a roleta na prévia para escolher onde ela aparece na live. A bolinha verde (ou o controle Tamanho) muda o tamanho.' },
+  { aba: 'dono', dono: true, alvo: elId('cardTwitch'), titulo: '💎 Twitch: bits pelo chat', texto: 'Digite o canal, marque <b>Ligado</b> e <b>Bits</b> e salve. O overlay lê o chat sozinho (sem bot). Divulgue o <b>cardápio</b> com os preços.' },
+  { aba: 'dono', dono: true, alvo: elId('cardRegras'), titulo: '💰 Pix, sub, follow, raid (StreamElements)', texto: 'Crie regras (ex.: sub → "festa", Pix a partir de R$10 → "dinheiro"). Para receber esses eventos, copie o <b>Código do widget do StreamElements</b> e cole num <b>Custom widget</b> do seu overlay no StreamElements (aba JS; em Fields cole <code>{}</code>). A chave do código é secreta: não mostre na live.' },
+  { aba: 'dono', dono: true, alvo: cardDe('Automáticos'), titulo: '⏰ Automáticos', texto: 'Escolha um alerta para aparecer sozinho a cada X minutos. Ele entra na fila.' },
+  { aba: 'dono', dono: true, alvo: cardDe('Moderadores'), titulo: '👥 Liberar moderadores', texto: 'Digite o nome do mod, clique em <b>gerar código</b> e em <b>Liberar</b>. Mande para ele: o link do painel, o nome e o código. Para tirar o acesso, 🗑 remover.' },
+  { aba: 'dono', dono: true, alvo: cardDe('Links'), titulo: '🔗 Links', texto: 'O link do <b>overlay</b> vai no OBS como <b>Fonte de Navegador</b> 1920x1080 (só no PC da live). O do <b>painel</b> é para você e os mods. O do <b>cardápio</b> é para o público.' },
+  { aba: 'ajuda', alvo: elId('comoBusca'), titulo: '🔎 Ficou com dúvida?', texto: 'Aqui você digita o que quer fazer (ex.: "recortar fundo", "roleta pix", "rosto") e aparece o passo a passo, com um botão <b>me mostra</b> que leva você até o lugar certo. O <b>🧭 tour</b> lá em cima repete este passeio. Bom uso! 🎉' }
+];
+const COMO = [
+  { q: 'Enviar imagem, GIF, vídeo ou som', p: ['Abra 📁 Arquivos.', 'Arraste os arquivos para a caixa (ou clique nela e escolha).', 'Até 15 MB cada. Imagem PNG/JPG passa pelo recorte de fundo antes de salvar.'], aba: 'arquivos', alvo: 'drop' },
+  { q: 'Recortar / tirar o fundo de uma imagem', p: ['Ao enviar PNG/JPG, a IA já tira o fundo sozinha.', 'Ajuste com a borracha (apaga) ou restaurar (traz de volta) e clique em usar.', 'Para refazer depois: 📁 Arquivos → ✂️ na imagem.', 'GIF e vídeo não são recortados.'], aba: 'arquivos', alvo: 'galImg' },
+  { q: 'Criar um alerta (imagem + som + tempo)', p: ['Abra 🎬 Alertas.', 'Nome curto (ex.: susto1).', 'Clique na imagem/GIF e escolha o som.', 'Deixe "automático" para usar o tempo do áudio + 1 s.', '💾 Salvar alerta. ⚡ testar na live mostra na hora.'], aba: 'alertas', alvo: 'faNome' },
+  { q: 'Vincular/trocar o áudio de um alerta', p: ['🎬 Alertas → ✏️ editar no alerta.', 'Troque o Som na lista (▶ ouvir para conferir).', '💾 Salvar alerta.'], aba: 'alertas', alvo: 'faSom' },
+  { q: 'Fazer o alerta durar o tempo do áudio', p: ['No formulário do alerta, marque "automático (tempo do áudio + 1 s)".', 'Salvar.'], aba: 'alertas', alvo: 'faAuto' },
+  { q: 'Colocar texto no alerta', p: ['No formulário do alerta, escreva em 💬 Texto na tela.', 'Escolha cor, tamanho e onde (embaixo, em cima, no meio).', 'Salvar.'], aba: 'alertas', alvo: 'faTxt' },
+  { q: 'Fazer a imagem seguir o rosto (ímã, peruca, chapéu)', p: ['🎬 Alertas → ✏️ editar um alerta com imagem.', 'Marque 🧲 Seguir rosto.', 'Use 🎩/🕶/➡️ ou arraste a imagem na prévia; roda do mouse = tamanho.', 'Em 📺 Onde a câmera aparece na live, arraste o quadro verde e clique em salvar câmera.', 'Salvar alerta.'], aba: 'alertas', alvo: 'faIma' },
+  { q: 'Testar o ímã com a minha câmera', p: ['No alerta com 🧲 marcado, clique em 📷 testar com a minha câmera.', 'Clique em Permitir quando o navegador pedir.', 'A imagem gruda no seu rosto. ⏹ desliga a câmera.'], aba: 'alertas', alvo: 'faIma' },
+  { q: 'Disparar alerta na live (fila, agora, fixar, parar)', p: ['🎮 Ao vivo → Disparar alerta.', '▶ fila: espera a vez. ⚡ agora: fura a fila. 📌: fica fixo. ⏹: tira da tela.'], aba: 'vivo', alvo: 'botoesVivo' },
+  { q: 'Tirar tudo da tela (emergência) e trazer de volta', p: ['⛔ ESCONDER TUDO (no topo) tira tudo e limpa a fila.', '↩️ TRAZER DE VOLTA mostra de novo o que estava fixo.'], aba: 'vivo', alvo: 'btPanico' },
+  { q: 'Mudar posição ou tamanho de um alerta na tela', p: ['🎮 Ao vivo → 📺 Tela da live.', 'Escolha o alerta em Posicionar (aparece tracejado).', 'Arraste para mover; bolinha azul ou roda do mouse = tamanho.', 'Clique fora para terminar.'], aba: 'vivo', alvo: 'palco' },
+  { q: 'Ouvir no fone o que toca na live', p: ['🎮 Ao vivo → marque 🎧 ouvir aqui no painel.'], aba: 'vivo', alvo: 'ouvirAqui' },
+  { q: 'Tocar um alerta depois do outro ou todos juntos', p: ['🎮 Ao vivo → Fila da live → 🧍 um por vez ou 👯 todos juntos.'], aba: 'vivo', alvo: 'modoFila' },
+  { q: 'Criar ou editar uma roleta', p: ['🎡 Roleta → nome e itens (➕ item ou Enter).', '💾 Salvar roleta. ✏️ edita depois.', 'Mod só adiciona/tira itens; o resto é do dono.'], aba: 'roleta', alvo: 'rolLista' },
+  { q: 'Girar a roleta', p: ['🎡 Roleta → Suas roletas.', '▶ girar (fila) ou ⚡ girar agora.', 'O resultado aparece na live e no painel.'], aba: 'roleta', alvo: 'listaRoletas' },
+  { q: 'Roleta girar sozinha com bits, Pix, sub, sub de presente, follow ou raid', dono: true, p: ['🎡 Roleta → ✏️ editar.', 'Em "O que faz girar sozinha", marque o evento e o valor mínimo.', 'Salvar. Pix/sub/follow/raid precisam do widget do StreamElements (⚙️ Configurações).'], aba: 'roleta', alvo: 'rolGat' },
+  { q: 'Pausar a roleta (Pix alto, meta em R$, item que caiu muito)', dono: true, p: ['🎡 Roleta → ✏️ editar → Pausas.', '"Se chegar Pix de R$80 ou mais → pausar 20 min".', '"Meta: quando somar R$100 → pausar 30 min".', 'Pausa por item: "se cair Dose 3 vezes em 20 min → pausar esse item 30 min".', 'No card da roleta: liberar agora, girar 1 guardado, ↺ zerar.'], aba: 'roleta', alvo: 'rolPzItens' },
+  { q: 'Mudar a chance de um item da roleta', dono: true, p: ['🎡 Roleta → ✏️ editar.', 'Na coluna chance: alta, normal, baixa ou bem baixa.', 'Salvar.'], aba: 'roleta', alvo: 'rolLista' },
+  { q: 'Colocar preço em bits num alerta (cardápio)', p: ['🎬 Alertas → ✏️ editar.', 'Preencha 💎 Público com bits (ex.: 100).', 'Salvar. O público manda Cheer100 nome-do-alerta.'], aba: 'alertas', alvo: 'faBits' },
+  { q: 'Liberar um moderador novo', dono: true, p: ['⚙️ Configurações → 👥 Moderadores.', 'Nome do mod → gerar código → Liberar.', 'Mande para ele: link do painel, nome e código.'], aba: 'dono', alvo: 'mNome' },
+  { q: 'Ligar a Twitch (bits pelo chat)', dono: true, p: ['⚙️ Configurações → 💎 Twitch.', 'Canal, marque Ligado e Bits, Salvar Twitch.'], aba: 'dono', alvo: 'cardTwitch' },
+  { q: 'Conectar o StreamElements (Pix/doação, sub, follow, raid)', dono: true, p: ['⚙️ Configurações → Valor automático → copie o Código do widget do StreamElements.', 'StreamElements → Overlays → seu overlay → + → Custom widget → Open editor.', 'Aba JS: cole o código. Aba Fields: cole {}. Done → Save.', 'Crie as regras (ex.: sub → festa).'], aba: 'dono', alvo: 'cardRegras' },
+  { q: 'Alerta automático de tempos em tempos', dono: true, p: ['⚙️ Configurações → ⏰ Automáticos.', 'Escolha o alerta, a cada X min, Criar.'], aba: 'dono', alvo: 'gItem' },
+  { q: 'Colocar o overlay no OBS', dono: true, p: ['⚙️ Configurações → 🔗 Links → copie o link do overlay.', 'OBS → + → Navegador → cole o link, 1920 x 1080.', 'Para o 🧲: abra o OBS com --enable-media-stream --use-fake-ui-for-media-stream no atalho.'], aba: 'dono', alvo: 'lnkOverlay' }
+];
+let tourPassos = [], tourI = 0;
+function tourMontar() {
+  return TOUR.filter(s => !(s.dono && !ehDono()) && !(s.mod && ehDono())).map(s => ({ ...s, texto: s.texto + (ehDono() ? (s.donoTexto || '') : (s.modTexto || '')) }));
+}
+function tourIniciar() { tourPassos = tourMontar(); tourI = 0; $('tour').classList.remove('oculto'); tourMostrar(); }
+function tourFechar(fim) {
+  $('tour').classList.add('oculto');
+  try { localStorage.setItem('meme_tour_' + meuNome, '1'); } catch {}
+  rpc('meme_tour_ok').catch(() => {});
+  if (fim) toast('🧭 Tour concluído! Para ver de novo: botão 🧭 tour lá em cima.', 6000);
+}
+function tourMostrar() {
+  const s = tourPassos[tourI]; if (!s) return tourFechar(true);
+  if (s.aba) abrirAba(s.aba);
+  $('tourTit').innerHTML = s.titulo; $('tourTxt').innerHTML = s.texto;
+  $('tourN').textContent = `${tourI + 1} de ${tourPassos.length}`;
+  $('tourVoltar').disabled = tourI === 0;
+  $('tourProx').textContent = tourI === tourPassos.length - 1 ? 'Terminar ✔' : 'Próximo →';
+  const el = s.alvo && s.alvo();
+  const foco = $('tourFoco'), bal = $('tourBalao');
+  if (!el || !el.offsetParent) { foco.style.display = 'none'; Object.assign(bal.style, { left: '50%', top: '50%', transform: 'translate(-50%,-50%)' }); return; }
+  el.scrollIntoView({ block: 'center', behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
+  setTimeout(() => {
+    const r = el.getBoundingClientRect(), m = 6, W = innerWidth, H = innerHeight;
+    Object.assign(foco.style, { display: 'block', left: (r.left - m) + 'px', top: (r.top - m) + 'px', width: (r.width + 2 * m) + 'px', height: Math.min(r.height + 2 * m, H - 20) + 'px' });
+    const bw = Math.min(380, W - 20), bh = bal.offsetHeight || 180;
+    let top = r.bottom + 14; if (top + bh > H - 10) top = r.top - bh - 14; if (top < 10) top = Math.max(10, H - bh - 10);
+    const left = Math.max(10, Math.min(W - bw - 10, r.left));
+    Object.assign(bal.style, { left: left + 'px', top: top + 'px', transform: 'none', width: bw + 'px' });
+  }, 120);
+}
+$('tourProx').onclick = () => { tourI++; tourMostrar(); };
+$('tourVoltar').onclick = () => { if (tourI > 0) { tourI--; tourMostrar(); } };
+$('tourPular').onclick = () => tourFechar(false);
+$('btTour').onclick = tourIniciar;
+$('btTour2').onclick = tourIniciar;
+addEventListener('resize', () => { if (!$('tour').classList.contains('oculto')) tourMostrar(); });
+addEventListener('keydown', e => { if ($('tour').classList.contains('oculto')) return; if (e.key === 'Escape') tourFechar(false); if (e.key === 'ArrowRight') $('tourProx').click(); if (e.key === 'ArrowLeft') $('tourVoltar').click(); });
+// "Como faço…?"
+const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function renderComo() {
+  const q = semAcento($('comoBusca').value).split(/\s+/).filter(w => w.length > 1);
+  const lista = COMO.filter(c => !(c.dono && !ehDono())).filter(c => { const t = semAcento(c.q + ' ' + c.p.join(' ')); return q.every(w => t.includes(w)); });
+  $('comoLista').innerHTML = lista.map((c, i) => `<details class="como"${q.length && i < 3 ? ' open' : ''}><summary>${esc(c.q)}</summary><ol>${c.p.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    <button class="mini pri" data-como="${COMO.indexOf(c)}">👉 me mostra</button></details>`).join('') || '<p class="sub">Nada encontrado. Tente outra palavra (ex.: alerta, som, roleta, rosto, pix, mod).</p>';
+}
+$('comoBusca').oninput = renderComo;
+$('comoLista').onclick = e => {
+  const b = e.target.closest('[data-como]'); if (!b) return; const c = COMO[+b.dataset.como];
+  abrirAba(c.aba); const el = $(c.alvo); if (!el) return;
+  if (c.alvo === 'faIma' && !$('faIma').checked) { /* só mostra onde fica */ }
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const alvo = el.closest('.card') && el.offsetHeight < 40 ? el.parentElement : el;
+  alvo.classList.remove('piscar'); void alvo.offsetWidth; alvo.classList.add('piscar');
+};
+renderComo();
 
 // ================= ROLETA =================
 let rolEditando = null;

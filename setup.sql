@@ -1433,6 +1433,24 @@ begin
   return txt;
 end $$;
 
+-- ===== TOUR GUIADO: lembra quem já viu (10/12) =====
+alter table public.meme_mods add column if not exists tour_em timestamptz;
+
+create or replace function public.meme_eu(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin return json_build_object('nome', m.nome, 'papel', m.papel, 'tour', m.tour_em is not null); end $$;
+
+create or replace function public.meme_tour_ok(p_token text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin update public.meme_mods set tour_em = now() where id = m.id; end $$;
+
+revoke all on function public.meme_tour_ok(text) from public, anon, authenticated;
+grant execute on function public.meme_tour_ok(text) to anon, authenticated;
+revoke all on function public.meme_eu(text) from public, anon, authenticated;
+grant execute on function public.meme_eu(text) to anon, authenticated;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
