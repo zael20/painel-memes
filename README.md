@@ -119,3 +119,12 @@ Nada de conteúdo que quebre as regras da Twitch/YouTube/TikTok. A responsabilid
 
 ## Remover tudo um dia
 Veja o bloco "DESINSTALAR" no fim do `setup.sql`. Só afeta o que começa com `meme`.
+
+## Fila de alertas e papéis (atualizado 10/12)
+
+- **Mods** usam 🎮 Ao vivo, 🎬 Alertas e 📁 Arquivos (enviam, juntam imagem + som + tempo, editam e apagam). Só a aba ⚙️ Configurações é do dono.
+- **▶ fila**: o alerta entra na fila e toca quando o anterior terminar. Vale para mods, bits, automáticos e StreamElements.
+- **⚡ agora**: fura a fila e toca na hora, por cima.
+- Modo **🧍 um por vez** (padrão) ou **👯 todos juntos** na caixa "Fila da live". ✖ tira um da fila, ⏭ pula o atual, 🧹 limpa.
+- **⛔ ESCONDER TUDO** tira tudo, para os sons e limpa a fila. **↩️ TRAZER DE VOLTA** mostra de novo o que estava 📌 fixo.
+- A fila vive no overlay do OBS: deixe o overlay aberto **só no OBS** (duas cópias abertas = duas filas).
