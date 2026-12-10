@@ -1,5 +1,5 @@
 // =====================================================================
-// CONFIGURAÇÃO DO PAINEL DE MEMES (ZAEL_BR)
+// CONFIGURAÇÃO DO PAINEL DE MEMES
 // Endereço do projeto Supabase e a chave PÚBLICA (publishable).
 // A chave pública PODE ficar no site: quem protege os dados são as regras
 // do banco (RLS + funções meme_* que conferem o código do mod).

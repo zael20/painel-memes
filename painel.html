@@ -66,7 +66,7 @@
   <details>
     <summary>Sou o dono e é a primeira vez</summary>
     <input id="dCodigoDono" placeholder="código de dono (que o Claude te passou)">
-    <input id="dNome" placeholder="seu nome no painel (ex.: ZAEL)">
+    <input id="dNome" placeholder="seu nome no painel (ex.: ELIZA)">
     <input id="dCodigo" type="password" placeholder="crie seu código pessoal (mín. 6)">
     <button id="btDono" style="width:100%">Criar dono e entrar</button>
   </details>
@@ -651,7 +651,7 @@ $('listaRegras').onclick = async ev => { const id = ev.target.dataset.r; if (!id
 async function montarWidgetSE() {
   let chave; try { chave = await rpc('meme_chave_eventos'); } catch { return; }
   $('seFields').value = '{}';
-  $('seJs').value = `// Widget "Memes ZAEL_BR" - envia bits/tip/sub/follow/raid para o painel de memes
+  $('seJs').value = `// Widget "Painel de memes" - envia bits/tip/sub/follow/raid para o painel de memes
 const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
 const KEY = '${CFG.SUPABASE_KEY}';
 const CHAVE = '${chave}'; // NÃO mostre esta chave na live
