@@ -91,35 +91,49 @@
       <div id="palco"><div id="mundo"></div></div>
       <p class="sub">Arraste para mover • bolinha azul = tamanho • roda do mouse sobre o selecionado = tamanho • tracejado = escondido (só o painel vê). A live atualiza na hora.</p>
 
-      <div class="card">
-        <h2>Meme selecionado</h2>
-        <div id="edVazio" class="sub">Clique num meme na prévia ou na lista.</div>
+      <div class="card" style="border-color:#3a2a4a">
+        <h2>🎬 Alerta selecionado</h2>
+        <div id="edVazio" class="sub">
+          <b>Como montar um alerta (ex.: "susto1"):</b><br>
+          1) Envie a imagem/GIF ao lado (o fundo sai sozinho nas imagens) e o som.<br>
+          2) Clique na imagem, dê um nome, escolha o <b>som junto</b>, o <b>tempo na tela</b> e o <b>preço em bits</b>.<br>
+          3) Clique <b>⚡ TESTAR NA LIVE</b>. Pronto: quem mandar <code>Cheer100 susto1</code> dispara.
+        </div>
         <div id="edCampos" class="oculto">
-          <div class="linha" style="margin-bottom:8px">
-            <b id="edNome"></b><span class="tag" id="edTipo"></span>
-            <span style="flex:1"></span>
-            <button id="edVis">MOSTRAR</button>
-            <span class="linha" style="gap:4px"><button id="edPulso" title="Mostra por alguns segundos e some sozinho">⚡ mostrar por</button><input id="edPulsoSeg" type="number" value="5" min="1" max="600" style="width:56px"><span class="sub">s</span></span>
-            <button id="edTocar" class="oculto">▶ som do vídeo</button>
+          <div class="linha" style="margin-bottom:10px">
+            <input id="edNomeIn" maxlength="60" style="font-weight:700;flex:1;min-width:160px" title="Nome = o que o público digita junto com os bits">
+            <span class="tag" id="edTipo"></span>
+            <span class="tag" id="edNome" style="display:none"></span>
           </div>
-          <div class="grade">
+          <div class="grade" style="grid-template-columns:130px 1fr 70px">
+            <span>🔊 Som junto</span><select id="edSom"></select><button class="mini" id="edOuvir">▶ ouvir</button>
+            <span>⏱ Tempo na tela</span><input id="edDur" type="number" min="1" max="600"><span class="v">segundos</span>
+            <span>💎 Preço em bits</span><input id="edBits" type="number" min="0" placeholder="vazio = não vende"><span class="v">bits</span>
+          </div>
+          <div class="linha" style="margin-top:10px">
+            <button id="edPulso" class="pri" style="font-size:16px;padding:10px 18px">⚡ TESTAR NA LIVE</button>
+            <button id="edVis">deixar fixo na tela</button>
+            <button id="edRecortar">✂️ recortar fundo</button>
+            <button id="edTocar" class="oculto">▶ som do vídeo</button>
+            <input id="edPulsoSeg" type="hidden" value="5">
+          </div>
+
+          <details style="margin-top:12px"><summary>⚙️ Ajustes avançados (tamanho, rotação, cena, animação)</summary>
+          <div class="grade" style="margin-top:6px">
             <span>Tamanho</span><input id="edLarg" type="range" min="40" max="1920" step="1"><span class="v" id="vLarg"></span>
             <span>Rotação</span><input id="edRot" type="range" min="-180" max="180" step="1"><span class="v" id="vRot"></span>
             <span>Opacidade</span><input id="edOpa" type="range" min="0" max="1" step="0.05"><span class="v" id="vOpa"></span>
             <span>Volume</span><input id="edVol" type="range" min="0" max="1" step="0.05"><span class="v" id="vVol"></span>
             <span>Camada</span><div class="linha"><button class="mini" id="edFrente">p/ frente</button><button class="mini" id="edTras">p/ trás</button></div><span class="v" id="vCam"></span>
             <span>Cena</span><select id="edCena"></select><span></span>
-            <span>Nome / comando</span><input id="edNomeIn" maxlength="60"><span></span>
-            <span>Preço em bits</span><input id="edBits" type="number" min="0" placeholder="vazio = não vende"><span class="v">bits</span>
           </div>
           <div class="linha" style="margin-top:8px">
             <button class="mini" id="edCentro">centralizar</button>
             <button class="mini" id="edZerar">zerar rotação</button>
-            <button class="mini" id="edApagar" style="color:var(--ruim)">apagar meme</button>
+            <button class="mini" id="edApagar" style="color:var(--ruim)">apagar</button>
           </div>
-
-          <h2 style="margin-top:14px">Animação (keyframes, sem limite)</h2>
-          <p class="sub">1) Posicione, tempo 0, "Gravar keyframe". 2) Mova/gire/aumente, mude o tempo (ex.: 2) e grave de novo. Repita quantas vezes quiser.</p>
+          <h2 style="margin-top:14px">Animação (keyframes)</h2>
+          <p class="sub">1) Posicione, tempo 0, "Gravar keyframe". 2) Mova/gire/aumente, mude o tempo (ex.: 2) e grave de novo.</p>
           <div class="linha">
             <span>Tempo</span><input id="kfT" type="number" value="0" min="0" step="0.1" style="width:70px"><span class="sub">s</span>
             <button id="kfGravar">+ Gravar keyframe</button>
@@ -131,6 +145,7 @@
             <button id="kfPrev">▶ prévia</button>
             <button id="kfLimpar">limpar</button>
           </div>
+          </details>
         </div>
       </div>
     </section>
@@ -220,6 +235,33 @@
   </main>
 </div>
 
+<div id="recorte" class="oculto" style="position:fixed;inset:0;background:#000b;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="max-width:900px;width:100%;max-height:95vh;overflow:auto">
+    <h2>✂️ Recortar fundo</h2>
+    <div style="background:repeating-conic-gradient(#1b1e28 0 25%, #2a2f3d 0 50%) 0 0/24px 24px;border-radius:8px;text-align:center;padding:6px">
+      <canvas id="rcCanvas" style="max-width:100%;max-height:55vh;touch-action:none;cursor:crosshair"></canvas>
+    </div>
+    <p id="rcMsg" class="sub"></p>
+    <div class="linha">
+      <button id="rcIA" class="pri">🤖 Tirar fundo automático</button>
+      <button id="rcCor">🎨 Tirar cor do fundo</button>
+      <span class="sub">tolerância</span><input id="rcTol" type="range" min="5" max="120" value="40" style="width:110px">
+    </div>
+    <div class="linha" style="margin-top:8px">
+      <span class="sub">Ajuste manual:</span>
+      <button id="rcBorr" class="on">🧽 borracha</button>
+      <button id="rcRest">🖌️ restaurar</button>
+      <span class="sub">pincel</span><input id="rcPin" type="range" min="4" max="120" value="30" style="width:110px">
+      <button id="rcDesf">↶ desfazer</button>
+      <button id="rcOrig">voltar ao original</button>
+    </div>
+    <div class="linha" style="margin-top:12px;justify-content:flex-end">
+      <button id="rcCancelar">cancelar</button>
+      <button id="rcSemRecorte">usar sem recortar</button>
+      <button id="rcUsar" class="pri">✅ usar este</button>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script src="config.js"></script>
@@ -525,8 +567,16 @@ function renderEditor() {
   $('edVazio').classList.toggle('oculto', !!it); $('edCampos').classList.toggle('oculto', !it);
   if (!it) return;
   $('edNome').textContent = it.nome; $('edTipo').textContent = it.tipo;
-  $('edVis').textContent = it.visivel ? 'ESCONDER' : 'MOSTRAR'; $('edVis').className = it.visivel ? 'on' : 'pri';
+  $('edVis').textContent = it.visivel ? '📌 fixo na tela (clique p/ tirar)' : 'deixar fixo na tela'; $('edVis').className = it.visivel ? 'on' : '';
   $('edVis').classList.toggle('oculto', it.tipo === 'som');
+  const ehImg = it.tipo === 'imagem' && !/\.gif($|\?)/i.test(it.url);
+  $('edRecortar').classList.toggle('oculto', !ehImg);
+  const sons = [...itens.values()].filter(i => i.tipo === 'som');
+  $('edSom').innerHTML = '<option value="">(nenhum)</option>' + sons.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('');
+  $('edSom').value = it.som_id || '';
+  $('edSom').disabled = it.tipo === 'som';
+  if (document.activeElement !== $('edDur')) $('edDur').value = it.duracao_seg || 6;
+  $('edPulso').textContent = it.tipo === 'som' ? '▶ TOCAR NA LIVE' : '⚡ TESTAR NA LIVE';
   $('edTocar').classList.toggle('oculto', it.tipo !== 'video');
   $('edCena').innerHTML = opcoesCena(it.cena_id, true); $('edCena').value = it.cena_id || '';
   if (document.activeElement !== $('edNomeIn')) $('edNomeIn').value = it.nome;
@@ -539,7 +589,21 @@ function renderEditor() {
     || '<span class="sub">Sem animação.</span>';
 }
 $('edVis').onclick = () => { const it = sel(); if (!it) return; salvar(it.id, { visivel: !it.visivel }); renderEditor(); renderListas(); };
-$('edPulso').onclick = () => { const it = sel(); if (it) cmd('pulso', it.id, Number($('edPulsoSeg').value) || 5); };
+$('edPulso').onclick = () => { const it = sel(); if (it) cmd('pulso', it.id, it.duracao_seg || 6); };
+$('edSom').onchange = e => { salvar(selId, { som_id: e.target.value || '' }, false); sel().som_id = e.target.value || null; };
+$('edOuvir').onclick = () => { const s2 = itens.get($('edSom').value); if (s2) { const a = new Audio(s2.url); a.volume = s2.volume ?? 1; a.play(); } else toast('Escolha um som primeiro (envie um MP3 em "Enviar memes").'); };
+$('edDur').onchange = e => { const v = Math.max(1, Math.min(600, Math.round(Number(e.target.value) || 6))); salvar(selId, { duracao_seg: v }, false); sel().duracao_seg = v; };
+$('edRecortar').onclick = async () => {
+  const it = sel(); if (!it) return;
+  const blob = await fetch(it.url).then(r => r.blob());
+  const res = await abrirRecorte(blob, false);
+  if (!res || res === 'original') return;
+  const ass = await funcArquivos({ acao: 'assinar', tipo: 'image/png', ext: 'png' });
+  const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, res, { contentType: 'image/png', cacheControl: '31536000' });
+  if (up.error) return toast(up.error.message);
+  salvar(it.id, { url: ass.url, caminho: ass.caminho }, false);
+  it.url = ass.url; it.caminho = ass.caminho; renderPalco(); renderListas(); toast('Fundo recortado!');
+};
 $('edTocar').onclick = () => { const it = sel(); if (it) cmd('tocar', it.id); };
 $('edLarg').oninput = e => { salvar(selId, { largura: Number(e.target.value) }); valoresEditor(); };
 $('edRot').oninput = e => { salvar(selId, { rotacao: Number(e.target.value) }); valoresEditor(); };
@@ -607,13 +671,18 @@ async function enviarArquivos(lista) {
     const tipo = f.type.startsWith('image/') ? 'imagem' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'som' : null;
     if (!tipo) { toast(`${f.name}: tipo não suportado`); continue; }
     if (f.size > 15 * 1024 * 1024) { toast(`${f.name}: maior que 15 MB`); continue; }
+    let arq = f, tipoArq = f.type, ext = (f.name.split('.').pop() || 'bin').toLowerCase();
+    if (/^image\/(png|jpeg|webp)$/.test(f.type)) {
+      const res = await abrirRecorte(f, true);
+      if (!res) continue;
+      if (res !== 'original') { arq = res; tipoArq = 'image/png'; ext = 'png'; }
+    }
     $('upMsg').textContent = `enviando ${f.name}…`;
     try {
-      const ext = (f.name.split('.').pop() || 'bin').toLowerCase();
-      const ass = await funcArquivos({ acao: 'assinar', tipo: f.type, ext });
-      const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, f, { contentType: f.type, cacheControl: '31536000' });
+      const ass = await funcArquivos({ acao: 'assinar', tipo: tipoArq, ext });
+      const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, arq, { contentType: tipoArq, cacheControl: '31536000' });
       if (up.error) { toast(`${f.name}: ${up.error.message}`, 6000); continue; }
-      const nat = await medir(f, tipo);
+      const nat = await medir(arq, tipo);
       const novo = await rpc('meme_item_add', { p: {
         nome: f.name.replace(/\.[^.]+$/, ''), tipo, url: ass.url, caminho: ass.caminho,
         largura: nat ? Math.min(nat, 600) : 400, cena_id: estado.cena_ativa || '', volume: tipo === 'video' ? 0 : 1 } });
@@ -621,7 +690,7 @@ async function enviarArquivos(lista) {
       if (tipo !== 'som') selId = novo.id;
     } catch (e) { console.error(e); }
   }
-  $('upMsg').textContent = 'Pronto! O meme entra ESCONDIDO: posicione e clique em MOSTRAR.';
+  $('upMsg').textContent = 'Pronto! Clique no meme para escolher som, tempo e bits, e teste com ⚡.';
   renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
 }
 
@@ -736,6 +805,90 @@ $('twSalvar').onclick = async () => {
     espera_seg: Math.max(0, Number($('twEspera').value) || 0), duracao_seg: Math.max(1, Number($('twDur').value) || 8) } });
   await carregarTwitch(); toast('Twitch salvo. O overlay conecta sozinho em até 30 s.');
 };
+
+// ---------------- RECORTE DE FUNDO ----------------
+// IA: @imgly/background-removal (roda no seu navegador; baixa o modelo ~40 MB na 1ª vez).
+// Cor: apaga a cor do fundo a partir das bordas (bom para fundo liso). Ajuste manual: borracha/restaurar.
+let rc = null;
+const MAXL = 1280;
+function abrirRecorte(blob, auto) {
+  return new Promise(async resolve => {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, MAXL / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const orig = document.createElement('canvas'); orig.width = w; orig.height = h; orig.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const cv = $('rcCanvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.clearRect(0, 0, w, h); ctx.drawImage(orig, 0, 0);
+    rc = { orig, cv, ctx, hist: [], modo: 'borr', resolve, blob };
+    $('rcMsg').textContent = 'Pinte com a borracha para apagar ou com restaurar para trazer de volta.';
+    $('recorte').classList.remove('oculto');
+    if (auto) rodarIA();
+  });
+}
+function rcSalvarHist() { rc.hist.push(rc.ctx.getImageData(0, 0, rc.cv.width, rc.cv.height)); if (rc.hist.length > 20) rc.hist.shift(); }
+function fecharRecorte(valor) { $('recorte').classList.add('oculto'); const r = rc.resolve; rc = null; r(valor); }
+let removeBg = null;
+async function rodarIA() {
+  const meu = rc; if (!meu) return;
+  $('rcMsg').textContent = '🤖 tirando o fundo… (a 1ª vez baixa o modelo e pode levar ~30 s)';
+  $('rcIA').disabled = true;
+  try {
+    if (!removeBg) removeBg = (await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')).removeBackground;
+    const entrada = await new Promise(r => meu.orig.toBlob(r, 'image/png'));
+    const saida = await removeBg(entrada, { output: { format: 'image/png' } });
+    if (rc !== meu) return;
+    const bmp = await createImageBitmap(saida);
+    rcSalvarHist(); meu.ctx.clearRect(0, 0, meu.cv.width, meu.cv.height); meu.ctx.drawImage(bmp, 0, 0, meu.cv.width, meu.cv.height);
+    $('rcMsg').textContent = '✅ Fundo removido. Se sobrou algo, use a borracha; se apagou demais, use restaurar.';
+  } catch (e) {
+    console.error(e);
+    if (rc === meu) $('rcMsg').textContent = 'A IA não funcionou neste navegador (' + (e.message || e) + '). Use "Tirar cor do fundo" + borracha.';
+  } finally { $('rcIA').disabled = false; }
+}
+function tirarCor() {
+  const { ctx, cv } = rc; const w = cv.width, h = cv.height;
+  rcSalvarHist();
+  const img = ctx.getImageData(0, 0, w, h), d = img.data, tol = Number($('rcTol').value);
+  const px = (x, y) => (y * w + x) * 4;
+  const cantos = [px(0,0), px(w-1,0), px(0,h-1), px(w-1,h-1)];
+  const bg = [0,1,2].map(c => cantos.reduce((s, i) => s + d[i + c], 0) / 4);
+  const perto = i => d[i + 3] > 0 && Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]) <= tol * 3;
+  const visto = new Uint8Array(w * h), fila = [];
+  for (let x = 0; x < w; x++) { fila.push(x, 0, x, h - 1); }
+  for (let y = 0; y < h; y++) { fila.push(0, y, w - 1, y); }
+  while (fila.length) {
+    const y = fila.pop(), x = fila.pop(); const p = y * w + x;
+    if (x < 0 || y < 0 || x >= w || y >= h || visto[p]) continue;
+    visto[p] = 1; const i = p * 4;
+    if (!perto(i)) continue;
+    d[i + 3] = 0;
+    fila.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+  }
+  ctx.putImageData(img, 0, 0);
+  $('rcMsg').textContent = 'Cor do fundo removida. Ajuste a tolerância e clique de novo, ou use a borracha.';
+}
+let pintando = false;
+function pincel(ev) {
+  const r = rc.cv.getBoundingClientRect();
+  const x = (ev.clientX - r.left) * rc.cv.width / r.width, y = (ev.clientY - r.top) * rc.cv.height / r.height;
+  const raio = Number($('rcPin').value) * rc.cv.width / r.width / 2;
+  const c = rc.ctx; c.save(); c.beginPath(); c.arc(x, y, raio, 0, Math.PI * 2);
+  if (rc.modo === 'borr') { c.globalCompositeOperation = 'destination-out'; c.fill(); }
+  else { c.clip(); c.drawImage(rc.orig, 0, 0); }
+  c.restore();
+}
+$('rcCanvas').addEventListener('pointerdown', ev => { if (!rc) return; rcSalvarHist(); pintando = true; $('rcCanvas').setPointerCapture(ev.pointerId); pincel(ev); });
+$('rcCanvas').addEventListener('pointermove', ev => { if (pintando && rc) pincel(ev); });
+$('rcCanvas').addEventListener('pointerup', () => pintando = false);
+$('rcIA').onclick = () => rodarIA();
+$('rcCor').onclick = () => tirarCor();
+$('rcBorr').onclick = () => { rc.modo = 'borr'; $('rcBorr').className = 'on'; $('rcRest').className = ''; };
+$('rcRest').onclick = () => { rc.modo = 'rest'; $('rcRest').className = 'on'; $('rcBorr').className = ''; };
+$('rcDesf').onclick = () => { const h = rc.hist.pop(); if (h) rc.ctx.putImageData(h, 0, 0); };
+$('rcOrig').onclick = () => { rcSalvarHist(); rc.ctx.clearRect(0, 0, rc.cv.width, rc.cv.height); rc.ctx.drawImage(rc.orig, 0, 0); };
+$('rcCancelar').onclick = () => fecharRecorte(null);
+$('rcSemRecorte').onclick = () => fecharRecorte('original');
+$('rcUsar').onclick = () => { const cv = rc.cv; cv.toBlob(b => fecharRecorte(b), 'image/png'); };
 
 iniciar();
 </script>

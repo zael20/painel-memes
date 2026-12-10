@@ -38,6 +38,7 @@ const els = new Map();       // id -> { div, midia, url, tipo, animSig, anim }
 const pulsos = new Map();    // id -> horário (ms) em que o pulso termina
 const audios = new Map();    // id -> [Audio]
 let estado = { cena_ativa: null };
+let primeiraCarga = true;
 let gatilhos = [];
 let timersGatilho = [];
 let sigGatilhos = '';
@@ -64,6 +65,7 @@ function criarElemento(it) {
   }
   div.appendChild(midia);
   document.body.appendChild(div);
+  if (!primeiraCarga && it.som_id && itens.get(it.som_id)) tocar(itens.get(it.som_id));   // som vinculado
   return { div, midia, url: it.url, tipo: it.tipo, animSig: '', anim: null };
 }
 
@@ -138,10 +140,11 @@ function tocar(it) {
   }
 }
 function pulso(it, seg) {
+  seg = seg || it.duracao_seg || 6;
   if (it.tipo === 'som') { tocar(it); return; }
   pulsos.set(it.id, Date.now() + seg * 1000);
   const e = els.get(it.id);
-  if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; }
+  if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; if (it.som_id && itens.get(it.som_id)) tocar(itens.get(it.som_id)); }
   desenhar();
   setTimeout(desenhar, seg * 1000 + 50);
 }
@@ -152,7 +155,7 @@ function comando(c) {
   if (!it) return;
   if (c.acao === 'tocar') tocar(it);
   else if (c.acao === 'parar') { pararSom(it.id); pulsos.delete(it.id); desenhar(); }
-  else if (c.acao === 'pulso') pulso(it, c.segundos || 5);
+  else if (c.acao === 'pulso') pulso(it, c.segundos || it.duracao_seg || 6);
 }
 
 function montarGatilhos() {
@@ -182,6 +185,7 @@ async function recarregar() {
   gatilhos = r3.data;
   montarGatilhos();
   desenhar();
+  primeiraCarga = false;
 }
 
 sb.channel('overlay')
@@ -245,12 +249,12 @@ function twMensagem(linha) {
       const r = regrasBits.filter(x => x.ativo && x.evento === 'bits' && Number(x.minimo) <= n).sort((a, b) => b.minimo - a.minimo)[0];
       if (r) it = itens.get(r.item_id);
     }
-    if (it) { console.log('bits:', quem, n, it.nome); pulso(it, tw.duracao_seg); if (TESTE) setStatus('bits: ' + quem + ' ' + n + ' → ' + it.nome); }
+    if (it) { console.log('bits:', quem, n, it.nome); pulso(it, it.duracao_seg || tw.duracao_seg); if (TESTE) setStatus('bits: ' + quem + ' ' + n + ' → ' + it.nome); }
     return;
   }
   if (tw.pontos && tags['custom-reward-id']) {
     const it = acharMeme(texto);
-    if (it) { console.log('pontos:', quem, it.nome); pulso(it, tw.duracao_seg); if (TESTE) setStatus('pontos: ' + quem + ' → ' + it.nome); }
+    if (it) { console.log('pontos:', quem, it.nome); pulso(it, it.duracao_seg || tw.duracao_seg); if (TESTE) setStatus('pontos: ' + quem + ' → ' + it.nome); }
     return;
   }
   const cmd = (tw.comando || '!meme').toLowerCase();
@@ -258,7 +262,7 @@ function twMensagem(linha) {
     const agora = Date.now(), mod = tags.mod === '1' || (tags.badges || '').includes('broadcaster');
     if (!mod && agora - twUltimo < tw.espera_seg * 1000) return;
     const it = acharMeme(texto.slice(cmd.length + 1));
-    if (it) { twUltimo = agora; console.log('chat:', quem, it.nome); pulso(it, tw.duracao_seg); if (TESTE) setStatus('chat: ' + quem + ' → ' + it.nome); }
+    if (it) { twUltimo = agora; console.log('chat:', quem, it.nome); pulso(it, it.duracao_seg || tw.duracao_seg); if (TESTE) setStatus('chat: ' + quem + ' → ' + it.nome); }
   }
 }
 function twConectar() {

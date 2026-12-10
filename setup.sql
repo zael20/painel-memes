@@ -587,3 +587,43 @@ end $$;
 revoke all on function public.meme_twitch_set(text, jsonb), public.meme_item_set(text, uuid, jsonb) from public;
 grant execute on function public.meme_twitch_set(text, jsonb), public.meme_item_set(text, uuid, jsonb) to anon, authenticated;
 select bits_ativo, pontos from public.meme_twitch;
+alter table public.meme_itens add column if not exists som_id uuid references public.meme_itens(id) on delete set null;
+alter table public.meme_itens add column if not exists duracao_seg int not null default 6 check (duracao_seg between 1 and 600);
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+  prefixo text := 'https://orhuxmsrdnugpogvtnbg.supabase.co/storage/v1/object/public/memes/';
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  if p ? 'url' and left(p->>'url', length(prefixo)) <> prefixo then raise exception 'URL de arquivo inválida'; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    url       = case when p ? 'url'       then p->>'url'                    else url end,
+    caminho   = case when p ? 'caminho'   then p->>'caminho'                else caminho end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    bits      = case when p ? 'bits'      then nullif(nullif(p->>'bits',''),'0')::int else bits end,
+    som_id    = case when p ? 'som_id'    then nullif(p->>'som_id','')::uuid else som_id end,
+    duracao_seg = case when p ? 'duracao_seg' then greatest(1, least(600, (p->>'duracao_seg')::int)) else duracao_seg end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+  if p ? 'bits' then perform public.meme__log(m.nome, 'preço em bits: ' || coalesce(nullif(p->>'bits',''),'nenhum'), o.nome); end if;
+  if p ? 'url' then perform public.meme__log(m.nome, 'recortou fundo', o.nome); end if;
+end $$;
+revoke all on function public.meme_item_set(text, uuid, jsonb) from public;
+grant execute on function public.meme_item_set(text, uuid, jsonb) to anon, authenticated;
+select count(*) from public.meme_itens;
