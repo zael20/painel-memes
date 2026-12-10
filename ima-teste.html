@@ -9,33 +9,92 @@
   Serve para saber se o PC/OBS aguenta antes de ligar o ímã nos alertas.
 
   Parâmetros no link (opcionais):
-    ?x=1440&y=810&w=480&h=270  -> onde a câmera está na cena do OBS (em pixels de 1920x1080). Padrão: tela inteira.
+    ?x=1440&y=810&w=480&h=270  -> onde a câmera está na cena do OBS (em pixels de 1920x1080). Sem isso, a página mostra um quadro verde para arrastar até onde a câmera fica e gera o link.
     &espelho=1                 -> se a câmera aparece espelhada no OBS
     &cam=1                     -> usar a 2ª câmera (0 = primeira)
 -->
 <style>
-  html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:transparent; font-family:Arial,sans-serif; }
+  html, body { margin:0; overflow:hidden; background:transparent; font-family:Arial,sans-serif; }
+  #palco { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
+  body.pc #palco { background:#222; }
+  #area { cursor:move; }
+  #area video.fundo { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; opacity:.85; pointer-events:none; }
+  #area .alca { position:absolute; right:-14px; bottom:-14px; width:28px; height:28px; background:#0f0; border-radius:50%; cursor:nwse-resize; }
+  #area .rot { position:absolute; left:0; top:-34px; color:#0f0; font-size:22px; white-space:nowrap; }
+  #ctl { position:absolute; left:10px; bottom:10px; z-index:10; background:rgba(0,0,0,.8); color:#fff; padding:10px 12px; border-radius:8px; font-size:20px; }
+  #ctl button { font-size:18px; margin:2px; padding:6px 10px; cursor:pointer; }
+  #ctl input[type=text] { width:520px; font-size:16px; }
+  body.obs #ctl, body.obs #area .alca, body.obs #area .rot { display:none; }
   #st { position:absolute; left:10px; top:10px; font-size:22px; color:#fff; background:rgba(0,0,0,.7); padding:8px 12px; border-radius:8px; white-space:pre-line; z-index:10; }
   #area { position:absolute; outline:3px dashed #0f0; }
   #chapeu { position:absolute; font-size:120px; line-height:1; transform:translate(-50%,-100%); display:none; }
   #caixa { position:absolute; outline:3px solid red; display:none; }
-  video { position:absolute; right:10px; top:10px; width:240px; opacity:.6; }
+  #v { display:none; }
 </style>
 </head>
 <body>
+<div id="palco">
 <div id="st">iniciando…</div>
-<div id="area"></div>
+<div id="area"><video class="fundo" id="vf" autoplay muted playsinline></video><span class="rot">câmera na cena (arraste / bolinha = tamanho)</span><div class="alca"></div></div>
 <div id="caixa"></div>
 <div id="chapeu">🎩</div>
+<div id="ctl">
+  <b>Onde a câmera fica na cena?</b><br>
+  <button data-p="1440,810,480,270">canto inf. direito</button>
+  <button data-p="0,810,480,270">canto inf. esquerdo</button>
+  <button data-p="1440,0,480,270">canto sup. direito</button>
+  <button data-p="0,0,1920,1080">tela inteira</button>
+  <label><input type="checkbox" id="esp"> espelhada</label><br>
+  Link para o OBS: <input type="text" id="link" readonly> <button id="copiar">copiar</button>
+  <div id="num"></div>
+</div>
+</div>
 <video id="v" autoplay muted playsinline></video>
 <script type="module">
 const q = new URLSearchParams(location.search);
-const A = { x: +q.get('x') || 0, y: +q.get('y') || 0, w: +q.get('w') || 1920, h: +q.get('h') || 1080 };
-const ESPELHO = q.get('espelho') === '1', CAM = +q.get('cam') || 0;
+const salvo = JSON.parse(localStorage.getItem('ima_area') || 'null');
+const temLink = q.has('w');
+// No OBS (link com ?w=...) usa o link. No navegador usa o que foi arrastado (ou canto inferior direito).
+const A = temLink ? { x: +q.get('x') || 0, y: +q.get('y') || 0, w: +q.get('w') || 1920, h: +q.get('h') || 1080 }
+                  : (salvo || { x: 1440, y: 810, w: 480, h: 270 });
+let ESPELHO = temLink ? q.get('espelho') === '1' : !!(salvo && salvo.espelho);
+const CAM = +q.get('cam') || 0;
+const EM_OBS = !!window.obsstudio || q.get('obs') === '1';
+document.body.classList.add(EM_OBS ? 'obs' : 'pc');
+const palco = document.getElementById('palco');
+function escala() { if (EM_OBS) return 1; const k = Math.min(innerWidth / 1920, innerHeight / 1080); palco.style.transform = `scale(${k})`; return k; }
+let K = escala(); addEventListener('resize', () => K = escala());
 const st = document.getElementById('st'), v = document.getElementById('v');
 const area = document.getElementById('area'), chapeu = document.getElementById('chapeu'), caixa = document.getElementById('caixa');
-Object.assign(area.style, { left: A.x + 'px', top: A.y + 'px', width: A.w + 'px', height: A.h + 'px' });
-const linhas = {}; const msg = (k, t) => { linhas[k] = t; st.textContent = Object.values(linhas).join('\n'); };
+const esp = document.getElementById('esp'), link = document.getElementById('link'), num = document.getElementById('num');
+esp.checked = ESPELHO;
+function aplicarArea() {
+  A.x = Math.round(Math.max(0, Math.min(1920 - A.w, A.x))); A.y = Math.round(Math.max(0, Math.min(1080 - A.h, A.y)));
+  A.w = Math.round(A.w); A.h = Math.round(A.h);
+  Object.assign(area.style, { left: A.x + 'px', top: A.y + 'px', width: A.w + 'px', height: A.h + 'px' });
+  document.getElementById('vf').style.transform = ESPELHO ? 'scaleX(-1)' : '';
+  if (!temLink) localStorage.setItem('ima_area', JSON.stringify({ ...A, espelho: ESPELHO }));
+  link.value = location.origin + location.pathname + `?x=${A.x}&y=${A.y}&w=${A.w}&h=${A.h}` + (ESPELHO ? '&espelho=1' : '') + (CAM ? '&cam=' + CAM : '');
+  num.textContent = `x=${A.x} y=${A.y} largura=${A.w} altura=${A.h} (em 1920x1080)`;
+  suave = null;
+}
+document.querySelectorAll('#ctl [data-p]').forEach(b => b.onclick = () => { [A.x, A.y, A.w, A.h] = b.dataset.p.split(',').map(Number); aplicarArea(); });
+esp.onchange = () => { ESPELHO = esp.checked; aplicarArea(); };
+document.getElementById('copiar').onclick = () => { link.select(); navigator.clipboard?.writeText(link.value); };
+// arrastar (move) e bolinha (tamanho, mantém 16:9)
+let arr = null;
+area.addEventListener('pointerdown', e => { if (EM_OBS) return; arr = { modo: e.target.classList.contains('alca') ? 'tam' : 'mover', sx: e.clientX, sy: e.clientY, a: { ...A } }; area.setPointerCapture(e.pointerId); e.preventDefault(); });
+area.addEventListener('pointermove', e => {
+  if (!arr) return; const dx = (e.clientX - arr.sx) / K, dy = (e.clientY - arr.sy) / K;
+  if (arr.modo === 'mover') { A.x = arr.a.x + dx; A.y = arr.a.y + dy; }
+  else { A.w = Math.max(96, Math.min(1920 - A.x, arr.a.w + dx)); A.h = A.w * 9 / 16; }
+  aplicarArea();
+});
+area.addEventListener('pointerup', () => arr = null);
+var suave = null;
+const linhas = {};
+aplicarArea();
+const msg = (k, t) => { linhas[k] = t; st.textContent = Object.values(linhas).join('\n'); };
 
 try {
   msg('1', '1) câmera: pedindo acesso…');
@@ -43,6 +102,7 @@ try {
   const id = devs[CAM]?.deviceId;
   const stream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, width: 640, height: 360 } : { width: 640, height: 360 } });
   v.srcObject = stream; await v.play();
+  const vf = document.getElementById('vf'); vf.srcObject = stream; vf.play();
   msg('1', `1) câmera: OK (${devs[CAM]?.label || 'padrão'}) • ${devs.length} câmera(s) encontrada(s)`);
 } catch (e) {
   msg('1', '1) câmera: FALHOU → ' + e.name + ' ' + e.message +
@@ -63,7 +123,7 @@ try {
   msg('2', '2) IA de rosto: OK');
 } catch (e) { msg('2', '2) IA de rosto: FALHOU → ' + e.message); throw e; }
 
-let quadros = 0, t0 = performance.now(), ultimo = -1, suave = null;
+let quadros = 0, t0 = performance.now(), ultimo = -1;
 function loop() {
   if (v.currentTime !== ultimo) {
     ultimo = v.currentTime; quadros++;
