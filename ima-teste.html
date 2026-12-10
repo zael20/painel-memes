@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste do modo ímã (segue o rosto)</title>
+<!--
+  TESTE DO MODO ÍMÃ
+  Abre a webcam, acha o rosto e desenha um 🎩 em cima da cabeça, seguindo a pessoa.
+  Serve para saber se o PC/OBS aguenta antes de ligar o ímã nos alertas.
+
+  Parâmetros no link (opcionais):
+    ?x=1440&y=810&w=480&h=270  -> onde a câmera está na cena do OBS (em pixels de 1920x1080). Padrão: tela inteira.
+    &espelho=1                 -> se a câmera aparece espelhada no OBS
+    &cam=1                     -> usar a 2ª câmera (0 = primeira)
+-->
+<style>
+  html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:transparent; font-family:Arial,sans-serif; }
+  #st { position:absolute; left:10px; top:10px; font-size:22px; color:#fff; background:rgba(0,0,0,.7); padding:8px 12px; border-radius:8px; white-space:pre-line; z-index:10; }
+  #area { position:absolute; outline:3px dashed #0f0; }
+  #chapeu { position:absolute; font-size:120px; line-height:1; transform:translate(-50%,-100%); display:none; }
+  #caixa { position:absolute; outline:3px solid red; display:none; }
+  video { position:absolute; right:10px; top:10px; width:240px; opacity:.6; }
+</style>
+</head>
+<body>
+<div id="st">iniciando…</div>
+<div id="area"></div>
+<div id="caixa"></div>
+<div id="chapeu">🎩</div>
+<video id="v" autoplay muted playsinline></video>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const A = { x: +q.get('x') || 0, y: +q.get('y') || 0, w: +q.get('w') || 1920, h: +q.get('h') || 1080 };
+const ESPELHO = q.get('espelho') === '1', CAM = +q.get('cam') || 0;
+const st = document.getElementById('st'), v = document.getElementById('v');
+const area = document.getElementById('area'), chapeu = document.getElementById('chapeu'), caixa = document.getElementById('caixa');
+Object.assign(area.style, { left: A.x + 'px', top: A.y + 'px', width: A.w + 'px', height: A.h + 'px' });
+const linhas = {}; const msg = (k, t) => { linhas[k] = t; st.textContent = Object.values(linhas).join('\n'); };
+
+try {
+  msg('1', '1) câmera: pedindo acesso…');
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const id = devs[CAM]?.deviceId;
+  const stream = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, width: 640, height: 360 } : { width: 640, height: 360 } });
+  v.srcObject = stream; await v.play();
+  msg('1', `1) câmera: OK (${devs[CAM]?.label || 'padrão'}) • ${devs.length} câmera(s) encontrada(s)`);
+} catch (e) {
+  msg('1', '1) câmera: FALHOU → ' + e.name + ' ' + e.message +
+    '\n   No OBS: abra pelo atalho com --enable-media-stream. Se der NotReadableError, a câmera já está em uso pelo OBS.');
+  throw e;
+}
+
+let det;
+try {
+  msg('2', '2) IA de rosto: carregando…');
+  const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const { FaceDetector, FilesetResolver } = await import(V + '/vision_bundle.mjs');
+  const fs = await FilesetResolver.forVisionTasks(V + '/wasm');
+  det = await FaceDetector.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: 'CPU' },
+    runningMode: 'VIDEO', minDetectionConfidence: 0.5
+  });
+  msg('2', '2) IA de rosto: OK');
+} catch (e) { msg('2', '2) IA de rosto: FALHOU → ' + e.message); throw e; }
+
+let quadros = 0, t0 = performance.now(), ultimo = -1, suave = null;
+function loop() {
+  if (v.currentTime !== ultimo) {
+    ultimo = v.currentTime; quadros++;
+    const r = det.detectForVideo(v, performance.now());
+    const b = r.detections[0]?.boundingBox;
+    if (b) {
+      const sx = A.w / v.videoWidth, sy = A.h / v.videoHeight;
+      let x = b.originX * sx, y = b.originY * sy, w = b.width * sx, h = b.height * sy;
+      if (ESPELHO) x = A.w - x - w;
+      const alvo = { x: A.x + x, y: A.y + y, w, h };
+      suave = suave ? { x: suave.x * .6 + alvo.x * .4, y: suave.y * .6 + alvo.y * .4, w: suave.w * .6 + alvo.w * .4, h: suave.h * .6 + alvo.h * .4 } : alvo;
+      Object.assign(caixa.style, { display: 'block', left: suave.x + 'px', top: suave.y + 'px', width: suave.w + 'px', height: suave.h + 'px' });
+      Object.assign(chapeu.style, { display: 'block', left: (suave.x + suave.w / 2) + 'px', top: (suave.y + suave.h * 0.1) + 'px', fontSize: (suave.w * 1.1) + 'px' });
+      msg('3', '3) rosto: ACHADO ✅');
+    } else { caixa.style.display = chapeu.style.display = 'none'; msg('3', '3) rosto: procurando…'); }
+  }
+  const dt = (performance.now() - t0) / 1000;
+  if (dt > 2) { msg('4', `4) velocidade: ${(quadros / dt).toFixed(0)} quadros/s (bom: 15 ou mais)`); quadros = 0; t0 = performance.now(); }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
