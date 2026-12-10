@@ -710,7 +710,7 @@ async function iniciar() {
   let eu;
   try { eu = await comPrazo(rpc('meme_eu')); } catch (e) { tela('telaLogin'); $('lMsg').textContent = 'Erro: ' + (e.message || e); return; }
   meuNome = eu.nome; meuPapel = eu.papel;
-  $('eu').textContent = meuNome + (ehDono() ? ' (dono)' : ' (mod)');
+  $('eu').textContent = meuNome + ' (' + (eu.rotulo || eu.papel) + ')';
   document.querySelectorAll('.soDono').forEach(b => b.classList.toggle('oculto', !ehDono()));
   document.body.classList.toggle('mod', !ehDono());
   tela('telaApp');
@@ -721,7 +721,7 @@ async function iniciar() {
   if (twVolta.ok) { toast(twVolta.ok, 9000); if (twVolta.aba && ehDono()) abrirAba(twVolta.aba); }
   if (twVolta.msg && token) toast(twVolta.msg, 9000);
   renderComo();
-  let viu = !!eu.tour; try { viu = viu || localStorage.getItem('meme_tour2_' + meuNome) === '1'; } catch {}
+  const viu = !!eu.tour;   // o servidor manda (o dono pode religar o tour de alguém)
   if (TOUR_SEMPRE || !viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
 }
 

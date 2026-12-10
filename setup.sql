@@ -1668,6 +1668,20 @@ end $$;
 create or replace function public.meme__log_srv(q text, a text, d text) returns void
 language sql security definer set search_path = '' as $$ insert into public.meme_log (quem, acao, detalhe) values (q, a, d); $$;
 
+
+-- ---------- patch13: rótulo (aparece como mod mesmo com poder de dono) ----------
+alter table public.meme_mods add column if not exists rotulo text;
+create or replace function public.meme_eu(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin return json_build_object('nome', m.nome, 'papel', m.papel, 'rotulo', coalesce(m.rotulo, m.papel), 'tour', m.tour_em is not null); end $$;
+create or replace function public.meme_mods_listar(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  return coalesce((select json_agg(json_build_object('nome', nome, 'papel', coalesce(rotulo, papel), 'twitch', twitch_login, 'twitch_ok', twitch_id is not null) order by criado_em) from public.meme_mods), '[]');
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
