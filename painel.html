@@ -48,6 +48,20 @@
   .al .th img, .al .th video { max-width:100%; max-height:56px; }
   .al .nome { font-weight:700; font-size:15px; }
   .al .info { font-size:12px; color:var(--sub); margin:6px 0; }
+  .filaGrade { display:grid; grid-template-columns:minmax(0,480px) minmax(220px,1fr); gap:12px; margin-top:8px; align-items:start; }
+  @media (max-width: 1250px) { .filaGrade { grid-template-columns:1fr; } }
+  #monitor { margin-top:0 !important; }
+  #filaInfo { max-height:300px; overflow:auto; font-size:14px; }
+  #filaInfo .fsec { font-size:12px; font-weight:800; letter-spacing:.5px; color:#9aa3b8; margin:8px 0 4px; }
+  #filaInfo .fsec:first-child { margin-top:0; }
+  #filaInfo .fl { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; background:#1b1f2c; margin-bottom:4px; }
+  #filaInfo .fl.agora { background:#123524; border:1px solid #2ecc71; }
+  #filaInfo .fl.ja { opacity:.6; }
+  #filaInfo .fl .mini-m { width:34px; height:34px; display:grid; place-items:center; flex:none; }
+  #filaInfo .fl .mini-m img, #filaInfo .fl .mini-m video { max-width:34px; max-height:34px; }
+  #filaInfo .fl .nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #filaInfo .fl .num { font-weight:900; color:#ffd166; width:22px; text-align:center; flex:none; }
+  #botoesVivo { max-height:460px; overflow:auto; padding-right:4px; }
   .botoes { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
   .disp { padding:14px 10px; font-size:15px; font-weight:700; background:#2a1a33; border:1px solid #5a2a6a; border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:6px; }
   .disp img, .disp video { max-height:48px; max-width:100%; }
@@ -196,12 +210,16 @@
           <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🎞️ Fila da live</h2>
             <div class="linha"><span class="sub">Modo:</span><button class="mini" id="modoFila">🧍 um por vez</button><button class="mini" id="modoJuntos">👯 todos juntos</button></div></div>
           <div class="linha" style="margin-top:6px"><label title="toca no seu fone/caixa o mesmo som que está saindo na live (inclui testes)"><input type="checkbox" id="ouvirAqui" checked> 🎧 ouvir aqui no painel o que toca na live</label></div>
-          <div id="monitor"><span class="rot">● NA LIVE AGORA</span><div id="mundo2"></div></div>
-          <div id="filaInfo" style="margin-top:8px"></div>
+          <div class="filaGrade">
+            <div id="monitor"><span class="rot">● NA LIVE AGORA</span><div id="mundo2"></div></div>
+            <div id="filaInfo"></div>
+          </div>
           <div class="linha" style="margin-top:8px"><button class="mini" id="btPular">⏭ pular o que está tocando</button><button class="mini" id="btLimparFila">🧹 limpar fila</button></div>
         </div>
         <div class="card">
-          <h2>⚡ Disparar alerta</h2>
+          <div class="linha" style="justify-content:space-between"><h2 style="margin:0">⚡ Disparar alerta</h2>
+            <input id="buscaVivo" type="search" placeholder="🔎 buscar alerta (nome ou palavra)" style="flex:1;max-width:340px;font-size:15px"></div>
+          <div class="sub" id="buscaVivoInfo" style="margin:4px 0"></div>
           <div class="botoes" id="botoesVivo"></div>
         </div>
         <div class="card">
@@ -675,8 +693,11 @@ const midiaHtml = (it, cls = '') => it.tipo === 'som' ? '<span class="ic" style=
   : it.tipo === 'video' ? `<video class="${cls}" src="${esc(it.url)}" muted loop autoplay playsinline preload="metadata"></video>` : `<img class="${cls}" src="${esc(it.url)}" loading="lazy" alt="">`;
 
 // ================= AO VIVO =================
+const tiraAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function renderVivo() {
-  const lista = alertas();
+  const todos = alertas(), q = tiraAcento($('buscaVivo').value).split(/\s+/).filter(Boolean);
+  const lista = q.length ? todos.filter(a => { const t = tiraAcento([a.nome, a.texto, itens.get(a.som_id)?.nome].join(' ')); return q.every(w => t.includes(w)); }) : todos;
+  $('buscaVivoInfo').textContent = q.length ? `${lista.length} de ${todos.length} alertas` : (todos.length > 12 ? `${todos.length} alertas • use a busca para achar rápido` : '');
   $('botoesVivo').innerHTML = lista.map(a => `<div class="disp ${a.visivel ? 'fixo' : ''}">
       <div style="height:48px;display:grid;place-items:center">${midiaHtml(a)}</div>
       <span>${esc(a.nome)}</span>
@@ -686,8 +707,10 @@ function renderVivo() {
         ${a.tipo !== 'som' ? `<button class="mini ${a.visivel ? 'on' : ''}" data-d="${a.id}" data-a="fixo" title="deixar fixo na tela">📌</button>` : ''}
         <button class="lixo" data-d="${a.id}" data-a="parar" title="tirar da tela agora (e da fila)">⏹</button>
       </div></div>`).join('')
-    || `<p class="sub">Nenhum alerta ainda. Crie na aba 🎬 Alertas.</p>`;
+    || (q.length ? `<p class="sub">Nenhum alerta com "${esc($('buscaVivo').value)}".</p>` : `<p class="sub">Nenhum alerta ainda. Crie na aba 🎬 Alertas.</p>`);
 }
+$('buscaVivo').oninput = renderVivo;
+$('buscaVivo').onkeydown = e => { if (e.key === 'Escape') { $('buscaVivo').value = ''; renderVivo(); } if (e.key === 'Enter') { const b = $('botoesVivo').querySelector('[data-a="disp"]'); if (b) b.click(); } };
 $('botoesVivo').onclick = ev => {
   const b = ev.target.closest('[data-d]'); if (!b) return;
   const it = itens.get(b.dataset.d); if (!it) return;
@@ -724,10 +747,20 @@ function renderFila() {
   $('modoFila').classList.toggle('on', modo === 'fila'); $('modoJuntos').classList.toggle('on', modo === 'juntos');
   const f = filaDados, vivo = f && Date.now() - filaVisto < 12000;
   renderMonSons(vivo ? f : null); renderMonitor(vivo ? f : null);
-  if (!vivo) { $('filaInfo').innerHTML = '<span class="sub">⚠️ O overlay do OBS não está aberto (ou o OBS está fechado). Os alertas só tocam com ele aberto.</span>'; return; }
-  const at = f.atual ? `▶️ <b>${esc(f.atual.nome)}</b> <span class="sub">${f.atual.quem ? 'por ' + esc(f.atual.quem) + ' • ' : ''}faltam ${f.atual.resta}s</span> <button class="lixo" data-parar-atual="1" title="tirar da tela agora">⏹ parar</button>` : '<span class="sub">Nada tocando agora.</span>';
-  const lista = (f.fila || []).map((x, i) => `<div class="item"><span class="nome">${i + 1}. <b>${esc(x.nome)}</b> <span class="sub">${x.quem ? 'por ' + esc(x.quem) : ''} • ${x.seg}s</span></span><button class="lixo" data-cancelar="${x.id}" title="tirar da fila">✖</button></div>`).join('');
-  $('filaInfo').innerHTML = at + (lista ? `<div style="margin-top:6px">${lista}</div>` : '<div class="sub" style="margin-top:4px">Fila vazia.</div>');
+  if (!vivo) { $('filaInfo').dataset.h = ''; $('filaInfo').innerHTML = '<span class="sub">⚠️ O overlay do OBS não está aberto (ou o OBS está fechado). Os alertas só tocam com ele aberto.</span>'; return; }
+  const mini = id => { const it = id && itens.get(id); return `<span class="mini-m">${it ? midiaHtml(it) : '🎞️'}</span>`; };
+  const quem = x => x.quem ? ' <span class="sub">por ' + esc(x.quem) + '</span>' : '';
+  let h = '<div class="fsec">▶️ TOCANDO AGORA</div>';
+  h += f.atual ? `<div class="fl agora">${mini(f.atual.item)}<span class="nome"><b>${esc(f.atual.nome)}</b>${quem(f.atual)}<br><span class="sub">faltam ${f.atual.resta}s</span></span><button class="lixo" data-parar-atual="1" title="tirar da tela agora">⏹</button></div>` : '<div class="sub">Nada tocando.</div>';
+  const fl = f.fila || [];
+  h += `<div class="fsec">⏳ PRÓXIMOS (${fl.length})</div>`;
+  h += fl.map((x, i) => `<div class="fl"><span class="num">${i + 1}</span>${mini(x.item)}<span class="nome"><b>${esc(x.nome)}</b>${quem(x)}<br><span class="sub">${i === 0 ? 'toca depois do atual' : 'depois do ' + i + 'º'} • ${x.seg}s</span></span><button class="lixo" data-cancelar="${x.id}" title="tirar da fila">✖</button></div>`).join('') || '<div class="sub">Fila vazia.</div>';
+  if (Array.isArray(f.tocados)) {
+    const hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const ja = f.tocados.filter((x, i) => !(i === 0 && f.atual && x.nome === f.atual.nome));
+    h += `<div class="fsec">✅ JÁ TOCOU</div>` + (ja.map(x => `<div class="fl ja">${mini(x.item)}<span class="nome">${esc(x.nome)}${quem(x)}<br><span class="sub">${hm(x.hora)}${x.como === 'agora' ? ' • ⚡ agora' : ''}</span></span></div>`).join('') || '<div class="sub">Nada ainda.</div>');
+  }
+  if ($('filaInfo').dataset.h !== h) { $('filaInfo').innerHTML = h; $('filaInfo').dataset.h = h; }
 }
 setInterval(renderFila, 3000);
 const elsMon = new Map();
@@ -1264,8 +1297,8 @@ const TOUR = [
   { ic: '🗂️', alvo: () => document.querySelector('nav.abas'), titulo: 'O painel tem abas', itens: ['Cada aba é uma parte do painel', 'Clique no nome para trocar', 'Agora vamos ver uma de cada vez 👇'] },
 
   { capa: true, ic: '🎮', aba: 'vivo', alvo: abaBt('vivo'), titulo: 'Aba Ao vivo', itens: ['É onde você <b>trabalha durante a live</b>', 'Aqui você vai ver:', '⚡ disparar alertas • 🎞️ fila', '📺 tela da live • ⛔ emergência'] },
-  { ic: '⚡', aba: 'vivo', alvo: () => $('botoesVivo')?.closest('.card'), titulo: 'Disparar alerta', itens: ['<b>▶ fila</b> → espera a vez', '<b>⚡ agora</b> → toca na hora', '<b>📌</b> → fica fixo • <b>⏹</b> → tira da tela'] },
-  { ic: '🎞️', aba: 'vivo', alvo: () => $('modoFila')?.closest('.card'), titulo: 'Fila da live', itens: ['Mostra o que está tocando e o que vem depois', '<b>● NA LIVE AGORA</b> = o que aparece de verdade', '<b>🎧 ouvir aqui</b> → escuta no fone'] },
+  { ic: '⚡', aba: 'vivo', alvo: () => $('botoesVivo')?.closest('.card'), titulo: 'Disparar alerta', itens: ['<b>🔎 busca</b> → digite o nome', '<b>▶ fila</b> → espera a vez', '<b>⚡ agora</b> → toca na hora', '<b>📌</b> → fica fixo • <b>⏹</b> → tira da tela'] },
+  { ic: '🎞️', aba: 'vivo', alvo: () => $('modoFila')?.closest('.card'), titulo: 'Fila da live', itens: ['▶️ tocando • ⏳ próximos • ✅ já tocou', '<b>● NA LIVE AGORA</b> = o que aparece de verdade', '<b>🎧 ouvir aqui</b> → escuta no fone'] },
   { ic: '📺', aba: 'vivo', alvo: () => $('palco')?.closest('.card'), titulo: 'Tela da live', itens: ['Escolha o alerta em <b>Posicionar</b>', 'Arraste para mover', 'Roda do mouse → tamanho'] },
   { ic: '⛔', aba: 'vivo', alvo: elId('btPanico'), titulo: 'Emergência', itens: ['Fica no topo, aparece em todas as abas', '<b>ESCONDER TUDO</b> → limpa a tela e a fila', '<b>TRAZER DE VOLTA</b> → desfaz'] },
 
@@ -1303,6 +1336,8 @@ const COMO = [
   { q: 'Fazer a imagem seguir o rosto (ímã, peruca, chapéu)', p: ['🎬 Alertas → ✏️ editar um alerta com imagem.', 'Marque 🧲 Seguir rosto.', 'Use 🎩/🕶/➡️ ou arraste a imagem na prévia; roda do mouse = tamanho.', 'Em 📺 Onde a câmera aparece na live, arraste o quadro verde e clique em salvar câmera.', 'Salvar alerta.'], aba: 'alertas', alvo: 'faIma' },
   { q: 'Testar o ímã com a minha câmera', p: ['No alerta com 🧲 marcado, clique em 📷 testar com a minha câmera.', 'Clique em Permitir quando o navegador pedir.', 'A imagem gruda no seu rosto. ⏹ desliga a câmera.'], aba: 'alertas', alvo: 'faIma' },
   { q: 'Disparar alerta na live (fila, agora, fixar, parar)', p: ['🎮 Ao vivo → Disparar alerta.', '▶ fila: espera a vez. ⚡ agora: fura a fila. 📌: fica fixo. ⏹: tira da tela.'], aba: 'vivo', alvo: 'botoesVivo' },
+  { q: 'Achar um alerta rápido (busca)', p: ['🎮 Ao vivo → caixa 🔎 buscar alerta.', 'Digite parte do nome (ou do texto/som).', 'Enter = ▶ fila no primeiro que aparecer. Esc limpa.'], aba: 'vivo', alvo: 'buscaVivo' },
+  { q: 'Ver a fila (tocando, próximos e o que já tocou)', p: ['🎮 Ao vivo → Fila da live, ao lado da telinha.', '▶️ tocando agora, ⏳ próximos na ordem, ✅ já tocou com horário.', '✖ tira um da fila; ⏹ para o que está tocando.'], aba: 'vivo', alvo: 'filaInfo' },
   { q: 'Tirar tudo da tela (emergência) e trazer de volta', p: ['⛔ ESCONDER TUDO (no topo) tira tudo e limpa a fila.', '↩️ TRAZER DE VOLTA mostra de novo o que estava fixo.'], aba: 'vivo', alvo: 'btPanico' },
   { q: 'Mudar posição ou tamanho de um alerta na tela', p: ['🎮 Ao vivo → 📺 Tela da live.', 'Escolha o alerta em Posicionar (aparece tracejado).', 'Arraste para mover; bolinha azul ou roda do mouse = tamanho.', 'Clique fora para terminar.'], aba: 'vivo', alvo: 'palco' },
   { q: 'Ouvir no fone o que toca na live', p: ['🎮 Ao vivo → marque 🎧 ouvir aqui no painel.'], aba: 'vivo', alvo: 'ouvirAqui' },

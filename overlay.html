@@ -244,10 +244,12 @@ function pulso(it, seg) {
 // modo 'fila': um alerta por vez, na ordem em que chegaram (mods, bits, automáticos, StreamElements).
 // modo 'juntos': todos aparecem na hora. "agora" sempre fura a fila.
 let fila = [], atual = null, filaTimer = null, filaSeq = 0;
+let tocados = [];   // histórico curto do que já tocou (mostrado no painel)
+function marcarTocou(e, como) { tocados.unshift({ nome: e.nome, item: e.item || null, quem: e.quem || '', hora: Date.now(), como: como || '' }); tocados = tocados.slice(0, 12); }
 const modoFila = () => estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
 function enfileirar(it, seg, quem, agora = false) {
   seg = Math.max(1, Number(seg) || it.duracao_seg || 6);
-  if (agora || modoFila() === 'juntos') { pulso(it, seg); publicarFila(); return; }
+  if (agora || modoFila() === 'juntos') { marcarTocou({ nome: it.nome, item: it.id, quem }, agora ? 'agora' : 'juntos'); pulso(it, seg); publicarFila(); return; }
   fila.push({ id: ++filaSeq, item: it.id, nome: it.nome, seg, quem: quem || '' });
   proximo();
 }
@@ -259,13 +261,13 @@ function proximo() {
     if (e.roleta) {
       const r = roletas.get(e.roleta); if (!r) continue;
       const dur = girarRoleta(r, e.quem, e.ganhador);
-      atual = { ...e, seg: dur, fim: Date.now() + dur * 1000 };
+      atual = { ...e, seg: dur, fim: Date.now() + dur * 1000 }; marcarTocou(e, 'roleta');
       filaTimer = setTimeout(proximo, dur * 1000 + 600);
       break;
     }
     const it = itens.get(e.item);
     if (!it) continue;
-    atual = { ...e, fim: Date.now() + e.seg * 1000 };
+    atual = { ...e, fim: Date.now() + e.seg * 1000 }; marcarTocou(e);
     pulso(it, e.seg);
     filaTimer = setTimeout(proximo, e.seg * 1000 + 600);   // pequena pausa entre um e outro
     break;
@@ -286,8 +288,9 @@ function publicarFila() {
   if (TESTE) setStatus(`fila: ${atual ? '▶ ' + atual.nome : '—'} ${fila.length ? '| esperando: ' + fila.map(f => f.nome).join(', ') : ''}`);
   if (!filaPronta) return;
   canalFila.send({ type: 'broadcast', event: 'fila', payload: {
-    modo: modoFila(), atual: atual ? { id: atual.id, nome: atual.nome, quem: atual.quem, resta: Math.max(0, Math.round((atual.fim - Date.now()) / 1000)) } : null,
-    fila: fila.map(f => ({ id: f.id, nome: f.nome, quem: f.quem, seg: f.seg })),
+    modo: modoFila(), atual: atual ? { id: atual.id, item: atual.item || null, nome: atual.nome, quem: atual.quem, resta: Math.max(0, Math.round((atual.fim - Date.now()) / 1000)) } : null,
+    fila: fila.map(f => ({ id: f.id, item: f.item || null, nome: f.nome, quem: f.quem, seg: f.seg })),
+    tocados,
     na_tela: [...els.keys()],
     sons: [...audios.entries()].filter(([, l]) => l.some(a => !a.paused)).map(([id]) => id)
   } }).catch(() => {});
@@ -338,7 +341,7 @@ function desenharRoda(canvas, itensR, dormindo = new Set()) {
 }
 function pararRoleta() { clearTimeout(roletaTimer); if (roletaEl) { roletaEl.remove(); roletaEl = null; } }
 function enfileirarRoleta(r, quem, agora = false, ganhador = null) {
-  if (agora || modoFila() === 'juntos') { girarRoleta(r, quem, ganhador); publicarFila(); return; }
+  if (agora || modoFila() === 'juntos') { marcarTocou({ nome: '🎡 ' + r.nome, quem }, 'roleta'); girarRoleta(r, quem, ganhador); publicarFila(); return; }
   fila.push({ id: ++filaSeq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: quem || '', ganhador });
   proximo();
 }
