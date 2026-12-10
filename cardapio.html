@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memes da live • bits</title>
+<style>
+  body { margin:0; background:#0f1117; color:#e8e8ef; font:15px/1.4 system-ui,Segoe UI,Arial,sans-serif; }
+  .topo { padding:18px; text-align:center; }
+  h1 { margin:0 0 6px; font-size:22px; }
+  .sub { color:#9aa0b4; font-size:13px; }
+  code { background:#222737; padding:2px 6px; border-radius:5px; color:#33d6ff; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; padding:12px 18px 30px; max-width:1100px; margin:auto; }
+  .c { background:#181b24; border:1px solid #2a2f3d; border-radius:10px; padding:10px; text-align:center; }
+  .c .m { height:120px; display:grid; place-items:center; background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/20px 20px; border-radius:8px; overflow:hidden; }
+  .c img, .c video { max-width:100%; max-height:120px; }
+  .c .som { font-size:42px; }
+  .c b { display:block; margin-top:8px; }
+  .preco { color:#ff3fa4; font-weight:700; }
+  .copiar { margin-top:6px; font-size:12px; cursor:pointer; color:#9aa0b4; }
+</style>
+</head>
+<body>
+<div class="topo">
+  <h1>💎 Memes da live</h1>
+  <div class="sub">Mande bits no chat da Twitch escrevendo o nome do meme junto. Ex.: <code id="ex">Cheer100 risada</code></div>
+</div>
+<div class="grade" id="g"><p class="sub">carregando…</p></div>
+<script src="config.js"></script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const C = window.MEMES_CFG;
+const sb = createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+async function carregar() {
+  const { data, error } = await sb.from('meme_itens').select('nome,tipo,url,bits').not('bits', 'is', null).order('bits');
+  const g = document.getElementById('g');
+  if (error) { g.innerHTML = '<p class="sub">Não deu para carregar agora.</p>'; return; }
+  if (!data.length) { g.innerHTML = '<p class="sub">Nenhum meme à venda no momento.</p>'; return; }
+  document.getElementById('ex').textContent = `Cheer${data[0].bits} ${slug(data[0].nome)}`;
+  g.innerHTML = data.map(i => {
+    const midia = i.tipo === 'som' ? '<span class="som">🔊</span>'
+      : i.tipo === 'video' ? `<video src="${esc(i.url)}" muted loop autoplay playsinline></video>` : `<img src="${esc(i.url)}" loading="lazy" alt="">`;
+    const cmd = `Cheer${i.bits} ${slug(i.nome)}`;
+    return `<div class="c"><div class="m">${midia}</div><b>${esc(i.nome)}</b><span class="preco">${i.bits} bits</span><div class="copiar" data-c="${esc(cmd)}">copiar: <code>${esc(cmd)}</code></div></div>`;
+  }).join('');
+}
+document.getElementById('g').onclick = e => { const c = e.target.closest('[data-c]')?.dataset.c; if (c) navigator.clipboard?.writeText(c); };
+carregar(); setInterval(carregar, 60000);
+</script>
+</body>
+</html>

@@ -489,3 +489,101 @@ on conflict (id) do nothing;
 --     public.meme_log, public.meme_segredo cascade;
 --   (as funções public.meme_* podem ser apagadas depois com drop function)
 -- =====================================================================
+-- Configuração da integração com o chat da Twitch (lida pela overlay, alterada só pelo dono)
+create table if not exists public.meme_twitch (
+  id int primary key default 1 check (id = 1),
+  canal text not null default '',
+  ativo boolean not null default false,
+  pontos boolean not null default true,          -- resgate de pontos do canal com texto = nome do meme
+  comando text not null default '!meme',
+  quem_comando text not null default 'mods' check (quem_comando in ('ninguem','mods','vips','subs','todos')),
+  espera_seg int not null default 30 check (espera_seg between 0 and 3600),
+  duracao_seg int not null default 8 check (duracao_seg between 1 and 600),
+  atualizado_em timestamptz not null default now()
+);
+insert into public.meme_twitch (id) values (1) on conflict do nothing;
+alter table public.meme_twitch enable row level security;
+drop policy if exists "ler" on public.meme_twitch;
+create policy "ler" on public.meme_twitch for select to anon, authenticated using (true);
+revoke insert, update, delete, truncate on public.meme_twitch from anon, authenticated;
+grant select on public.meme_twitch to anon, authenticated;
+
+create or replace function public.meme_twitch_set(p_token text, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono mexe na integração com a Twitch'; end if;
+  update public.meme_twitch set
+    canal        = lower(regexp_replace(coalesce(p->>'canal', canal), '[^A-Za-z0-9_]', '', 'g')),
+    ativo        = coalesce((p->>'ativo')::boolean, ativo),
+    pontos       = coalesce((p->>'pontos')::boolean, pontos),
+    comando      = left(coalesce(nullif(trim(p->>'comando'), ''), comando), 20),
+    quem_comando = coalesce(p->>'quem_comando', quem_comando),
+    espera_seg   = coalesce((p->>'espera_seg')::int, espera_seg),
+    duracao_seg  = coalesce((p->>'duracao_seg')::int, duracao_seg),
+    atualizado_em = now()
+  where id = 1;
+  perform public.meme__log(m.nome, 'configurou Twitch', null);
+end $$;
+revoke all on function public.meme_twitch_set(text, jsonb) from public, anon, authenticated;
+grant execute on function public.meme_twitch_set(text, jsonb) to anon, authenticated;
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'meme_twitch') then
+    alter publication supabase_realtime add table public.meme_twitch;
+  end if;
+end $$;
+alter table public.meme_itens add column if not exists bits int check (bits is null or bits >= 1);
+alter table public.meme_twitch add column if not exists bits_ativo boolean not null default true;
+alter table public.meme_twitch alter column pontos set default false;
+update public.meme_twitch set pontos = false where id = 1;
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    bits      = case when p ? 'bits'      then nullif(nullif(p->>'bits',''),'0')::int else bits end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+  if p ? 'bits' then perform public.meme__log(m.nome, 'preço em bits: ' || coalesce(nullif(p->>'bits',''),'nenhum'), o.nome); end if;
+end $$;
+
+create or replace function public.meme_twitch_set(p_token text, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono mexe na integração com a Twitch'; end if;
+  update public.meme_twitch set
+    canal        = lower(regexp_replace(coalesce(p->>'canal', canal), '[^A-Za-z0-9_]', '', 'g')),
+    ativo        = coalesce((p->>'ativo')::boolean, ativo),
+    bits_ativo   = coalesce((p->>'bits_ativo')::boolean, bits_ativo),
+    pontos       = coalesce((p->>'pontos')::boolean, pontos),
+    comando      = left(coalesce(nullif(trim(p->>'comando'), ''), comando), 20),
+    quem_comando = coalesce(p->>'quem_comando', quem_comando),
+    espera_seg   = coalesce((p->>'espera_seg')::int, espera_seg),
+    duracao_seg  = coalesce((p->>'duracao_seg')::int, duracao_seg),
+    atualizado_em = now()
+  where id = 1;
+  perform public.meme__log(m.nome, 'configurou Twitch', null);
+end $$;
+revoke all on function public.meme_twitch_set(text, jsonb), public.meme_item_set(text, uuid, jsonb) from public;
+grant execute on function public.meme_twitch_set(text, jsonb), public.meme_item_set(text, uuid, jsonb) to anon, authenticated;
+select bits_ativo, pontos from public.meme_twitch;

@@ -109,6 +109,8 @@
             <span>Volume</span><input id="edVol" type="range" min="0" max="1" step="0.05"><span class="v" id="vVol"></span>
             <span>Camada</span><div class="linha"><button class="mini" id="edFrente">p/ frente</button><button class="mini" id="edTras">p/ trás</button></div><span class="v" id="vCam"></span>
             <span>Cena</span><select id="edCena"></select><span></span>
+            <span>Nome / comando</span><input id="edNomeIn" maxlength="60"><span></span>
+            <span>Preço em bits</span><input id="edBits" type="number" min="0" placeholder="vazio = não vende"><span class="v">bits</span>
           </div>
           <div class="linha" style="margin-top:8px">
             <button class="mini" id="edCentro">centralizar</button>
@@ -168,7 +170,7 @@
 
       <div class="card" id="cardRegras">
         <h2>Bits / tip / sub (StreamElements)</h2>
-        <p class="sub">Quando alguém mandar bits/tip/sub/follow/raid, o meme aparece sozinho. Vale a regra de maior valor mínimo alcançado.</p>
+        <p class="sub">Meme automático por valor. Bits: vale quando o cheer não tem nome de meme (lido pelo card Twitch). Tip/sub/follow/raid: pelo widget do StreamElements. Vale a regra de maior mínimo alcançado.</p>
         <div class="linha" style="margin-bottom:6px">
           <select id="rEvento"><option value="bits">bits</option><option value="tip">tip (R$)</option><option value="sub">sub</option><option value="follow">follow</option><option value="raid">raid (pessoas)</option></select>
           a partir de <input id="rMin" type="number" value="100" min="0" style="width:72px">
@@ -182,6 +184,23 @@
           <p class="sub">Fields:</p>
           <textarea id="seFields" readonly style="height:60px"></textarea>
         </details>
+      </div>
+
+      <div class="card" id="cardTwitch">
+        <h2>Twitch (pontos do canal e chat)</h2>
+        <p class="sub">O overlay lê o chat da Twitch. Quem manda bits escreve o <b>nome do meme</b> junto (ex.: <code>Cheer100 risada</code>). Só sai se o preço do meme (campo "Preço em bits") for até o valor enviado. Cheer sem nome usa as regras de bits abaixo. Lista pública com preços: <a id="linkCardapio" target="_blank">cardápio</a>.</p>
+        <div class="grade" style="grid-template-columns:120px 1fr">
+          <span>Canal</span><input id="twCanal" placeholder="nome do canal na Twitch">
+          <span>Ligado</span><label><input type="checkbox" id="twAtivo"> ler o chat</label>
+          <span>Bits</span><label><input type="checkbox" id="twBits"> "Cheer100 nome" mostra o meme escolhido</label>
+          <span>Pontos do canal</span><label><input type="checkbox" id="twPontos"> resgate com texto = nome do meme</label>
+          <span>Comando</span><input id="twComando" placeholder="!meme">
+          <span>Quem usa o comando</span><select id="twQuem"><option value="ninguem">ninguém</option><option value="mods">só mods</option><option value="vips">mods + VIPs</option><option value="subs">mods + VIPs + subs</option><option value="todos">todo mundo</option></select>
+          <span>Espera entre usos</span><div class="linha"><input id="twEspera" type="number" min="0" max="3600" style="width:80px"><span class="sub">s (mods não esperam)</span></div>
+          <span>Tempo na tela</span><div class="linha"><input id="twDur" type="number" min="1" max="600" style="width:80px"><span class="sub">s</span></div>
+        </div>
+        <button id="twSalvar" class="pri" style="margin-top:8px">Salvar Twitch</button>
+        <p class="sub" id="twNomes"></p>
       </div>
 
       <div class="card">
@@ -277,6 +296,8 @@ async function iniciar() {
   $('eu').textContent = meuNome + (meuPapel === 'dono' ? ' (dono)' : ' (mod)');
   $('modsAdd').classList.toggle('oculto', meuPapel !== 'dono');
   $('cardRegras').classList.toggle('oculto', meuPapel !== 'dono');
+  $('cardTwitch').classList.toggle('oculto', meuPapel !== 'dono');
+  carregarTwitch();
   tela('telaApp');
   await carregarTudo();
   ligarTempoReal();
@@ -305,7 +326,7 @@ async function carregarTudo() {
   itens.clear(); a.data.forEach(i => itens.set(i.id, i));
   cenas = b.data; estado = c.data || { cena_ativa: null }; presets = d.data; gatilhos = e.data; regras = f.data;
   try { mods = await rpc('meme_mods_listar'); } catch { mods = []; }
-  renderCenas(); renderPalco(); renderListas(); renderEditor(); renderPresets(); renderGatilhos(); renderRegras(); renderMods();
+  renderCenas(); renderPalco(); renderListas(); renderEditor(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes();
 }
 
 // ---------------- tempo real ----------------
@@ -457,7 +478,7 @@ function selecionar(id) { selId = id; for (const it of itens.values()) atualizar
 function linhaItem(it) {
   const th = it.tipo === 'som' ? `<div class="th" style="display:grid;place-items:center">🔊</div>`
     : it.tipo === 'video' ? `<video class="th" src="${esc(it.url)}" muted preload="metadata"></video>` : `<img class="th" src="${esc(it.url)}" loading="lazy">`;
-  const cena = it.cena_id ? ` <span class="tag">${esc(nomeCena(it.cena_id))}</span>` : '';
+  const cena = (it.cena_id ? ` <span class="tag">${esc(nomeCena(it.cena_id))}</span>` : '') + (it.bits ? ` <span class="tag">💎 ${it.bits}</span>` : '');
   const bt = it.tipo === 'som'
     ? `<button class="mini" data-a="tocar">▶</button><button class="mini" data-a="parar">■</button><button class="mini" data-a="sel">⚙</button>`
     : `<button class="mini ${it.visivel ? 'on' : ''}" data-a="vis">${it.visivel ? 'NA TELA' : 'mostrar'}</button>`;
@@ -508,6 +529,8 @@ function renderEditor() {
   $('edVis').classList.toggle('oculto', it.tipo === 'som');
   $('edTocar').classList.toggle('oculto', it.tipo !== 'video');
   $('edCena').innerHTML = opcoesCena(it.cena_id, true); $('edCena').value = it.cena_id || '';
+  if (document.activeElement !== $('edNomeIn')) $('edNomeIn').value = it.nome;
+  if (document.activeElement !== $('edBits')) $('edBits').value = it.bits ?? '';
   valoresEditor();
   const a = it.animacao || { dur: 3, loop: true, kf: [] };
   $('kfDur').value = a.dur ?? 3; $('kfLoop').checked = a.loop !== false;
@@ -525,6 +548,8 @@ $('edVol').oninput = e => { salvar(selId, { volume: Number(e.target.value) }); v
 $('edFrente').onclick = () => { salvar(selId, { camada: Math.max(0, ...[...itens.values()].map(i => i.camada || 0)) + 1 }); valoresEditor(); };
 $('edTras').onclick = () => { salvar(selId, { camada: Math.min(0, ...[...itens.values()].map(i => i.camada || 0)) - 1 }); valoresEditor(); };
 $('edCena').onchange = e => { salvar(selId, { cena_id: e.target.value || '' }); sel().cena_id = e.target.value || null; renderPalco(); renderListas(); };
+$('edNomeIn').onchange = e => { const v = e.target.value.trim(); if (!v) return; salvar(selId, { nome: v }, false); renderListas(); renderEditor(); renderTwitchNomes(); };
+$('edBits').onchange = e => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); salvar(selId, { bits: v ? String(v) : '' }, false); sel().bits = v || null; renderListas(); renderTwitchNomes(); };
 $('edCentro').onclick = () => salvar(selId, { x: 960, y: 540 });
 $('edZerar').onclick = () => { salvar(selId, { rotacao: 0 }); valoresEditor(); };
 $('edApagar').onclick = async () => {
@@ -663,7 +688,7 @@ function enviar(evento, valor, usuario) {
 window.addEventListener('onEventReceived', function (obj) {
   const d = obj.detail || {}; const ev = d.event || {};
   switch (d.listener) {
-    case 'cheer-latest':      enviar('bits',   ev.amount || 0, ev.name); break;
+    // bits vêm pelo chat da Twitch direto no overlay (para o público escolher o meme)
     case 'tip-latest':        enviar('tip',    ev.amount || 0, ev.name); break;
     case 'subscriber-latest': enviar('sub',    ev.amount || 1, ev.name); break;
     case 'follower-latest':   enviar('follow', 1,             ev.name); break;
@@ -689,6 +714,27 @@ $('listaMods').onclick = async ev => {
   const nome = ev.target.dataset.m; if (!nome || !confirm(`Remover ${nome}?`)) return;
   await rpc('meme_mod_remover', { p_nome: nome });
   mods = await rpc('meme_mods_listar'); renderMods();
+};
+
+// ---------------- twitch ----------------
+const slugN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+function renderTwitchNomes() {
+  $('linkCardapio').href = new URL('cardapio.html', location.href).href;
+  const venda = [...itens.values()].filter(i => i.bits).sort((a, b) => a.bits - b.bits);
+  $('twNomes').textContent = venda.length ? `À venda: ${venda.map(i => slugN(i.nome) + ' (' + i.bits + ')').join(', ')}  •  ex.: Cheer${venda[0].bits} ${slugN(venda[0].nome)}` : 'Nenhum meme com preço em bits ainda (selecione um meme e preencha "Preço em bits").';
+}
+async function carregarTwitch() {
+  const { data } = await sb.from('meme_twitch').select('*').eq('id', 1).maybeSingle();
+  if (!data) return;
+  $('twCanal').value = data.canal; $('twAtivo').checked = data.ativo; $('twPontos').checked = data.pontos; $('twBits').checked = data.bits_ativo;
+  $('twComando').value = data.comando; $('twQuem').value = data.quem_comando; $('twEspera').value = data.espera_seg; $('twDur').value = data.duracao_seg;
+  renderTwitchNomes();
+}
+$('twSalvar').onclick = async () => {
+  await rpc('meme_twitch_set', { p: { canal: $('twCanal').value.trim(), ativo: $('twAtivo').checked, pontos: $('twPontos').checked, bits_ativo: $('twBits').checked,
+    comando: $('twComando').value.trim() || '!meme', quem_comando: $('twQuem').value,
+    espera_seg: Math.max(0, Number($('twEspera').value) || 0), duracao_seg: Math.max(1, Number($('twDur').value) || 8) } });
+  await carregarTwitch(); toast('Twitch salvo. O overlay conecta sozinho em até 30 s.');
 };
 
 iniciar();

@@ -197,13 +197,98 @@ sb.channel('overlay')
     sb.from('meme_gatilhos').select('*').then(r => { if (!r.error) { gatilhos = r.data; montarGatilhos(); } });
   })
   .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => comando(p.new))
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_twitch' }, () => twCarregar())
   .subscribe(st => {
     if (TESTE) setStatus('tempo real: ' + st);
     if (st === 'SUBSCRIBED') recarregar();
   });
 
+
+// ---------------- TWITCH (chat anônimo, só leitura) ----------------
+// Lê o chat do canal sem login (usuário "justinfan"). Dispara memes prontos por:
+//  - resgate de pontos do canal COM TEXTO: o texto digitado = nome do meme
+//  - comando no chat, ex.: !meme risada (respeita quem pode e tempo de espera)
+const slug = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+let regrasBits = [];
+let tw = null, twSock = null, twSig = '', twUltimo = 0, twTimer = null;
+function acharMeme(texto) {
+  const alvo = slug(texto); if (!alvo) return null;
+  let melhor = null;
+  for (const it of itens.values()) { const n = slug(it.nome); if (n === alvo) return it; if (!melhor && n.startsWith(alvo) && alvo.length >= 3) melhor = it; }
+  return melhor;
+}
+function podeComando(tags) {
+  const b = tags.badges || '';
+  const dono = b.includes('broadcaster'), mod = tags.mod === '1' || dono, vip = b.includes('vip/'), sub = tags.subscriber === '1' || b.includes('subscriber/') || b.includes('founder/');
+  switch (tw.quem_comando) {
+    case 'todos': return true;
+    case 'subs': return mod || vip || sub;
+    case 'vips': return mod || vip;
+    case 'mods': return mod;
+    default: return false;
+  }
+}
+function twMensagem(linha) {
+  if (linha.startsWith('PING')) { twSock.send('PONG :tmi.twitch.tv'); return; }
+  const m = linha.match(/^@(\S+) :(\S+?)!\S+ PRIVMSG #\S+ :(.*)$/); if (!m) return;
+  const tags = Object.fromEntries(m[1].split(';').map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
+  const texto = m[3].trim(), quem = tags['display-name'] || m[2];
+  // BITS: "Cheer100 risada" → meme "risada" se o preço dele for <= bits enviados.
+  // Sem nome válido: usa as regras de bits do painel (maior mínimo alcançado).
+  if (tw.bits_ativo && tags.bits) {
+    const n = parseInt(tags.bits, 10) || 0;
+    const limpo = texto.replace(/\b[A-Za-z]+\d+\b/g, ' ').trim();
+    let it = null;
+    const tentativas = [limpo, ...limpo.split(/\s+/)];
+    for (const t of tentativas) { const c = acharMeme(t); if (c && c.bits && c.bits <= n) { it = c; break; } }
+    if (!it) {
+      const r = regrasBits.filter(x => x.ativo && x.evento === 'bits' && Number(x.minimo) <= n).sort((a, b) => b.minimo - a.minimo)[0];
+      if (r) it = itens.get(r.item_id);
+    }
+    if (it) { console.log('bits:', quem, n, it.nome); pulso(it, tw.duracao_seg); if (TESTE) setStatus('bits: ' + quem + ' ' + n + ' → ' + it.nome); }
+    return;
+  }
+  if (tw.pontos && tags['custom-reward-id']) {
+    const it = acharMeme(texto);
+    if (it) { console.log('pontos:', quem, it.nome); pulso(it, tw.duracao_seg); if (TESTE) setStatus('pontos: ' + quem + ' → ' + it.nome); }
+    return;
+  }
+  const cmd = (tw.comando || '!meme').toLowerCase();
+  if (texto.toLowerCase().startsWith(cmd + ' ') && podeComando(tags)) {
+    const agora = Date.now(), mod = tags.mod === '1' || (tags.badges || '').includes('broadcaster');
+    if (!mod && agora - twUltimo < tw.espera_seg * 1000) return;
+    const it = acharMeme(texto.slice(cmd.length + 1));
+    if (it) { twUltimo = agora; console.log('chat:', quem, it.nome); pulso(it, tw.duracao_seg); if (TESTE) setStatus('chat: ' + quem + ' → ' + it.nome); }
+  }
+}
+function twConectar() {
+  if (twSock) { twSock.onclose = null; twSock.close(); twSock = null; }
+  clearTimeout(twTimer);
+  if (!tw || !tw.ativo || !tw.canal) return;
+  const s = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  twSock = s;
+  s.onopen = () => {
+    s.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    s.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
+    s.send('JOIN #' + tw.canal);
+    if (TESTE) setStatus('Twitch conectado: #' + tw.canal);
+  };
+  s.onmessage = ev => String(ev.data).split('\r\n').forEach(l => l && twMensagem(l));
+  s.onclose = () => { twSock = null; twTimer = setTimeout(twConectar, 5000); };
+}
+async function twCarregar() {
+  const r = await sb.from('meme_twitch').select('*').eq('id', 1).maybeSingle();
+  if (r.error || !r.data) return;
+  tw = r.data;
+  const rr = await sb.from('meme_regras').select('*');
+  if (!rr.error) regrasBits = rr.data;
+  const sig = [tw.ativo, tw.canal].join('|');
+  if (sig !== twSig) { twSig = sig; twConectar(); }
+}
+twCarregar();
+
 recarregar();
-setInterval(recarregar, 30000);   // segurança: se o tempo real cair, sincroniza a cada 30 s
+setInterval(() => { recarregar(); twCarregar(); }, 30000);   // segurança: se o tempo real cair, sincroniza a cada 30 s
 </script>
 </body>
 </html>

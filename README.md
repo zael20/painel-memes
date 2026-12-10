@@ -71,7 +71,16 @@ Teste depois de cada passo:
 
 A overlay é leve de propósito: só imagem, vídeo e áudio, sem blur/sombra/efeitos, fundo transparente.
 
-### 6. Bits / tip / sub / follow / raid (StreamElements)
+### 6. Bits com o público escolhendo o meme (Twitch)
+1. No painel, selecione um meme → **Preço em bits** (ex.: 100). Vazio = não está à venda.
+2. Card **Twitch** → Canal = seu canal na Twitch → marque **Ligado** e **Bits** → **Salvar Twitch**.
+3. O público manda no chat: `Cheer100 risada` (cheer + nome do meme). Se o valor for igual ou maior que o preço, o meme aparece na live.
+4. Cheer sem nome de meme usa as **regras de bits** (card "Bits / tip / sub"), se você criar alguma.
+5. Divulgue o **cardápio** (lista pública com preços): `https://zael20.github.io/painel-memes/cardapio.html` (coloque num painel da Twitch ou no comando do bot).
+6. Extra: comando `!meme nome` no chat (você escolhe quem pode: só mods, VIPs, subs ou todos) e pontos do canal (recompensa com texto).
+O overlay lê o chat sozinho, sem bot e sem login. Ele precisa estar aberto no OBS.
+
+### 7. Tip / sub / follow / raid (StreamElements)
 1. No painel (só o dono vê): **Bits / tip / sub** → escolha o evento, valor mínimo, meme e duração → **Criar regra**.
    Ex.: bits ≥ 100 → "risada" 6 s; bits ≥ 1000 → "explosão" 10 s. Vale a de **maior mínimo alcançado**.
 2. Abra **Código do widget para o StreamElements** e copie o JS.
