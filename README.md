@@ -164,7 +164,7 @@ Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
    - "Depois de cada giro automático, pausar X min".
    - "Se chegar Pix de R$80 ou mais → pausar 20 min".
    - "🎯 Meta: quando os Pix somarem R$100 → pausar a roleta 30 min" (a soma recomeça depois e aparece no painel).
-   - **Pausa por item**: "se cair **Dose** → pausar esse item por 30 min" (fica na roda, mas não cai) ou "→ diminuir a chance dele por 10 min".
+   - **Pausa por item**: "se cair **Dose** **3** vezes em **20** min → pausar esse item por 30 min" (fica na roda, mas não cai) ou "→ diminuir a chance dele". Sem os minutos da janela, conta desde o começo da live (ou o último ↺ zerar). O card mostra a contagem (🔢 Dose: 2 de 3).
    - Durante a pausa da roleta, os giros automáticos ficam **guardados** e o dono solta depois com **girar 1 guardado**. Também dá para **liberar agora** a pausa.
 6. **▶ girar** entra na fila. **⚡ girar agora** gira na hora. O giro manual de mod funciona mesmo com a roleta em pausa.
 - O sorteio é feito no servidor (respeita chance, limite e pausa). A roleta gira 2 a 3 s e para no item sorteado. O resultado fica 4,5 s na live e aparece no painel.

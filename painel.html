@@ -75,7 +75,8 @@
   #camRet span { position:absolute; left:4px; top:2px; font-size:11px; color:#3ddc84; }
   #camRet .alca { position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
   .pzItem { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
-  .pzItem input[type=number] { width:70px; }
+  .pzItem input[type=number] { width:62px; }
+  .pzItem input.vz, .pzItem input.jn { width:52px; }
   body.mod .soDonoRol { display:none !important; }
   body.mod #rolAlca { display:none; }
   body.mod #rolPrev { cursor:default; }
@@ -386,7 +387,7 @@
         </div>
         <h3 style="margin:12px 0 4px;font-size:13px">Pausa por item</h3>
         <div id="rolPzItens"></div>
-        <div class="linha"><button class="mini" id="rolPzAdd">➕ pausa por item</button><span class="sub">ex.: caiu "Dose" → pausar a Dose por 30 min (ela fica na roda, mas não cai) ou só diminuir a chance dela.</span></div>
+        <div class="linha"><button class="mini" id="rolPzAdd">➕ pausa por item</button><span class="sub">ex.: se cair "Dose" <b>3</b> vezes em <b>20</b> min → pausar a Dose por 30 min (fica na roda, mas não cai) ou só diminuir a chance. "em — min" vazio = conta desde o começo da live (ou o último ↺ zerar).</span></div>
         <p class="sub" style="margin:4px 0 0">Durante a pausa da roleta, os giros automáticos ficam <b>guardados</b> e o dono solta depois. Giro manual sempre funciona (a pausa por item continua valendo).</p>
         </div>
         <p class="sub soMod" style="margin:8px 0 0">🔒 Chance, limite, o que faz girar sozinha, pausas, tamanho e posição: só o dono mexe. Mod adiciona e tira itens.</p>
@@ -1309,7 +1310,9 @@ function rolPorGatilhos(gs) {
 }
 function linhaPzItem(r = {}) {
   const d = document.createElement('div'); d.className = 'pzItem';
-  d.innerHTML = `se cair <select class="it"></select> → <select class="ac"><option value="pausar">pausar esse item</option><option value="diminuir">diminuir a chance dele</option></select>
+  d.innerHTML = `se cair <select class="it"></select> <input type="number" class="vz" min="1" value="${r.vezes || 1}" title="quantas vezes"> vez(es)
+    <span class="sub">em</span> <input type="number" class="jn" min="0" value="${r.janela || ''}" placeholder="—" title="janela em minutos (vazio = desde o início/zerar)"> <span class="sub">min</span>
+    → <select class="ac"><option value="pausar">pausar esse item</option><option value="diminuir">diminuir a chance dele</option></select>
     <select class="pe"><option value="0.3">para baixa</option><option value="0.1">para bem baixa</option></select>
     por <input type="number" class="mi" min="1" value="${r.minutos || 30}"> min <button class="lixo mini">✕</button>`;
   d.dataset.t = r.t || '';
@@ -1339,7 +1342,8 @@ function rolLerPausa() {
   if (mv > 0 && mm > 0) p.meta = { valor: mv, minutos: mm };
   const its = [...$('rolPzItens').querySelectorAll('.pzItem')].map(d => {
     const t = d.querySelector('.it').value, mi = Number(d.querySelector('.mi').value), ac = d.querySelector('.ac').value;
-    return t && mi > 0 ? { t, acao: ac, minutos: mi, ...(ac === 'diminuir' ? { peso: Number(d.querySelector('.pe').value) } : {}) } : null;
+    const vz = Math.max(1, parseInt(d.querySelector('.vz').value, 10) || 1), jn = Number(d.querySelector('.jn').value) || 0;
+    return t && mi > 0 ? { t, acao: ac, minutos: mi, vezes: vz, ...(jn > 0 ? { janela: jn } : {}), ...(ac === 'diminuir' ? { peso: Number(d.querySelector('.pe').value) } : {}) } : null;
   }).filter(Boolean);
   if (its.length) p.itens = its;
   return p;
@@ -1378,6 +1382,12 @@ function rolEstado(r) {
   const tempo = Object.entries(e.item_ate || {}).filter(([, v]) => v && new Date(v.ate) > agora)
     .map(([t, v]) => `${Number(v.peso) > 0 ? '🔻' : '⏳'} ${esc(t)} ${Number(v.peso) > 0 ? 'com chance menor' : 'pausado'} até ${hm(v.ate)}`);
   if (tempo.length) partes.push(tempo.join(' • '));
+  const cont = (r.pausa?.itens || []).filter(g => (g.vezes || 1) > 1).map(g => {
+    let h = (e.item_hist || {})[g.t] || [];
+    if (g.janela) h = h.filter(x => new Date(x) > new Date(Date.now() - g.janela * 60000));
+    return h.length ? `🔢 ${esc(g.t)}: ${h.length} de ${g.vezes}` : '';
+  }).filter(Boolean);
+  if (cont.length) partes.push(cont.join(' • '));
   if (r.pausa?.meta?.valor) partes.push(`🎯 meta: R$ ${Number(e.acumulado || 0).toFixed(2).replace('.', ',')} de R$ ${Number(r.pausa.meta.valor).toFixed(2).replace('.', ',')}`);
   if (e.ultimo) partes.push(`último: <b>${esc(e.ultimo.t || '')}</b>${e.ultimo.quem ? ' — ' + esc(e.ultimo.quem) : ''}`);
   if (dn && Object.keys(e).length) partes.push(`<button class="mini" data-a="zerar" title="zera contagens, descansos e pausa">↺ zerar</button>`);

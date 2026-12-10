@@ -1339,6 +1339,100 @@ begin
   return trim(res);
 end $$;
 
+-- ===== ROLETA: pausa por item depois de X vezes (10/12) =====
+create or replace function public.meme__roleta_sortear(p_id uuid, p_quem text, p_manual boolean, p_agora boolean, p_evento text, p_valor numeric)
+returns text language plpgsql security definer set search_path = '' as $$
+declare r public.meme_roletas; est jsonb; n int; i int; it jsonb; peso numeric; total numeric := 0; pesos numeric[] := '{}';
+  x numeric; g int := 0; desc_i int; tt text; ia jsonb; regra jsonb; hist jsonb; cont int; lim int; rod int; pz jsonb; ate timestamptz; txt text;
+begin
+  select * into r from public.meme_roletas where id = p_id for update;
+  if r.id is null then return 'sem roleta'; end if;
+  est := coalesce(r.estado, '{}'::jsonb);
+  n := jsonb_array_length(r.itens);
+  if n < 2 then return 'poucos itens'; end if;
+  -- em pausa: giro automático fica guardado
+  if not p_manual and (est->>'pausa_ate') is not null and (est->>'pausa_ate')::timestamptz > now() then
+    est := jsonb_set(est, '{pendentes}', to_jsonb(coalesce((est->>'pendentes')::int, 0) + 1));
+    update public.meme_roletas set estado = est where id = p_id;
+    perform public.meme__log(coalesce(p_quem,'?'), 'roleta em pausa: giro guardado', r.nome);
+    return 'pausa';
+  end if;
+  for i in 0..n-1 loop
+    it := r.itens->i;
+    peso := case when jsonb_typeof(it) = 'object' then coalesce((it->>'peso')::numeric, 1) else 1 end;
+    if coalesce((est->'descanso'->>i::text)::int, 0) > 0 then peso := 0; end if;
+    -- pausa por item (por tempo): 0 = não cai; senão chance diminuída
+    tt := case when jsonb_typeof(it) = 'object' then it->>'t' else it #>> '{}' end;
+    ia := est->'item_ate'->tt;
+    if ia is not null and (ia->>'ate')::timestamptz > now() then peso := least(peso, coalesce((ia->>'peso')::numeric, 0)); end if;
+    pesos := pesos || greatest(peso, 0); total := total + greatest(peso, 0);
+  end loop;
+  if total <= 0 then pesos := array_fill(1::numeric, array[n]); total := n; end if;
+  x := random() * total;
+  for i in 1..n loop
+    x := x - pesos[i];
+    if x < 0 then g := i - 1; exit; end if;
+    g := i - 1;
+  end loop;
+  -- rodada passou: quem está descansando perde 1
+  for i in 0..n-1 loop
+    desc_i := coalesce((est->'descanso'->>i::text)::int, 0);
+    if desc_i > 0 then est := jsonb_set(est, array['descanso', i::text], to_jsonb(desc_i - 1), true); end if;
+  end loop;
+  if est->'descanso' is null then est := est || '{"descanso":{}}'; end if;
+  if est->'contagem' is null then est := est || '{"contagem":{}}'; end if;
+  it := r.itens->g;
+  txt := case when jsonb_typeof(it) = 'object' then it->>'t' else it #>> '{}' end;
+  cont := coalesce((est->'contagem'->>g::text)::int, 0) + 1;
+  lim := case when jsonb_typeof(it) = 'object' then coalesce((it->>'limite')::int, 0) else 0 end;
+  rod := case when jsonb_typeof(it) = 'object' then coalesce((it->>'descanso')::int, 0) else 0 end;
+  if lim > 0 and cont >= lim and rod > 0 then
+    est := jsonb_set(est, array['descanso', g::text], to_jsonb(rod), true);
+    cont := 0;
+  end if;
+  est := jsonb_set(est, array['contagem', g::text], to_jsonb(cont), true);
+  -- pausas
+  pz := coalesce(r.pausa, '{}'::jsonb);
+  -- pausa por item: caiu no item X → pausa/diminui só ele por N minutos
+  select e into regra from jsonb_array_elements(coalesce(pz->'itens', '[]'::jsonb)) e where e->>'t' = txt limit 1;
+  if regra is not null and coalesce((regra->>'minutos')::numeric, 0) > 0 then
+    -- conta as vezes que o item caiu (na janela de tempo, se tiver); só pausa ao chegar em "vezes"
+    if est->'item_hist' is null then est := est || '{"item_hist":{}}'; end if;
+    hist := coalesce(est->'item_hist'->txt, '[]'::jsonb) || to_jsonb(now());
+    if coalesce((regra->>'janela')::numeric, 0) > 0 then
+      select coalesce(jsonb_agg(h), '[]'::jsonb) into hist from jsonb_array_elements(hist) h
+       where (h #>> '{}')::timestamptz > now() - make_interval(secs => (regra->>'janela')::numeric * 60);
+    end if;
+    if jsonb_array_length(hist) > 50 then hist := hist - 0; end if;
+    if jsonb_array_length(hist) >= greatest(1, coalesce((regra->>'vezes')::int, 1)) then
+      hist := '[]'::jsonb;
+    else
+      regra := null;
+    end if;
+    est := jsonb_set(est, array['item_hist', txt], hist, true);
+  end if;
+  if regra is not null and coalesce((regra->>'minutos')::numeric, 0) > 0 then
+    if est->'item_ate' is null then est := est || '{"item_ate":{}}'; end if;
+    est := jsonb_set(est, array['item_ate', txt], jsonb_build_object('ate', now() + make_interval(secs => (regra->>'minutos')::numeric * 60),
+             'peso', case when regra->>'acao' = 'diminuir' then greatest(0.01, coalesce((regra->>'peso')::numeric, 0.2)) else 0 end), true);
+  end if;
+  ate := null;
+  if not p_manual and coalesce((pz->>'intervalo_min')::numeric, 0) > 0 then
+    ate := now() + make_interval(secs => (pz->>'intervalo_min')::numeric * 60);
+  end if;
+  if coalesce((pz->>'minutos')::numeric, 0) > 0 and coalesce((pz->>'valor')::numeric, 0) > 0
+     and p_evento is not null and (pz->>'evento' = p_evento or pz->>'evento' = 'qualquer')
+     and coalesce(p_valor, 0) >= (pz->>'valor')::numeric then
+    ate := greatest(coalesce(ate, now()), now() + make_interval(secs => (pz->>'minutos')::numeric * 60));
+  end if;
+  if ate is not null then est := jsonb_set(est, '{pausa_ate}', to_jsonb(ate)); end if;
+  est := jsonb_set(est, '{ultimo}', jsonb_build_object('i', g, 't', txt, 'quem', p_quem, 'quando', now()));
+  update public.meme_roletas set estado = est where id = p_id;
+  insert into public.meme_comandos (acao, quem, extra) values ('roleta', p_quem, jsonb_build_object('roleta', r.id, 'agora', coalesce(p_agora, false), 'ganhador', g));
+  perform public.meme__log(coalesce(p_quem,'?'), 'roleta ' || r.nome || ' →', txt);
+  return txt;
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
