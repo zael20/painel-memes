@@ -142,6 +142,7 @@
   .pi.escondido { opacity:.35 !important; outline:3px dashed #888; }
   .pi.sel { outline:4px solid var(--cor2); }
   .pi.pr { border-radius:50%; }
+  .pi.pr .seta { position:absolute; left:50%; top:-14px; transform:translateX(-50%); width:0; height:0; border-left:22px solid transparent; border-right:22px solid transparent; border-top:44px solid #fff; filter:drop-shadow(0 2px 3px #000); pointer-events:none; z-index:2; }
   .pi.pr canvas { display:block; width:100%; height:100%; pointer-events:none; }
   .pi.pr .rres { position:absolute; left:50%; top:100%; margin-top:14px; transform:translateX(-50%); white-space:nowrap; font:900 54px 'Arial Black',Arial,sans-serif; color:#ffd400; text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000; pointer-events:none; }
 
@@ -994,8 +995,8 @@ const rolNoAr = () => { const f = filaDados && Date.now() - filaVisto < 12000 ? 
 function rolDiv(cont, velho, r, res, marcado, apagado) {
   let d = velho;
   const itensR = (r.itens || []), sig = JSON.stringify(itensR.map(textoItem));
-  if (!d || d.dataset.rid !== r.id) { if (d) d.remove(); d = document.createElement('div'); d.className = 'pi pr'; d.dataset.rid = r.id; d.innerHTML = '<canvas width="360" height="360"></canvas><div class="rres"></div><div class="alca"></div>'; cont.appendChild(d); }
-  if (d.dataset.sig !== sig) { desenharRoda(d.querySelector('canvas'), itensR); d.dataset.sig = sig; }
+  if (!d || d.dataset.rid !== r.id) { if (d) d.remove(); d = document.createElement('div'); d.className = 'pi pr'; d.dataset.rid = r.id; d.innerHTML = '<canvas width="360" height="360"></canvas><div class="seta"></div><div class="rres"></div><div class="alca"></div>'; cont.appendChild(d); }
+  if (d.dataset.sig !== sig) { desenharRoda(d.querySelector('canvas'), itensR, new Set(), true); d.dataset.sig = sig; }
   const tam = r.tamanho || 600;
   Object.assign(d.style, { left: (r.x ?? 960) + 'px', top: (r.y ?? 540) + 'px', width: tam + 'px', height: tam + 'px', transform: 'translate(-50%,-50%)', zIndex: 5000 });
   const rr = d.querySelector('.rres'), cur = rr.textContent;
@@ -1044,7 +1045,7 @@ function girarNoPainel(p) {
   renderRolPalco(); renderRolMon();
   const n = (r.itens || []).length, passo = 360 / Math.max(1, n), dorm = new Set(p.dormindo || []);
   [rolElPalco, rolElMon].forEach((d, k) => {
-    if (!d) return; const cv = d.querySelector('canvas'); desenharRoda(cv, r.itens || [], dorm); d.dataset.sig = '';
+    if (!d) return; const cv = d.querySelector('canvas'); desenharRoda(cv, r.itens || [], dorm, true); d.dataset.sig = JSON.stringify((r.itens || []).map(textoItem));
     d.querySelector('.rres').textContent = '🎡 girando…';
     cv.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${p.giro}deg)` }], { duration: p.dur, easing: 'cubic-bezier(.15,.65,.12,1)', fill: 'forwards' });
     if (k === 0) { let prev = null, acc = 0, ult = null; const t0 = performance.now();
@@ -1622,7 +1623,7 @@ const rolPos = { x: 960, y: 540 };
 const corRoleta = (i, n) => `hsl(${Math.round(i * 360 / n)}, 80%, 52%)`;
 const textoItem = it => (it && typeof it === 'object') ? String(it.t || '') : String(it ?? '');
 const CHANCES = [['1', 'normal'], ['2', 'alta (2x)'], ['0.3', 'baixa'], ['0.1', 'bem baixa']];
-function desenharRoda(canvas, itensR, dormindo = new Set()) {
+function desenharRoda(canvas, itensR, dormindo = new Set(), semSeta = false) {
   const n = itensR.length, W = canvas.width, c = W / 2, raio = c - 6, g = canvas.getContext('2d');
   g.clearRect(0, 0, W, W); if (n < 1) return;
   const a = 2 * Math.PI / n;
@@ -1636,7 +1637,7 @@ function desenharRoda(canvas, itensR, dormindo = new Set()) {
     g.lineWidth = Math.max(2, fs / 6); g.strokeStyle = '#000'; g.fillStyle = '#fff';
     const t = (dormindo.has(i) ? '💤 ' : '') + textoItem(itensR[i]).slice(0, 18); g.strokeText(t, raio - 10, 0); g.fillText(t, raio - 10, 0); g.restore();
   }
-  g.beginPath(); g.moveTo(c - 14, 2); g.lineTo(c + 14, 2); g.lineTo(c, 30); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.stroke();
+  if (!semSeta) { g.beginPath(); g.moveTo(c - 14, 2); g.lineTo(c + 14, 2); g.lineTo(c, 30); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.stroke(); }
 }
 
 // ---- itens (linhas) ----
