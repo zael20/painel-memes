@@ -149,13 +149,63 @@ function pulso(it, seg) {
   setTimeout(desenhar, seg * 1000 + 50);
 }
 
+// ---------------- FILA ----------------
+// modo 'fila': um alerta por vez, na ordem em que chegaram (mods, bits, automáticos, StreamElements).
+// modo 'juntos': todos aparecem na hora. "agora" sempre fura a fila.
+let fila = [], atual = null, filaTimer = null, filaSeq = 0;
+const modoFila = () => estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
+function enfileirar(it, seg, quem, agora = false) {
+  seg = Math.max(1, Number(seg) || it.duracao_seg || 6);
+  if (agora || modoFila() === 'juntos') { pulso(it, seg); publicarFila(); return; }
+  fila.push({ id: ++filaSeq, item: it.id, nome: it.nome, seg, quem: quem || '' });
+  proximo();
+}
+function proximo() {
+  if (atual && atual.fim > Date.now()) { publicarFila(); return; }
+  atual = null; clearTimeout(filaTimer);
+  while (fila.length) {
+    const e = fila.shift(), it = itens.get(e.item);
+    if (!it) continue;
+    atual = { ...e, fim: Date.now() + e.seg * 1000 };
+    pulso(it, e.seg);
+    filaTimer = setTimeout(proximo, e.seg * 1000 + 600);   // pequena pausa entre um e outro
+    break;
+  }
+  publicarFila();
+}
+function pararItem(id) {
+  const it = itens.get(id); if (!it) return;
+  pararSom(id); if (it.som_id) pararSom(it.som_id); pulsos.delete(id);
+}
+function pularAtual() { if (atual) pararItem(atual.item); atual = null; desenhar(); proximo(); }
+function limparFila() { fila = []; publicarFila(); }
+
+// a fila é mostrada no painel por "broadcast" (não grava nada no banco)
+const canalFila = sb.channel('memes-fila');
+let filaPronta = false;
+function publicarFila() {
+  if (TESTE) setStatus(`fila: ${atual ? '▶ ' + atual.nome : '—'} ${fila.length ? '| esperando: ' + fila.map(f => f.nome).join(', ') : ''}`);
+  if (!filaPronta) return;
+  canalFila.send({ type: 'broadcast', event: 'fila', payload: {
+    modo: modoFila(), atual: atual ? { id: atual.id, nome: atual.nome, quem: atual.quem, resta: Math.max(0, Math.round((atual.fim - Date.now()) / 1000)) } : null,
+    fila: fila.map(f => ({ id: f.id, nome: f.nome, quem: f.quem, seg: f.seg }))
+  } }).catch(() => {});
+}
+canalFila.on('broadcast', { event: 'pedir' }, () => publicarFila())
+  .subscribe(st => { filaPronta = st === 'SUBSCRIBED'; if (filaPronta) publicarFila(); });
+setInterval(publicarFila, 5000);
+
 function comando(c) {
   const it = itens.get(c.item_id);
-  if (c.acao === 'parar_tudo') return pararTudo();
+  if (c.acao === 'parar_tudo') { fila = []; atual = null; clearTimeout(filaTimer); pararTudo(); publicarFila(); return; }
+  if (c.acao === 'limpar_fila') return limparFila();
+  if (c.acao === 'pular') return pularAtual();
+  if (c.acao === 'cancelar') { fila = fila.filter(f => f.id !== c.segundos); publicarFila(); return; }
   if (!it) return;
   if (c.acao === 'tocar') tocar(it);
-  else if (c.acao === 'parar') { pararSom(it.id); pulsos.delete(it.id); desenhar(); }
-  else if (c.acao === 'pulso') pulso(it, c.segundos || it.duracao_seg || 6);
+  else if (c.acao === 'parar') { pararItem(it.id); if (atual && atual.item === it.id) pularAtual(); else desenhar(); }
+  else if (c.acao === 'pulso') enfileirar(it, c.segundos, c.quem);
+  else if (c.acao === 'agora') enfileirar(it, c.segundos, c.quem, true);
 }
 
 function montarGatilhos() {
@@ -166,7 +216,7 @@ function montarGatilhos() {
   timersGatilho.forEach(clearInterval);
   timersGatilho = ativos.map(g => setInterval(() => {
     const it = itens.get(g.item_id);
-    if (it) pulso(it, g.duracao_seg);
+    if (it) enfileirar(it, it.duracao_seg || g.duracao_seg, 'automático');
   }, g.a_cada_seg * 1000));
 }
 
@@ -195,7 +245,11 @@ sb.channel('overlay')
     desenhar();
   })
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => {
-    if (p.new) { estado = p.new; desenhar(); }
+    if (p.new) {
+      estado = p.new; desenhar();
+      if (modoFila() === 'juntos' && fila.length) { const tudo = fila; fila = []; tudo.forEach(f => { const it = itens.get(f.item); if (it) pulso(it, f.seg); }); }
+      publicarFila();
+    }
   })
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => {
     sb.from('meme_gatilhos').select('*').then(r => { if (!r.error) { gatilhos = r.data; montarGatilhos(); } });
@@ -249,12 +303,12 @@ function twMensagem(linha) {
       const r = regrasBits.filter(x => x.ativo && x.evento === 'bits' && Number(x.minimo) <= n).sort((a, b) => b.minimo - a.minimo)[0];
       if (r) it = itens.get(r.item_id);
     }
-    if (it) { console.log('bits:', quem, n, it.nome); pulso(it, it.duracao_seg || tw.duracao_seg); if (TESTE) setStatus('bits: ' + quem + ' ' + n + ' → ' + it.nome); }
+    if (it) { console.log('bits:', quem, n, it.nome); enfileirar(it, it.duracao_seg || tw.duracao_seg, quem + ' (' + n + ' bits)'); if (TESTE) setStatus('bits: ' + quem + ' ' + n + ' → ' + it.nome); }
     return;
   }
   if (tw.pontos && tags['custom-reward-id']) {
     const it = acharMeme(texto);
-    if (it) { console.log('pontos:', quem, it.nome); pulso(it, it.duracao_seg || tw.duracao_seg); if (TESTE) setStatus('pontos: ' + quem + ' → ' + it.nome); }
+    if (it) { console.log('pontos:', quem, it.nome); enfileirar(it, it.duracao_seg || tw.duracao_seg, quem + ' (pontos)'); if (TESTE) setStatus('pontos: ' + quem + ' → ' + it.nome); }
     return;
   }
   const cmd = (tw.comando || '!meme').toLowerCase();
@@ -262,7 +316,7 @@ function twMensagem(linha) {
     const agora = Date.now(), mod = tags.mod === '1' || (tags.badges || '').includes('broadcaster');
     if (!mod && agora - twUltimo < tw.espera_seg * 1000) return;
     const it = acharMeme(texto.slice(cmd.length + 1));
-    if (it) { twUltimo = agora; console.log('chat:', quem, it.nome); pulso(it, it.duracao_seg || tw.duracao_seg); if (TESTE) setStatus('chat: ' + quem + ' → ' + it.nome); }
+    if (it) { twUltimo = agora; console.log('chat:', quem, it.nome); enfileirar(it, it.duracao_seg || tw.duracao_seg, quem + ' (chat)'); if (TESTE) setStatus('chat: ' + quem + ' → ' + it.nome); }
   }
 }
 function twConectar() {

@@ -10,47 +10,78 @@
   body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif; }
   h1 { font-size:18px; margin:0; } h2 { font-size:14px; margin:0 0 8px; color:var(--cor2); text-transform:uppercase; letter-spacing:.5px; }
   button, input, select, textarea { font:inherit; color:var(--txt); background:#222737; border:1px solid var(--borda); border-radius:6px; padding:6px 10px; }
-  button { cursor:pointer; } button:hover { border-color:var(--cor2); }
+  button { cursor:pointer; } button:hover { border-color:var(--cor2); } button:disabled { opacity:.5; cursor:default; }
   button.pri { background:var(--cor); border-color:var(--cor); color:#fff; font-weight:600; }
   button.perigo { background:var(--ruim); border-color:var(--ruim); color:#fff; font-weight:700; }
   button.on { background:var(--ok); border-color:var(--ok); color:#06210f; font-weight:700; }
-  button.mini { padding:3px 7px; font-size:12px; }
+  button.mini { padding:3px 8px; font-size:12px; }
+  button.lixo { padding:3px 8px; font-size:12px; color:var(--ruim); }
   input[type=range] { padding:0; width:100%; }
-  .card { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:14px; margin-bottom:12px; }
   .linha { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .sub { color:var(--sub); font-size:12px; }
   .oculto { display:none !important; }
+  code { background:#222737; padding:1px 6px; border-radius:4px; color:var(--cor2); }
   #telaLogin { max-width:400px; margin:8vh auto; }
   #telaLogin input { width:100%; margin-bottom:8px; }
   header { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 14px; background:var(--card); border-bottom:1px solid var(--borda); position:sticky; top:0; z-index:50; }
   header .esp { flex:1; }
-  main { display:grid; grid-template-columns: minmax(0,1fr) 390px; gap:12px; padding:12px; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  nav.abas { display:flex; gap:6px; padding:10px 14px 0; flex-wrap:wrap; }
+  nav.abas button { border-radius:8px 8px 0 0; padding:10px 16px; font-weight:600; background:#161922; }
+  nav.abas button.ativa { background:var(--card); border-bottom-color:var(--card); color:var(--cor2); }
+  .aba { padding:12px 14px; }
+  .guia { background:#1a1630; border:1px solid #3a2a5a; border-radius:10px; padding:12px; margin-bottom:12px; }
+  .guia b { color:#ffd166; }
+  .duas { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .vivo { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:12px; }
+  @media (max-width: 1000px) { .duas, .vivo { grid-template-columns:1fr; } }
+  .galeria { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  .arq { background:#141720; border:1px solid var(--borda); border-radius:8px; padding:8px; text-align:center; }
+  .arq .th { height:90px; display:grid; place-items:center; background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/16px 16px; border-radius:6px; overflow:hidden; }
+  .arq .th img, .arq .th video { max-width:100%; max-height:90px; }
+  .arq .th .ic { font-size:36px; }
+  .arq .n { font-size:12px; margin:6px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .alertas { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+  .al { background:#141720; border:1px solid var(--borda); border-radius:10px; padding:10px; }
+  .al .topo { display:flex; gap:10px; align-items:center; }
+  .al .th { width:70px; height:56px; flex:none; display:grid; place-items:center; background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/14px 14px; border-radius:6px; overflow:hidden; }
+  .al .th img, .al .th video { max-width:100%; max-height:56px; }
+  .al .nome { font-weight:700; font-size:15px; }
+  .al .info { font-size:12px; color:var(--sub); margin:6px 0; }
+  .botoes { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .disp { padding:14px 10px; font-size:15px; font-weight:700; background:#2a1a33; border:1px solid #5a2a6a; border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .disp img, .disp video { max-height:48px; max-width:100%; }
+  .disp:hover { border-color:var(--cor); }
+  .disp.fixo { border-color:var(--ok); }
+  #drop { border:2px dashed var(--borda); border-radius:10px; padding:22px; text-align:center; cursor:pointer; }
+  #drop.over { border-color:var(--cor); background:#2a1622; }
   #palco { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:1px solid var(--borda);
            background: repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px; touch-action:none; }
   #mundo { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
   .pi { position:absolute; transform-origin:50% 50%; cursor:grab; user-select:none; touch-action:none; }
   .pi img, .pi video { display:block; width:100%; height:auto; pointer-events:none; }
-  .pi.escondido { opacity:.3 !important; outline:3px dashed #888; }
+  .pi.escondido { opacity:.35 !important; outline:3px dashed #888; }
   .pi.sel { outline:4px solid var(--cor2); }
   .pi .alca { position:absolute; right:-18px; bottom:-18px; width:36px; height:36px; background:var(--cor2); border-radius:50%; cursor:nwse-resize; display:none; }
   .pi.sel .alca { display:block; }
-  .lista { max-height:340px; overflow:auto; }
-  .item { display:flex; align-items:center; gap:8px; padding:6px; border-radius:8px; border:1px solid transparent; }
-  .item:hover { background:#1f2330; } .item.sel { border-color:var(--cor2); }
-  .item .th { width:48px; height:36px; object-fit:contain; background:#000; border-radius:4px; flex:none; }
-  .item .nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
-  #drop { border:2px dashed var(--borda); border-radius:10px; padding:16px; text-align:center; cursor:pointer; }
-  #drop.over { border-color:var(--cor); background:#2a1622; }
-  .grade { display:grid; grid-template-columns: 100px 1fr 56px; gap:6px 8px; align-items:center; }
+  .grade { display:grid; grid-template-columns: 120px 1fr 60px; gap:8px; align-items:center; }
   .grade .v { text-align:right; color:var(--sub); font-size:12px; }
-  #log { max-height:220px; overflow:auto; font-size:12px; }
+  .form { display:grid; grid-template-columns: 150px 1fr; gap:10px; align-items:center; }
+  .item { display:flex; align-items:center; gap:8px; padding:6px; border-radius:8px; }
+  .item:hover { background:#1f2330; }
+  .item .nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #log { max-height:260px; overflow:auto; font-size:12px; }
   #log div { padding:2px 0; border-bottom:1px solid #20242f; }
   #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#000d; padding:10px 16px; border-radius:8px; z-index:999; display:none; max-width:90vw; }
-  .kf { font-size:12px; display:flex; justify-content:space-between; gap:6px; padding:2px 0; }
   .tag { font-size:11px; padding:1px 6px; border-radius:10px; background:#2b3042; color:var(--sub); }
+  .kf { font-size:12px; display:flex; justify-content:space-between; gap:6px; padding:2px 0; }
   textarea { width:100%; height:160px; font:12px monospace; }
   details summary { cursor:pointer; color:var(--sub); margin:6px 0; }
+  .escolha { display:flex; gap:8px; overflow-x:auto; padding:4px 0; }
+  .escolha .op { flex:none; width:96px; border:2px solid var(--borda); border-radius:8px; padding:4px; cursor:pointer; text-align:center; font-size:11px; background:#141720; }
+  .escolha .op.sel { border-color:var(--cor); }
+  .escolha .op .t { height:60px; display:grid; place-items:center; overflow:hidden; background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/12px 12px; border-radius:4px; }
+  .escolha .op img, .escolha .op video { max-width:100%; max-height:60px; }
 </style>
 </head>
 <body>
@@ -65,8 +96,8 @@
   <p id="lMsg" class="sub"></p>
   <details>
     <summary>Sou o dono e é a primeira vez</summary>
-    <input id="dCodigoDono" placeholder="código de dono (que o Claude te passou)">
-    <input id="dNome" placeholder="seu nome no painel (ex.: ELIZA)">
+    <input id="dCodigoDono" placeholder="código de dono">
+    <input id="dNome" placeholder="seu nome no painel">
     <input id="dCodigo" type="password" placeholder="crie seu código pessoal (mín. 6)">
     <button id="btDono" style="width:100%">Criar dono e entrar</button>
   </details>
@@ -76,163 +107,194 @@
 <div id="telaApp" class="oculto">
   <header>
     <h1>🎭 Memes<span class="canal"></span></h1>
-    <span class="sub">Cena na live:</span>
-    <select id="selCena"></select>
-    <button class="mini" id="btNovaCena">+ cena</button>
-    <button class="mini" id="btApagaCena">apagar cena</button>
     <span class="esp"></span>
-    <button class="perigo" id="btPanico" title="Esconde todos os memes e para todos os sons">ESCONDER TUDO</button>
+    <button class="perigo" id="btPanico" title="Tira tudo da tela, para os sons e limpa a fila">⛔ ESCONDER TUDO</button>
+    <button class="on" id="btVolta" title="Mostra de novo o que estava fixo na tela antes do ESCONDER TUDO">↩️ TRAZER DE VOLTA</button>
     <span class="sub" id="eu"></span>
     <button class="mini" id="btSair">Sair</button>
   </header>
+  <nav class="abas">
+    <button data-aba="vivo" class="ativa">🎮 Ao vivo</button>
+    <button data-aba="alertas">🎬 Alertas</button>
+    <button data-aba="arquivos">📁 Arquivos</button>
+    <button data-aba="dono" class="soDono">⚙️ Configurações</button>
+    <button data-aba="ajuda">❓ Como funciona</button>
+  </nav>
 
-  <main>
-    <section>
-      <div id="palco"><div id="mundo"></div></div>
-      <p class="sub">Arraste para mover • bolinha azul = tamanho • roda do mouse sobre o selecionado = tamanho • tracejado = escondido (só o painel vê). A live atualiza na hora.</p>
-
-      <div class="card" style="border-color:#3a2a4a">
-        <h2>🎬 Alerta selecionado</h2>
-        <div id="edVazio" class="sub">
-          <b>Como montar um alerta (ex.: "susto1"):</b><br>
-          1) Envie a imagem/GIF ao lado (o fundo sai sozinho nas imagens) e o som.<br>
-          2) Clique na imagem, dê um nome, escolha o <b>som junto</b>, o <b>tempo na tela</b> e o <b>preço em bits</b>.<br>
-          3) Clique <b>⚡ TESTAR NA LIVE</b>. Pronto: quem mandar <code>Cheer100 susto1</code> dispara.
+  <!-- ===== AO VIVO ===== -->
+  <section class="aba" id="aba-vivo">
+    <div class="guia"><b>▶ fila</b> = entra na fila e toca quando o anterior terminar (ninguém atropela ninguém). <b>⚡ agora</b> = fura a fila e toca na hora, por cima. <b>📌</b> = fica fixo até você tirar. <b>⛔ ESCONDER TUDO</b> é a emergência e <b>↩️ TRAZER DE VOLTA</b> desfaz.</div>
+    <div class="vivo">
+      <div>
+        <div class="card" id="cardFila">
+          <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🎞️ Fila da live</h2>
+            <div class="linha"><span class="sub">Modo:</span><button class="mini" id="modoFila">🧍 um por vez</button><button class="mini" id="modoJuntos">👯 todos juntos</button></div></div>
+          <div id="filaInfo" style="margin-top:8px"></div>
+          <div class="linha" style="margin-top:8px"><button class="mini" id="btPular">⏭ pular o que está tocando</button><button class="mini" id="btLimparFila">🧹 limpar fila</button></div>
         </div>
-        <div id="edCampos" class="oculto">
-          <div class="linha" style="margin-bottom:10px">
-            <input id="edNomeIn" maxlength="60" style="font-weight:700;flex:1;min-width:160px" title="Nome = o que o público digita junto com os bits">
-            <span class="tag" id="edTipo"></span>
-            <span class="tag" id="edNome" style="display:none"></span>
+        <div class="card">
+          <h2>⚡ Disparar alerta</h2>
+          <div class="botoes" id="botoesVivo"></div>
+        </div>
+        <div class="card">
+          <h2>Prévia da live (arraste para posicionar)</h2>
+          <div class="linha" style="margin-bottom:8px"><span class="sub">Cena:</span><select id="selCena"></select><button class="mini" id="btNovaCena">+ cena</button><button class="mini" id="btApagaCena">apagar cena</button></div>
+          <div id="palco"><div id="mundo"></div></div>
+          <p class="sub">Clique num alerta na prévia para ajustar. Arraste = posição • bolinha azul ou roda do mouse = tamanho • tracejado = fora da tela agora.</p>
+        </div>
+      </div>
+      <div>
+        <div class="card" id="ajustes">
+          <h2>Ajustar posição</h2>
+          <div id="ajVazio" class="sub">Clique num alerta na prévia.</div>
+          <div id="ajCampos" class="oculto">
+            <b id="ajNome"></b>
+            <div class="grade" style="margin-top:8px">
+              <span>Tamanho</span><input id="edLarg" type="range" min="40" max="1920" step="1"><span class="v" id="vLarg"></span>
+              <span>Rotação</span><input id="edRot" type="range" min="-180" max="180" step="1"><span class="v" id="vRot"></span>
+              <span>Opacidade</span><input id="edOpa" type="range" min="0" max="1" step="0.05"><span class="v" id="vOpa"></span>
+              <span>Camada</span><div class="linha"><button class="mini" id="edFrente">p/ frente</button><button class="mini" id="edTras">p/ trás</button></div><span class="v" id="vCam"></span>
+            </div>
+            <div class="linha" style="margin-top:8px"><button class="mini" id="edCentro">centralizar</button><button class="mini" id="edZerar">zerar rotação</button></div>
+            <details><summary>Animação (keyframes)</summary>
+              <p class="sub">Posicione, tempo 0, "Gravar". Mova/gire, mude o tempo (ex.: 2) e grave de novo.</p>
+              <div class="linha"><span>Tempo</span><input id="kfT" type="number" value="0" min="0" step="0.1" style="width:70px"><button id="kfGravar">+ Gravar keyframe</button></div>
+              <div id="kfLista" style="margin:6px 0"></div>
+              <div class="linha"><span>Duração</span><input id="kfDur" type="number" value="3" min="0.1" step="0.1" style="width:70px"><label><input id="kfLoop" type="checkbox" checked> repetir</label><button id="kfPrev">▶ prévia</button><button id="kfLimpar">limpar</button></div>
+            </details>
           </div>
-          <div class="grade" style="grid-template-columns:130px 1fr 70px">
-            <span>🔊 Som junto</span><select id="edSom"></select><button class="mini" id="edOuvir">▶ ouvir</button>
-            <span>⏱ Tempo na tela</span><input id="edDur" type="number" min="1" max="600"><span class="v">segundos</span>
-            <span>💎 Preço em bits</span><input id="edBits" type="number" min="0" placeholder="vazio = não vende"><span class="v">bits</span>
-          </div>
-          <div class="linha" style="margin-top:10px">
-            <button id="edPulso" class="pri" style="font-size:16px;padding:10px 18px">⚡ TESTAR NA LIVE</button>
-            <button id="edVis">deixar fixo na tela</button>
-            <button id="edRecortar">✂️ recortar fundo</button>
-            <button id="edTocar" class="oculto">▶ som do vídeo</button>
-            <input id="edPulsoSeg" type="hidden" value="5">
-          </div>
+        </div>
+        <div class="card">
+          <h2>Posições salvas (presets)</h2>
+          <div class="linha"><input id="prNome" placeholder="nome" style="flex:1"><button id="prSalvar">Salvar atual</button></div>
+          <div id="listaPresets" style="margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <h2>Histórico (quem fez o quê)</h2>
+          <div id="log"></div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-          <details style="margin-top:12px"><summary>⚙️ Ajustes avançados (tamanho, rotação, cena, animação)</summary>
-          <div class="grade" style="margin-top:6px">
-            <span>Tamanho</span><input id="edLarg" type="range" min="40" max="1920" step="1"><span class="v" id="vLarg"></span>
-            <span>Rotação</span><input id="edRot" type="range" min="-180" max="180" step="1"><span class="v" id="vRot"></span>
-            <span>Opacidade</span><input id="edOpa" type="range" min="0" max="1" step="0.05"><span class="v" id="vOpa"></span>
-            <span>Volume</span><input id="edVol" type="range" min="0" max="1" step="0.05"><span class="v" id="vVol"></span>
-            <span>Camada</span><div class="linha"><button class="mini" id="edFrente">p/ frente</button><button class="mini" id="edTras">p/ trás</button></div><span class="v" id="vCam"></span>
-            <span>Cena</span><select id="edCena"></select><span></span>
+  <!-- ===== ALERTAS ===== -->
+  <section class="aba oculto" id="aba-alertas">
+    <div class="guia"><b>Alerta</b> = imagem/GIF + som + tempo na tela. Dê um nome curto (ex.: <code>susto1</code>): é esse nome que o público digita junto com os bits. Sem preço = só os mods disparam.</div>
+    <div class="card" id="formAlerta">
+      <h2 id="faTitulo">➕ Novo alerta</h2>
+      <div class="form">
+        <span>Nome</span><input id="faNome" maxlength="30" placeholder="ex.: susto1">
+        <span>Imagem / GIF / vídeo</span><div><div class="escolha" id="faImgs"></div><span class="sub">Nenhuma aparecendo? Envie na aba 📁 Arquivos.</span></div>
+        <span>Som</span><div><div class="linha"><select id="faSom" style="flex:1"></select><button class="mini" id="faOuvir">▶ ouvir</button></div></div>
+        <span>Tempo na tela</span><div class="linha"><input id="faDur" type="number" min="1" max="600" value="6" style="width:90px"><span class="sub">segundos</span></div>
+        <span>Volume</span><div class="linha"><input id="faVol" type="range" min="0" max="1" step="0.05" value="1" style="width:200px"><span class="sub" id="faVolV">100%</span></div>
+        <span>💎 Público com bits</span><div class="linha"><input id="faBits" type="number" min="0" placeholder="vazio = só mods" style="width:140px"><span class="sub">bits (ex.: 100). Vazio = não aparece no cardápio.</span></div>
+      </div>
+      <div class="linha" style="margin-top:12px">
+        <button class="pri" id="faSalvar">💾 Salvar alerta</button>
+        <button id="faTestar">⚡ testar na live</button>
+        <button id="faCancelar" class="oculto">cancelar edição</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Seus alertas</h2>
+      <div class="alertas" id="listaAlertas"></div>
+    </div>
+  </section>
+
+  <!-- ===== ARQUIVOS ===== -->
+  <section class="aba oculto" id="aba-arquivos">
+    <div class="guia">Aqui ficam os arquivos soltos. Envie as imagens e os sons; depois junte na aba <b>🎬 Alertas</b>. Imagens PNG/JPG/WebP têm o fundo tirado automaticamente (você ajusta antes de salvar).</div>
+    <div class="card">
+      <div id="drop">📤 Arraste aqui imagens, GIFs, vídeos (WebM/MP4) e sons (MP3/OGG/WAV)<br><span class="sub">ou clique para escolher • até 15 MB cada</span></div>
+      <input id="arquivo" type="file" multiple accept="image/*,video/webm,video/mp4,audio/*" class="oculto">
+      <p id="upMsg" class="sub"></p>
+    </div>
+    <div class="duas">
+      <div class="card"><h2>🖼️ Imagens, GIFs e vídeos</h2><div class="galeria" id="galImg"></div></div>
+      <div class="card"><h2>🔊 Sons</h2><div class="galeria" id="galSom"></div></div>
+    </div>
+  </section>
+
+  <!-- ===== CONFIGURAÇÕES (DONO) ===== -->
+  <section class="aba oculto" id="aba-dono">
+    <div class="duas">
+      <div>
+        <div class="card" id="cardTwitch">
+          <h2>💎 Twitch: bits do público</h2>
+          <p class="sub">O overlay lê o chat. Quem manda <code>Cheer100 susto1</code> dispara o alerta "susto1" se 100 ≥ preço dele. Cardápio público para divulgar: <a id="linkCardapio" target="_blank" style="color:var(--cor2)">abrir cardápio</a></p>
+          <div class="form">
+            <span>Canal na Twitch</span><input id="twCanal" placeholder="nome do canal">
+            <span>Ligado</span><label><input type="checkbox" id="twAtivo"> ler o chat</label>
+            <span>Bits</span><label><input type="checkbox" id="twBits"> público escolhe o alerta pelo nome</label>
+            <span>Comando no chat</span><div class="linha"><input id="twComando" placeholder="!meme" style="width:100px"><select id="twQuem"><option value="ninguem">ninguém usa</option><option value="mods">só mods</option><option value="vips">mods + VIPs</option><option value="subs">mods + VIPs + subs</option><option value="todos">todo mundo</option></select></div>
+            <span>Espera do comando</span><div class="linha"><input id="twEspera" type="number" min="0" max="3600" style="width:80px"><span class="sub">s (mods não esperam)</span></div>
+            <span>Pontos do canal</span><label><input type="checkbox" id="twPontos"> resgate com texto = nome do alerta</label>
           </div>
-          <div class="linha" style="margin-top:8px">
-            <button class="mini" id="edCentro">centralizar</button>
-            <button class="mini" id="edZerar">zerar rotação</button>
-            <button class="mini" id="edApagar" style="color:var(--ruim)">apagar</button>
+          <input id="twDur" type="hidden" value="8">
+          <button id="twSalvar" class="pri" style="margin-top:10px">Salvar Twitch</button>
+          <p class="sub" id="twNomes"></p>
+        </div>
+        <div class="card" id="cardRegras">
+          <h2>💰 Valor automático (bits sem nome, tip, sub, follow, raid)</h2>
+          <p class="sub">Quando não dá para saber qual alerta a pessoa quer, usa a regra de maior valor alcançado. Bits: pelo chat. Tip/sub/follow/raid: pelo widget do StreamElements (abaixo).</p>
+          <div class="linha" style="margin-bottom:6px">
+            <select id="rEvento"><option value="bits">bits</option><option value="tip">tip (R$)</option><option value="sub">sub</option><option value="follow">follow</option><option value="raid">raid (pessoas)</option></select>
+            a partir de <input id="rMin" type="number" value="100" min="0" style="width:80px">
+            → <select id="rItem" style="min-width:140px"></select>
+            <button id="rCriar">Criar</button>
           </div>
-          <h2 style="margin-top:14px">Animação (keyframes)</h2>
-          <p class="sub">1) Posicione, tempo 0, "Gravar keyframe". 2) Mova/gire/aumente, mude o tempo (ex.: 2) e grave de novo.</p>
-          <div class="linha">
-            <span>Tempo</span><input id="kfT" type="number" value="0" min="0" step="0.1" style="width:70px"><span class="sub">s</span>
-            <button id="kfGravar">+ Gravar keyframe</button>
-          </div>
-          <div id="kfLista" style="margin:6px 0"></div>
-          <div class="linha">
-            <span>Duração</span><input id="kfDur" type="number" value="3" min="0.1" step="0.1" style="width:70px"><span class="sub">s</span>
-            <label><input id="kfLoop" type="checkbox" checked> repetir</label>
-            <button id="kfPrev">▶ prévia</button>
-            <button id="kfLimpar">limpar</button>
-          </div>
+          <input id="rDur" type="hidden" value="8">
+          <div id="listaRegras"></div>
+          <details><summary>Código do widget do StreamElements</summary>
+            <p class="sub">StreamElements → Overlays → seu overlay → + → Custom widget → Open editor → aba JS: cole. Aba Fields: <code>{}</code>.</p>
+            <textarea id="seJs" readonly></textarea>
+            <textarea id="seFields" readonly style="height:40px"></textarea>
           </details>
         </div>
       </div>
-    </section>
-
-    <aside>
-      <div class="card">
-        <h2>Enviar memes</h2>
-        <div id="drop">Arraste GIF / PNG / WebP / WebM / MP4 / MP3 aqui<br><span class="sub">ou clique para escolher (até 15 MB cada)</span></div>
-        <input id="arquivo" type="file" multiple accept="image/*,video/webm,video/mp4,audio/*" class="oculto">
-        <p id="upMsg" class="sub"></p>
-      </div>
-
-      <div class="card">
-        <h2>Memes na tela</h2>
-        <label class="sub"><input type="checkbox" id="soCena" checked> só da cena atual</label>
-        <div class="lista" id="listaTela"></div>
-      </div>
-
-      <div class="card">
-        <h2>Sons</h2>
-        <div class="lista" id="listaSons"></div>
-      </div>
-
-      <div class="card">
-        <h2>Presets (posições salvas)</h2>
-        <div class="linha"><input id="prNome" placeholder="nome do preset" style="flex:1"><button id="prSalvar">Salvar atual</button></div>
-        <div id="listaPresets" style="margin-top:6px"></div>
-      </div>
-
-      <div class="card">
-        <h2>Gatilhos automáticos</h2>
-        <p class="sub">Mostra um meme (ou toca um som) sozinho de tempos em tempos, enquanto o OBS estiver aberto.</p>
-        <select id="gItem" style="width:100%;margin-bottom:6px"></select>
-        <div class="linha">a cada <input id="gCada" type="number" value="10" min="1" style="width:60px"> min, por <input id="gDur" type="number" value="8" min="1" style="width:60px"> s <button id="gCriar">Criar</button></div>
-        <div id="listaGatilhos" style="margin-top:6px"></div>
-      </div>
-
-      <div class="card" id="cardRegras">
-        <h2>Bits / tip / sub (StreamElements)</h2>
-        <p class="sub">Meme automático por valor. Bits: vale quando o cheer não tem nome de meme (lido pelo card Twitch). Tip/sub/follow/raid: pelo widget do StreamElements. Vale a regra de maior mínimo alcançado.</p>
-        <div class="linha" style="margin-bottom:6px">
-          <select id="rEvento"><option value="bits">bits</option><option value="tip">tip (R$)</option><option value="sub">sub</option><option value="follow">follow</option><option value="raid">raid (pessoas)</option></select>
-          a partir de <input id="rMin" type="number" value="100" min="0" style="width:72px">
+      <div>
+        <div class="card">
+          <h2>⏰ Automáticos (de tempos em tempos)</h2>
+          <p class="sub">O alerta aparece sozinho, enquanto o OBS estiver aberto.</p>
+          <div class="linha"><select id="gItem" style="flex:1"></select></div>
+          <div class="linha" style="margin-top:6px">a cada <input id="gCada" type="number" value="10" min="1" style="width:60px"> min <button id="gCriar">Criar</button></div>
+          <input id="gDur" type="hidden" value="8">
+          <div id="listaGatilhos" style="margin-top:6px"></div>
         </div>
-        <select id="rItem" style="width:100%;margin-bottom:6px"></select>
-        <div class="linha">por <input id="rDur" type="number" value="8" min="1" max="600" style="width:60px"> s <button id="rCriar">Criar regra</button></div>
-        <div id="listaRegras" style="margin-top:6px"></div>
-        <details id="seDetalhes"><summary>Código do widget para o StreamElements</summary>
-          <p class="sub">Cole cada parte na aba correspondente do Custom Widget (ver LEIA-ME). JS:</p>
-          <textarea id="seJs" readonly></textarea>
-          <p class="sub">Fields:</p>
-          <textarea id="seFields" readonly style="height:60px"></textarea>
-        </details>
-      </div>
-
-      <div class="card" id="cardTwitch">
-        <h2>Twitch (pontos do canal e chat)</h2>
-        <p class="sub">O overlay lê o chat da Twitch. Quem manda bits escreve o <b>nome do meme</b> junto (ex.: <code>Cheer100 risada</code>). Só sai se o preço do meme (campo "Preço em bits") for até o valor enviado. Cheer sem nome usa as regras de bits abaixo. Lista pública com preços: <a id="linkCardapio" target="_blank">cardápio</a>.</p>
-        <div class="grade" style="grid-template-columns:120px 1fr">
-          <span>Canal</span><input id="twCanal" placeholder="nome do canal na Twitch">
-          <span>Ligado</span><label><input type="checkbox" id="twAtivo"> ler o chat</label>
-          <span>Bits</span><label><input type="checkbox" id="twBits"> "Cheer100 nome" mostra o meme escolhido</label>
-          <span>Pontos do canal</span><label><input type="checkbox" id="twPontos"> resgate com texto = nome do meme</label>
-          <span>Comando</span><input id="twComando" placeholder="!meme">
-          <span>Quem usa o comando</span><select id="twQuem"><option value="ninguem">ninguém</option><option value="mods">só mods</option><option value="vips">mods + VIPs</option><option value="subs">mods + VIPs + subs</option><option value="todos">todo mundo</option></select>
-          <span>Espera entre usos</span><div class="linha"><input id="twEspera" type="number" min="0" max="3600" style="width:80px"><span class="sub">s (mods não esperam)</span></div>
-          <span>Tempo na tela</span><div class="linha"><input id="twDur" type="number" min="1" max="600" style="width:80px"><span class="sub">s</span></div>
-        </div>
-        <button id="twSalvar" class="pri" style="margin-top:8px">Salvar Twitch</button>
-        <p class="sub" id="twNomes"></p>
-      </div>
-
-      <div class="card">
-        <h2>Moderadores</h2>
-        <div id="modsAdd" class="oculto" style="margin-bottom:6px">
+        <div class="card">
+          <h2>👥 Moderadores</h2>
+          <p class="sub">Mod usa 🎮 Ao vivo, 🎬 Alertas e 📁 Arquivos (envia, junta, edita e apaga). Só não vê esta aba de Configurações. Mande o link do painel, o nome e o código.</p>
           <div class="linha"><input id="mNome" placeholder="nome do mod" style="flex:1"><input id="mCodigo" placeholder="código (mín. 6)" style="width:130px"></div>
-          <div class="linha" style="margin-top:6px"><button id="mGerar" class="mini">gerar código</button><button id="mAdd">Liberar / trocar código</button></div>
+          <div class="linha" style="margin-top:6px"><button id="mGerar" class="mini">gerar código</button><button id="mAdd" class="pri">Liberar / trocar código</button></div>
+          <div id="listaMods" style="margin-top:8px"></div>
         </div>
-        <div id="listaMods"></div>
+        <div class="card">
+          <h2>🔗 Links</h2>
+          <p class="sub">OBS (Fonte de Navegador 1920x1080, só você): <code id="lnkOverlay"></code></p>
+          <p class="sub">Painel (você e os mods): <code id="lnkPainel"></code></p>
+          <p class="sub">Cardápio (público): <code id="lnkCard"></code></p>
+        </div>
       </div>
+    </div>
+  </section>
 
-      <div class="card">
-        <h2>Histórico (quem fez o quê)</h2>
-        <div id="log"></div>
-      </div>
-    </aside>
-  </main>
+  <!-- ===== AJUDA ===== -->
+  <section class="aba oculto" id="aba-ajuda">
+    <div class="duas">
+      <div class="card"><h2>👑 Dono (e mods)</h2>
+        <p>1. <b>📁 Arquivos</b>: envia imagens/GIFs e sons (o fundo das imagens sai sozinho). 🗑 apaga.</p>
+        <p>2. <b>🎬 Alertas</b>: junta imagem + som, dá um nome (ex.: <code>susto1</code>), tempo na tela e, se quiser, preço em bits. ✏️ edita, 🗑 remove.</p>
+        <p>3. <b>⚙️ Configurações</b> (só o dono): canal da Twitch, libera os mods, automáticos, StreamElements.</p>
+        <p>4. No OBS: Fonte de Navegador com o link do overlay (só uma vez).</p></div>
+      <div class="card"><h2>🛡️ Moderador na live</h2>
+        <p>Aba <b>🎮 Ao vivo</b>: <b>▶ fila</b> põe o alerta na fila (se outro mod mandou antes, o dele toca primeiro e o seu logo depois). <b>⚡ agora</b> fura a fila. <b>📌</b> deixa fixo. A caixa <b>🎞️ Fila da live</b> mostra o que está tocando e quem está esperando (✖ tira da fila).</p>
+        <p>Modo <b>🧍 um por vez</b> (padrão) ou <b>👯 todos juntos</b> (aparecem ao mesmo tempo). ⛔ esconde tudo e limpa a fila; ↩️ traz de volta o que estava fixo.</p>
+        <p>Bits do público, automáticos e StreamElements também entram na mesma fila.</p>
+        <h2 style="margin-top:14px">👀 Público da live</h2>
+        <p>Manda bits no chat com o nome do alerta: <code>Cheer100 susto1</code>. Se o valor for igual ou maior que o preço, aparece na hora. A lista com preços fica no cardápio.</p></div>
+    </div>
+  </section>
 </div>
 
 <div id="recorte" class="oculto" style="position:fixed;inset:0;background:#000b;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px">
@@ -262,6 +324,7 @@
     </div>
   </div>
 </div>
+
 <div id="toast"></div>
 
 <script src="config.js"></script>
@@ -272,13 +335,13 @@ const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slugN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 document.querySelectorAll('.canal').forEach(e => e.textContent = CFG.CANAL ? ' • ' + CFG.CANAL : '');
 function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
 function tela(q) { ['telaLogin','telaApp'].forEach(t => $(t).classList.toggle('oculto', t !== q)); }
+const comPrazo = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Sem resposta do servidor em 15 s. Confira a internet ou bloqueadores (AdBlock/antivírus) e tente de novo.')), ms))]);
 
 // ---------------- sessão ----------------
-// O endereço zael20.github.io é dividido com seus outros sites do GitHub Pages; se o
-// armazenamento estiver cheio, guarda o login só nesta aba (sessionStorage) ou na memória.
 const guarda = {
   get() { try { return localStorage.getItem('meme_token') || sessionStorage.getItem('meme_token') || ''; } catch { return ''; } },
   set(v) { try { localStorage.setItem('meme_token', v); return; } catch {} try { sessionStorage.setItem('meme_token', v); } catch {} },
@@ -286,6 +349,7 @@ const guarda = {
 };
 let token = guarda.get();
 let meuNome = '', meuPapel = null;
+const ehDono = () => meuPapel === 'dono';
 
 async function rpc(fn, args = {}) {
   const { data, error } = await sb.rpc(fn, { p_token: token, ...args });
@@ -298,29 +362,20 @@ async function rpc(fn, args = {}) {
 }
 async function funcArquivos(corpo) {
   const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/meme-arquivos`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY },
-    body: JSON.stringify({ token, ...corpo })
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY }, body: JSON.stringify({ token, ...corpo })
   });
   const j = await r.json().catch(() => ({ erro: 'resposta inválida' }));
   if (!r.ok) { toast('Erro: ' + (j.erro || r.status), 5000); throw new Error(j.erro); }
   return j;
 }
-
-async function entrou(d) {
-  if (typeof d === 'string') d = JSON.parse(d);
-  token = d.token; guarda.set(token);
-  await iniciar();
-}
-const comPrazo = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Sem resposta do servidor em 15 s. Confira a internet ou desative bloqueadores (AdBlock/antivírus) para este site e tente de novo.')), ms))]);
+async function entrou(d) { if (typeof d === 'string') d = JSON.parse(d); token = d.token; guarda.set(token); await iniciar(); }
 $('btEntrar').onclick = async () => {
   $('lMsg').textContent = 'entrando…';
   try {
     const { data, error } = await comPrazo(sb.rpc('meme_login', { p_nome: $('lNome').value, p_codigo: $('lCodigo').value }));
     if (error) { $('lMsg').textContent = error.message; return; }
-    $('lMsg').textContent = 'abrindo o painel…';
-    await entrou(data);
-    $('lMsg').textContent = '';
-  } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); console.error(e); }
+    $('lMsg').textContent = 'abrindo o painel…'; await entrou(data); $('lMsg').textContent = '';
+  } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); }
 };
 $('lCodigo').onkeydown = e => { if (e.key === 'Enter') $('btEntrar').click(); };
 $('btDono').onclick = async () => {
@@ -330,29 +385,38 @@ $('btDono').onclick = async () => {
 };
 $('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} guarda.del(); location.reload(); };
 
+// ---------------- abas ----------------
+function abrirAba(nome) {
+  document.querySelectorAll('nav.abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === nome));
+  document.querySelectorAll('.aba').forEach(s => s.classList.toggle('oculto', s.id !== 'aba-' + nome));
+  if (nome === 'vivo') renderPalco();
+}
+document.querySelectorAll('nav.abas button').forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
+
 async function iniciar() {
   if (!token) { tela('telaLogin'); return; }
   let eu;
   try { eu = await comPrazo(rpc('meme_eu')); } catch (e) { tela('telaLogin'); $('lMsg').textContent = 'Erro: ' + (e.message || e); return; }
   meuNome = eu.nome; meuPapel = eu.papel;
-  $('eu').textContent = meuNome + (meuPapel === 'dono' ? ' (dono)' : ' (mod)');
-  $('modsAdd').classList.toggle('oculto', meuPapel !== 'dono');
-  $('cardRegras').classList.toggle('oculto', meuPapel !== 'dono');
-  $('cardTwitch').classList.toggle('oculto', meuPapel !== 'dono');
-  carregarTwitch();
+  $('eu').textContent = meuNome + (ehDono() ? ' (dono)' : ' (mod)');
+  document.querySelectorAll('.soDono').forEach(b => b.classList.toggle('oculto', !ehDono()));
   tela('telaApp');
   await carregarTudo();
   ligarTempoReal();
   lerLog(); setInterval(lerLog, 4000);
-  if (meuPapel === 'dono') montarWidgetSE();
+  if (ehDono()) { carregarTwitch(); montarWidgetSE(); mostrarLinks(); }
 }
 
-// ---------------- estado local ----------------
+// ---------------- estado ----------------
 const itens = new Map();
 let cenas = [], presets = [], gatilhos = [], regras = [], mods = [];
 let estado = { cena_ativa: null };
-let selId = null, arrastando = null, ultimoLog = 0;
+let selId = null, arrastando = null, ultimoLog = 0, editandoId = null;
 const pendentes = new Map(), timers = new Map(), elsPalco = new Map();
+const imagens = () => [...itens.values()].filter(i => i.tipo !== 'som');
+const sons = () => [...itens.values()].filter(i => i.tipo === 'som');
+const alertas = () => [...itens.values()].filter(i => i.alerta).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+const ehGif = it => /\.gif($|\?)/i.test(it.url);
 
 async function carregarTudo() {
   const [a, b, c, d, e, f] = await Promise.all([
@@ -367,11 +431,11 @@ async function carregarTudo() {
   if (err) { toast('Erro ao carregar: ' + err.error.message, 8000); return; }
   itens.clear(); a.data.forEach(i => itens.set(i.id, i));
   cenas = b.data; estado = c.data || { cena_ativa: null }; presets = d.data; gatilhos = e.data; regras = f.data;
-  try { mods = await rpc('meme_mods_listar'); } catch { mods = []; }
-  renderCenas(); renderPalco(); renderListas(); renderEditor(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes();
+  if (ehDono()) { try { mods = await rpc('meme_mods_listar'); } catch { mods = []; } }
+  tudo();
 }
+function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); }
 
-// ---------------- tempo real ----------------
 let canal;
 function ligarTempoReal() {
   if (canal) return;
@@ -383,9 +447,9 @@ function ligarTempoReal() {
         if (p.eventType === 'UPDATE' && (arrastando === n.id || pendentes.has(n.id) || (n.atualizado_por === meuNome && itens.has(n.id)))) return;
         itens.set(n.id, n);
       }
-      renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
+      tudo();
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderListas(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderFila(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_cenas' }, () => recarregar('meme_cenas'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_presets' }, () => recarregar('meme_presets'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => recarregar('meme_gatilhos'))
@@ -394,8 +458,8 @@ function ligarTempoReal() {
 }
 async function recarregar(tab) {
   const { data, error } = await sb.from(tab).select('*').order('criado_em');
-  if (error) return toast(error.message);
-  if (tab === 'meme_cenas') { cenas = data; renderCenas(); renderEditor(); }
+  if (error) return;
+  if (tab === 'meme_cenas') { cenas = data; renderCenas(); }
   if (tab === 'meme_presets') { presets = data; renderPresets(); }
   if (tab === 'meme_gatilhos') { gatilhos = data; renderGatilhos(); }
   if (tab === 'meme_regras') { regras = data; renderRegras(); }
@@ -412,7 +476,6 @@ async function lerLog() {
   while ($('log').children.length > 120) $('log').lastChild.remove();
 }
 
-// ---------------- salvar (agrupa envios a cada 120 ms) ----------------
 function salvar(id, campos, desenhar = true) {
   const it = itens.get(id); if (!it) return;
   Object.assign(it, campos);
@@ -427,40 +490,87 @@ async function enviar(id) {
   try { await rpc('meme_item_set', { p_id: id, p: campos }); } catch {}
   if (pendentes.has(id) && !timers.has(id)) timers.set(id, setTimeout(() => enviar(id), 120));
 }
+const cmd = (acao, item = null, seg = null) => rpc('meme_cmd', { p_acao: acao, p_item: item, p_seg: seg }).catch(() => {});
+const midiaHtml = (it, cls = '') => it.tipo === 'som' ? '<span class="ic" style="font-size:30px">🔊</span>'
+  : it.tipo === 'video' ? `<video class="${cls}" src="${esc(it.url)}" muted loop autoplay playsinline preload="metadata"></video>` : `<img class="${cls}" src="${esc(it.url)}" loading="lazy" alt="">`;
 
-// ---------------- cenas ----------------
-const nomeCena = id => (cenas.find(c => c.id === id) || {}).nome || '';
-const naCena = it => !it.cena_id || it.cena_id === estado.cena_ativa;
-function opcoesCena(sel, item) {
-  return `<option value="">${item ? '(todas as cenas)' : 'Padrão'}</option>` +
-    cenas.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+// ================= AO VIVO =================
+function renderVivo() {
+  const lista = alertas();
+  $('botoesVivo').innerHTML = lista.map(a => `<div class="disp ${a.visivel ? 'fixo' : ''}">
+      <div style="height:48px;display:grid;place-items:center">${midiaHtml(a)}</div>
+      <span>${esc(a.nome)}</span>
+      <div class="linha" style="justify-content:center">
+        <button class="pri mini" data-d="${a.id}" data-a="disp" title="entra na fila">▶ fila</button>
+        <button class="mini" data-d="${a.id}" data-a="agora" title="toca na hora, por cima de tudo">⚡ agora</button>
+        ${a.tipo !== 'som' ? `<button class="mini ${a.visivel ? 'on' : ''}" data-d="${a.id}" data-a="fixo" title="deixar fixo na tela">📌</button>` : ''}
+      </div></div>`).join('')
+    || `<p class="sub">Nenhum alerta ainda. Crie na aba 🎬 Alertas.</p>`;
 }
-function renderCenas() { $('selCena').innerHTML = opcoesCena(estado.cena_ativa, false); $('selCena').value = estado.cena_ativa || ''; }
-$('selCena').onchange = async () => {
-  estado.cena_ativa = $('selCena').value || null;
-  renderPalco(); renderListas();
-  try { await rpc('meme_cena_ativar', { p_cena: estado.cena_ativa }); } catch {}
+$('botoesVivo').onclick = ev => {
+  const b = ev.target.closest('[data-d]'); if (!b) return;
+  const it = itens.get(b.dataset.d); if (!it) return;
+  if (b.dataset.a === 'disp') { cmd('pulso', it.id, it.duracao_seg || 6); toast(estado.modo_fila === 'juntos' ? '▶ ' + it.nome : '▶ ' + it.nome + ' entrou na fila'); }
+  if (b.dataset.a === 'agora') { cmd('agora', it.id, it.duracao_seg || 6); toast('⚡ ' + it.nome + ' agora'); }
+  if (b.dataset.a === 'fixo') { salvar(it.id, { visivel: !it.visivel }); renderVivo(); renderPalco(); }
 };
-$('btNovaCena').onclick = async () => {
-  const nome = prompt('Nome da nova cena (ex.: Gameplay, Tela de espera):'); if (!nome) return;
-  const c = await rpc('meme_cena_add', { p_nome: nome });
-  cenas.push(c); estado.cena_ativa = c.id; renderCenas();
-  await rpc('meme_cena_ativar', { p_cena: c.id });
-  renderPalco(); renderListas();
+$('btPanico').onclick = async () => {
+  for (const it of itens.values()) it.visivel = false;
+  renderPalco(); renderVivo();
+  await rpc('meme_esconder_tudo').catch(() => {});
+  toast('⛔ Tudo escondido. ↩️ TRAZER DE VOLTA desfaz.');
 };
-$('btApagaCena').onclick = async () => {
-  if (!estado.cena_ativa) return toast('A cena padrão não pode ser apagada.');
-  if (!confirm(`Apagar a cena "${nomeCena(estado.cena_ativa)}" e os memes que são só dela?`)) return;
-  await funcArquivos({ acao: 'apagar_cena', id: estado.cena_ativa });
+$('btVolta').onclick = async () => {
+  let n = 0; try { n = await rpc('meme_trazer_de_volta'); } catch { return; }
+  toast(n ? `↩️ ${n} voltaram para a tela` : 'Nada para trazer de volta (só volta o que estava 📌 fixo antes do ESCONDER TUDO).');
   await carregarTudo();
 };
 
-// ---------------- palco (prévia arrastável) ----------------
+// ---------------- FILA (o overlay no OBS manda a fila por broadcast) ----------------
+let filaDados = null, filaVisto = 0;
+const canalFila = sb.channel('memes-fila');
+canalFila.on('broadcast', { event: 'fila' }, ({ payload }) => { filaDados = payload; filaVisto = Date.now(); renderFila(); })
+  .subscribe(st => { if (st === 'SUBSCRIBED') canalFila.send({ type: 'broadcast', event: 'pedir', payload: {} }).catch(() => {}); });
+function renderFila() {
+  const modo = estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
+  $('modoFila').classList.toggle('on', modo === 'fila'); $('modoJuntos').classList.toggle('on', modo === 'juntos');
+  const f = filaDados, vivo = f && Date.now() - filaVisto < 12000;
+  if (!vivo) { $('filaInfo').innerHTML = '<span class="sub">⚠️ O overlay do OBS não está aberto (ou o OBS está fechado). Os alertas só tocam com ele aberto.</span>'; return; }
+  const at = f.atual ? `▶️ <b>${esc(f.atual.nome)}</b> <span class="sub">${f.atual.quem ? 'por ' + esc(f.atual.quem) + ' • ' : ''}faltam ${f.atual.resta}s</span>` : '<span class="sub">Nada tocando agora.</span>';
+  const lista = (f.fila || []).map((x, i) => `<div class="item"><span class="nome">${i + 1}. <b>${esc(x.nome)}</b> <span class="sub">${x.quem ? 'por ' + esc(x.quem) : ''} • ${x.seg}s</span></span><button class="lixo" data-cancelar="${x.id}" title="tirar da fila">✖</button></div>`).join('');
+  $('filaInfo').innerHTML = at + (lista ? `<div style="margin-top:6px">${lista}</div>` : '<div class="sub" style="margin-top:4px">Fila vazia.</div>');
+}
+setInterval(renderFila, 3000);
+$('filaInfo').onclick = ev => { const id = ev.target.dataset.cancelar; if (id) cmd('cancelar', null, Number(id)); };
+$('btPular').onclick = () => cmd('pular');
+$('btLimparFila').onclick = () => { if (confirm('Tirar todos que estão esperando na fila?')) cmd('limpar_fila'); };
+$('modoFila').onclick = async () => { estado.modo_fila = 'fila'; renderFila(); await rpc('meme_fila_modo', { p_modo: 'fila' }).catch(() => {}); toast('🧍 Um alerta por vez, na ordem'); };
+$('modoJuntos').onclick = async () => { estado.modo_fila = 'juntos'; renderFila(); await rpc('meme_fila_modo', { p_modo: 'juntos' }).catch(() => {}); toast('👯 Todos aparecem na hora, juntos'); };
+
+// cenas
+const nomeCena = id => (cenas.find(c => c.id === id) || {}).nome || '';
+const naCena = it => !it.cena_id || it.cena_id === estado.cena_ativa;
+function renderCenas() {
+  $('selCena').innerHTML = `<option value="">Padrão</option>` + cenas.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+  $('selCena').value = estado.cena_ativa || '';
+}
+$('selCena').onchange = async () => { estado.cena_ativa = $('selCena').value || null; renderPalco(); try { await rpc('meme_cena_ativar', { p_cena: estado.cena_ativa }); } catch {} };
+$('btNovaCena').onclick = async () => {
+  const nome = prompt('Nome da nova cena:'); if (!nome) return;
+  const c = await rpc('meme_cena_add', { p_nome: nome }); cenas.push(c); estado.cena_ativa = c.id; renderCenas();
+  await rpc('meme_cena_ativar', { p_cena: c.id }); renderPalco();
+};
+$('btApagaCena').onclick = async () => {
+  if (!estado.cena_ativa) return toast('A cena padrão não pode ser apagada.');
+  if (!confirm(`Apagar a cena "${nomeCena(estado.cena_ativa)}"? Os arquivos que são só dela também somem.`)) return;
+  await funcArquivos({ acao: 'apagar_cena', id: estado.cena_ativa }); await carregarTudo();
+};
+
+// palco
 const palco = $('palco'), mundo = $('mundo');
 let escala = 1;
-function ajustarEscala() { escala = palco.clientWidth / 1920 || 1; mundo.style.transform = `scale(${escala})`; }
+function ajustarEscala() { escala = palco.clientWidth / 1920 || escala; mundo.style.transform = `scale(${escala})`; }
 new ResizeObserver(ajustarEscala).observe(palco);
-
 function atualizarElPalco(it) {
   const e = elsPalco.get(it.id); if (!e) return;
   const s = e.div.style;
@@ -472,31 +582,25 @@ function atualizarElPalco(it) {
 }
 function renderPalco() {
   ajustarEscala();
-  for (const [id, e] of elsPalco) {
-    const it = itens.get(id);
-    if (!it || it.tipo === 'som' || !naCena(it) || it.url !== e.url) { e.div.remove(); elsPalco.delete(id); }
-  }
+  const mostrar = it => it.alerta && it.tipo !== 'som' && naCena(it);
+  for (const [id, e] of elsPalco) { const it = itens.get(id); if (!it || !mostrar(it) || it.url !== e.url) { e.div.remove(); elsPalco.delete(id); } }
   for (const it of itens.values()) {
-    if (it.tipo === 'som' || !naCena(it)) continue;
+    if (!mostrar(it)) continue;
     if (!elsPalco.has(it.id)) {
       const div = document.createElement('div'); div.className = 'pi'; div.dataset.id = it.id;
-      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img');
-      midia.src = it.url;
+      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = it.url;
       if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
       const alca = document.createElement('div'); alca.className = 'alca';
-      div.append(midia, alca); mundo.appendChild(div);
-      elsPalco.set(it.id, { div, midia, url: it.url });
+      div.append(midia, alca); mundo.appendChild(div); elsPalco.set(it.id, { div, midia, url: it.url });
     }
     atualizarElPalco(it);
   }
 }
-
 let drag = null;
 mundo.addEventListener('pointerdown', ev => {
   const div = ev.target.closest('.pi'); if (!div) { selecionar(null); return; }
   const it = itens.get(div.dataset.id); if (!it) return;
-  selecionar(it.id);
-  div.setPointerCapture(ev.pointerId);
+  selecionar(it.id); div.setPointerCapture(ev.pointerId);
   drag = { id: it.id, modo: ev.target.classList.contains('alca') ? 'tam' : 'mover', sx: ev.clientX, sy: ev.clientY, x: it.x, y: it.y, l: it.largura };
   arrastando = it.id; ev.preventDefault();
 });
@@ -504,153 +608,112 @@ mundo.addEventListener('pointermove', ev => {
   if (!drag) return;
   const dx = (ev.clientX - drag.sx) / escala, dy = (ev.clientY - drag.sy) / escala;
   if (drag.modo === 'mover') salvar(drag.id, { x: Math.round(drag.x + dx), y: Math.round(drag.y + dy) });
-  else { salvar(drag.id, { largura: Math.max(20, Math.round(drag.l + dx * 2)) }); valoresEditor(); }
+  else { salvar(drag.id, { largura: Math.max(20, Math.round(drag.l + dx * 2)) }); valoresAjuste(); }
 });
 const soltar = () => { if (drag) { drag = null; setTimeout(() => arrastando = null, 800); } };
 mundo.addEventListener('pointerup', soltar); mundo.addEventListener('pointercancel', soltar);
 palco.addEventListener('wheel', ev => {
   const it = itens.get(selId); if (!it || !ev.target.closest('.pi')) return;
-  ev.preventDefault();
-  salvar(it.id, { largura: Math.max(20, Math.round(it.largura * (ev.deltaY < 0 ? 1.06 : 0.94))) });
-  valoresEditor();
+  ev.preventDefault(); salvar(it.id, { largura: Math.max(20, Math.round(it.largura * (ev.deltaY < 0 ? 1.06 : 0.94))) }); valoresAjuste();
 }, { passive: false });
-function selecionar(id) { selId = id; for (const it of itens.values()) atualizarElPalco(it); renderListas(); renderEditor(); }
+function selecionar(id) { selId = id; for (const it of itens.values()) atualizarElPalco(it); renderAjustes(); }
 
-// ---------------- listas ----------------
-function linhaItem(it) {
-  const th = it.tipo === 'som' ? `<div class="th" style="display:grid;place-items:center">🔊</div>`
-    : it.tipo === 'video' ? `<video class="th" src="${esc(it.url)}" muted preload="metadata"></video>` : `<img class="th" src="${esc(it.url)}" loading="lazy">`;
-  const cena = (it.cena_id ? ` <span class="tag">${esc(nomeCena(it.cena_id))}</span>` : '') + (it.bits ? ` <span class="tag">💎 ${it.bits}</span>` : '');
-  const bt = it.tipo === 'som'
-    ? `<button class="mini" data-a="tocar">▶</button><button class="mini" data-a="parar">■</button><button class="mini" data-a="sel">⚙</button>`
-    : `<button class="mini ${it.visivel ? 'on' : ''}" data-a="vis">${it.visivel ? 'NA TELA' : 'mostrar'}</button>`;
-  return `<div class="item ${it.id === selId ? 'sel' : ''}" data-id="${it.id}">${th}<span class="nome" data-a="sel" title="${esc(it.nome)}">${esc(it.nome)}${cena}</span>${bt}</div>`;
-}
-function renderListas() {
-  const so = $('soCena').checked;
-  const tela = [...itens.values()].filter(i => i.tipo !== 'som' && (!so || naCena(i)));
-  const sons = [...itens.values()].filter(i => i.tipo === 'som');
-  $('listaTela').innerHTML = tela.map(linhaItem).join('') || '<p class="sub">Nenhum meme ainda. Envie acima.</p>';
-  $('listaSons').innerHTML = sons.map(linhaItem).join('') || '<p class="sub">Nenhum som ainda.</p>';
-}
-$('soCena').onchange = renderListas;
-const cmd = (acao, item = null, seg = null) => rpc('meme_cmd', { p_acao: acao, p_item: item, p_seg: seg }).catch(() => {});
-for (const l of ['listaTela', 'listaSons']) {
-  $(l).addEventListener('click', ev => {
-    const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.item')?.dataset.id;
-    if (!a || !id) return;
-    const it = itens.get(id);
-    if (a === 'sel') selecionar(id);
-    if (a === 'vis') { salvar(id, { visivel: !it.visivel }); renderListas(); renderEditor(); }
-    if (a === 'tocar') cmd('tocar', id);
-    if (a === 'parar') cmd('parar', id);
-  });
-}
-$('btPanico').onclick = async () => {
-  for (const it of itens.values()) it.visivel = false;
-  renderPalco(); renderListas(); renderEditor();
-  await rpc('meme_esconder_tudo').catch(() => {});
-};
-
-// ---------------- editor ----------------
+// ajustes
 const sel = () => itens.get(selId);
-function valoresEditor() {
+function valoresAjuste() {
   const it = sel(); if (!it) return;
   $('edLarg').value = it.largura; $('vLarg').textContent = Math.round(it.largura) + 'px';
   $('edRot').value = it.rotacao; $('vRot').textContent = Math.round(it.rotacao) + '°';
   $('edOpa').value = it.opacidade ?? 1; $('vOpa').textContent = Math.round((it.opacidade ?? 1) * 100) + '%';
-  $('edVol').value = it.volume ?? 1; $('vVol').textContent = Math.round((it.volume ?? 1) * 100) + '%';
   $('vCam').textContent = it.camada || 0;
 }
-function renderEditor() {
+function renderAjustes() {
   const it = sel();
-  $('edVazio').classList.toggle('oculto', !!it); $('edCampos').classList.toggle('oculto', !it);
+  $('ajVazio').classList.toggle('oculto', !!it); $('ajCampos').classList.toggle('oculto', !it);
   if (!it) return;
-  $('edNome').textContent = it.nome; $('edTipo').textContent = it.tipo;
-  $('edVis').textContent = it.visivel ? '📌 fixo na tela (clique p/ tirar)' : 'deixar fixo na tela'; $('edVis').className = it.visivel ? 'on' : '';
-  $('edVis').classList.toggle('oculto', it.tipo === 'som');
-  const ehImg = it.tipo === 'imagem' && !/\.gif($|\?)/i.test(it.url);
-  $('edRecortar').classList.toggle('oculto', !ehImg);
-  const sons = [...itens.values()].filter(i => i.tipo === 'som');
-  $('edSom').innerHTML = '<option value="">(nenhum)</option>' + sons.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('');
-  $('edSom').value = it.som_id || '';
-  $('edSom').disabled = it.tipo === 'som';
-  if (document.activeElement !== $('edDur')) $('edDur').value = it.duracao_seg || 6;
-  $('edPulso').textContent = it.tipo === 'som' ? '▶ TOCAR NA LIVE' : '⚡ TESTAR NA LIVE';
-  $('edTocar').classList.toggle('oculto', it.tipo !== 'video');
-  $('edCena').innerHTML = opcoesCena(it.cena_id, true); $('edCena').value = it.cena_id || '';
-  if (document.activeElement !== $('edNomeIn')) $('edNomeIn').value = it.nome;
-  if (document.activeElement !== $('edBits')) $('edBits').value = it.bits ?? '';
-  valoresEditor();
+  $('ajNome').textContent = it.nome; valoresAjuste();
   const a = it.animacao || { dur: 3, loop: true, kf: [] };
   $('kfDur').value = a.dur ?? 3; $('kfLoop').checked = a.loop !== false;
-  $('kfLista').innerHTML = (a.kf || []).map((k, i) =>
-    `<div class="kf"><span>⏱ ${k.t}s → x ${Math.round(k.x)}, y ${Math.round(k.y)}, ${Math.round(k.largura)}px, ${Math.round(k.rotacao)}°, ${Math.round((k.opacidade ?? 1) * 100)}%</span><button class="mini" data-kf="${i}">x</button></div>`).join('')
-    || '<span class="sub">Sem animação.</span>';
+  $('kfLista').innerHTML = (a.kf || []).map((k, i) => `<div class="kf"><span>⏱ ${k.t}s → x ${Math.round(k.x)}, y ${Math.round(k.y)}, ${Math.round(k.largura)}px, ${Math.round(k.rotacao)}°</span><button class="mini" data-kf="${i}">x</button></div>`).join('') || '<span class="sub">Sem animação.</span>';
 }
-$('edVis').onclick = () => { const it = sel(); if (!it) return; salvar(it.id, { visivel: !it.visivel }); renderEditor(); renderListas(); };
-$('edPulso').onclick = () => { const it = sel(); if (it) cmd('pulso', it.id, it.duracao_seg || 6); };
-$('edSom').onchange = e => { salvar(selId, { som_id: e.target.value || '' }, false); sel().som_id = e.target.value || null; };
-$('edOuvir').onclick = () => { const s2 = itens.get($('edSom').value); if (s2) { const a = new Audio(s2.url); a.volume = s2.volume ?? 1; a.play(); } else toast('Escolha um som primeiro (envie um MP3 em "Enviar memes").'); };
-$('edDur').onchange = e => { const v = Math.max(1, Math.min(600, Math.round(Number(e.target.value) || 6))); salvar(selId, { duracao_seg: v }, false); sel().duracao_seg = v; };
-$('edRecortar').onclick = async () => {
-  const it = sel(); if (!it) return;
-  const blob = await fetch(it.url).then(r => r.blob());
-  const res = await abrirRecorte(blob, false);
-  if (!res || res === 'original') return;
-  const ass = await funcArquivos({ acao: 'assinar', tipo: 'image/png', ext: 'png' });
-  const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, res, { contentType: 'image/png', cacheControl: '31536000' });
-  if (up.error) return toast(up.error.message);
-  salvar(it.id, { url: ass.url, caminho: ass.caminho }, false);
-  it.url = ass.url; it.caminho = ass.caminho; renderPalco(); renderListas(); toast('Fundo recortado!');
-};
-$('edTocar').onclick = () => { const it = sel(); if (it) cmd('tocar', it.id); };
-$('edLarg').oninput = e => { salvar(selId, { largura: Number(e.target.value) }); valoresEditor(); };
-$('edRot').oninput = e => { salvar(selId, { rotacao: Number(e.target.value) }); valoresEditor(); };
-$('edOpa').oninput = e => { salvar(selId, { opacidade: Number(e.target.value) }); valoresEditor(); };
-$('edVol').oninput = e => { salvar(selId, { volume: Number(e.target.value) }); valoresEditor(); };
-$('edFrente').onclick = () => { salvar(selId, { camada: Math.max(0, ...[...itens.values()].map(i => i.camada || 0)) + 1 }); valoresEditor(); };
-$('edTras').onclick = () => { salvar(selId, { camada: Math.min(0, ...[...itens.values()].map(i => i.camada || 0)) - 1 }); valoresEditor(); };
-$('edCena').onchange = e => { salvar(selId, { cena_id: e.target.value || '' }); sel().cena_id = e.target.value || null; renderPalco(); renderListas(); };
-$('edNomeIn').onchange = e => { const v = e.target.value.trim(); if (!v) return; salvar(selId, { nome: v }, false); renderListas(); renderEditor(); renderTwitchNomes(); };
-$('edBits').onchange = e => { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); salvar(selId, { bits: v ? String(v) : '' }, false); sel().bits = v || null; renderListas(); renderTwitchNomes(); };
+$('edLarg').oninput = e => { salvar(selId, { largura: Number(e.target.value) }); valoresAjuste(); };
+$('edRot').oninput = e => { salvar(selId, { rotacao: Number(e.target.value) }); valoresAjuste(); };
+$('edOpa').oninput = e => { salvar(selId, { opacidade: Number(e.target.value) }); valoresAjuste(); };
+$('edFrente').onclick = () => { salvar(selId, { camada: Math.max(0, ...[...itens.values()].map(i => i.camada || 0)) + 1 }); valoresAjuste(); };
+$('edTras').onclick = () => { salvar(selId, { camada: Math.min(0, ...[...itens.values()].map(i => i.camada || 0)) - 1 }); valoresAjuste(); };
 $('edCentro').onclick = () => salvar(selId, { x: 960, y: 540 });
-$('edZerar').onclick = () => { salvar(selId, { rotacao: 0 }); valoresEditor(); };
-$('edApagar').onclick = async () => {
-  const it = sel(); if (!it || !confirm(`Apagar "${it.nome}" de vez?`)) return;
-  await funcArquivos({ acao: 'apagar_item', id: it.id });
-  itens.delete(it.id); selId = null; renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
-};
-
-// keyframes
+$('edZerar').onclick = () => { salvar(selId, { rotacao: 0 }); valoresAjuste(); };
 const animAtual = () => JSON.parse(JSON.stringify(sel()?.animacao || { dur: Number($('kfDur').value) || 3, loop: true, kf: [] }));
-function salvarAnim(a) { const it = sel(); if (!it) return; salvar(it.id, { animacao: a && a.kf.length ? a : null }, false); renderEditor(); }
+function salvarAnim(a) { const it = sel(); if (!it) return; salvar(it.id, { animacao: a && a.kf.length ? a : null }, false); renderAjustes(); }
 $('kfGravar').onclick = () => {
   const it = sel(); if (!it) return;
   const a = animAtual(), t = Math.max(0, Number($('kfT').value) || 0);
   a.kf = a.kf.filter(k => k.t !== t);
   a.kf.push({ t, x: it.x, y: it.y, largura: it.largura, rotacao: it.rotacao, opacidade: it.opacidade ?? 1 });
-  a.kf.sort((p, q) => p.t - q.t);
-  if (t > (a.dur || 0)) a.dur = t;
-  salvarAnim(a);
-  $('kfT').value = +(t + 1).toFixed(1);
+  a.kf.sort((p, q) => p.t - q.t); if (t > (a.dur || 0)) a.dur = t;
+  salvarAnim(a); $('kfT').value = +(t + 1).toFixed(1);
 };
 $('kfLista').onclick = ev => { const i = ev.target.dataset.kf; if (i === undefined) return; const a = animAtual(); a.kf.splice(Number(i), 1); salvarAnim(a); };
 $('kfDur').onchange = () => { const a = animAtual(); a.dur = Math.max(0.1, Number($('kfDur').value) || 3); salvarAnim(a); };
 $('kfLoop').onchange = () => { const a = animAtual(); a.loop = $('kfLoop').checked; salvarAnim(a); };
-$('kfLimpar').onclick = () => { if (confirm('Apagar todos os keyframes deste meme?')) salvarAnim(null); };
+$('kfLimpar').onclick = () => { if (confirm('Apagar a animação deste alerta?')) salvarAnim(null); };
 $('kfPrev').onclick = () => {
   const it = sel(), e = elsPalco.get(selId), a = it?.animacao;
   if (!e || !a || (a.kf || []).length < 2) return toast('Grave pelo menos 2 keyframes.');
   const kfs = [...a.kf].sort((p, q) => p.t - q.t), dur = Math.max(0.1, a.dur || 3);
-  const fr = kfs.map(k => ({ offset: Math.min(1, k.t / dur), opacity: k.opacidade ?? 1,
-    transform: `translate(${k.x - it.x}px, ${k.y - it.y}px) translate(-50%,-50%) rotate(${k.rotacao}deg) scale(${k.largura / it.largura})` }));
+  const fr = kfs.map(k => ({ offset: Math.min(1, k.t / dur), opacity: k.opacidade ?? 1, transform: `translate(${k.x - it.x}px, ${k.y - it.y}px) translate(-50%,-50%) rotate(${k.rotacao}deg) scale(${k.largura / it.largura})` }));
   if (fr[0].offset !== 0) fr.unshift({ ...fr[0], offset: 0 });
   if (fr.at(-1).offset !== 1) fr.push({ ...fr.at(-1), offset: 1 });
   e.div.animate(fr, { duration: dur * 1000, iterations: 1 });
 };
 
-// ---------------- upload ----------------
+// presets
+function renderPresets() {
+  $('listaPresets').innerHTML = presets.map(p => `<div class="item"><span class="nome">${esc(p.nome)}</span><button class="mini" data-p="${p.id}" data-a="aplicar">aplicar</button><button class="lixo" data-p="${p.id}" data-a="del">🗑</button></div>`).join('') || '<p class="sub">Nenhum.</p>';
+}
+$('prSalvar').onclick = async () => {
+  const nome = $('prNome').value.trim() || ('Posição ' + (presets.length + 1));
+  const dados = alertas().filter(i => i.tipo !== 'som' && naCena(i)).map(({ id, x, y, largura, rotacao, opacidade, visivel, camada }) => ({ id, x, y, largura, rotacao, opacidade, visivel, camada }));
+  const p = await rpc('meme_preset_add', { p_nome: nome, p_cena: estado.cena_ativa, p_dados: dados });
+  presets.push(p); $('prNome').value = ''; renderPresets(); toast('Salvo');
+};
+$('listaPresets').onclick = async ev => {
+  const id = ev.target.dataset.p, a = ev.target.dataset.a; if (!id) return;
+  if (a === 'del') { if (!confirm('Apagar?')) return; await rpc('meme_preset_del', { p_id: id }); presets = presets.filter(x => x.id !== id); renderPresets(); }
+  if (a === 'aplicar') { await rpc('meme_preset_aplicar', { p_id: id }); await carregarTudo(); }
+};
+
+// ================= ARQUIVOS =================
+function cardArq(it) {
+  const usado = it.alerta ? '<span class="tag">em alerta</span>' : '';
+  return `<div class="arq" data-id="${it.id}"><div class="th">${midiaHtml(it)}</div><div class="n" title="${esc(it.nome)}">${esc(it.nome)}</div>${usado}
+    <div class="linha" style="justify-content:center;margin-top:6px">
+      ${it.tipo === 'som' ? `<button class="mini" data-a="ouvir">▶</button>` : ''}
+      ${it.tipo === 'imagem' && !ehGif(it) ? `<button class="mini" data-a="recortar" title="recortar fundo">✂️</button>` : ''}
+      <button class="lixo" data-a="apagar" title="apagar arquivo">🗑 apagar</button>
+    </div></div>`;
+}
+function renderArquivos() {
+  $('galImg').innerHTML = imagens().map(cardArq).join('') || '<p class="sub">Nenhuma imagem ainda.</p>';
+  $('galSom').innerHTML = sons().map(cardArq).join('') || '<p class="sub">Nenhum som ainda.</p>';
+}
+async function apagarArquivo(it) {
+  const usadoEm = [...itens.values()].filter(x => x.som_id === it.id).map(x => x.nome);
+  const aviso = it.alerta || usadoEm.length ? `\n\nAtenção: está em uso${usadoEm.length ? ' no(s) alerta(s): ' + usadoEm.join(', ') : ' como alerta'}.` : '';
+  if (!confirm(`Apagar "${it.nome}" de vez?${aviso}`)) return;
+  await funcArquivos({ acao: 'apagar_item', id: it.id });
+  itens.delete(it.id); for (const x of itens.values()) if (x.som_id === it.id) x.som_id = null;
+  if (selId === it.id) selId = null; tudo(); toast('Apagado');
+}
+for (const g of ['galImg', 'galSom']) {
+  $(g).addEventListener('click', async ev => {
+    const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.arq')?.dataset.id; if (!a || !id) return;
+    const it = itens.get(id); if (!it) return;
+    if (a === 'ouvir') { const au = new Audio(it.url); au.volume = it.volume ?? 1; au.play(); }
+    if (a === 'apagar') apagarArquivo(it);
+    if (a === 'recortar') recortarExistente(it);
+  });
+}
 const drop = $('drop');
 drop.onclick = () => $('arquivo').click();
 drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
@@ -666,6 +729,12 @@ function medir(file, tipo) {
     else fim(0);
   });
 }
+async function subir(arq, tipoArq, ext) {
+  const ass = await funcArquivos({ acao: 'assinar', tipo: tipoArq, ext });
+  const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, arq, { contentType: tipoArq, cacheControl: '31536000' });
+  if (up.error) throw new Error(up.error.message);
+  return ass;
+}
 async function enviarArquivos(lista) {
   for (const f of lista) {
     const tipo = f.type.startsWith('image/') ? 'imagem' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'som' : null;
@@ -679,49 +748,102 @@ async function enviarArquivos(lista) {
     }
     $('upMsg').textContent = `enviando ${f.name}…`;
     try {
-      const ass = await funcArquivos({ acao: 'assinar', tipo: tipoArq, ext });
-      const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, arq, { contentType: tipoArq, cacheControl: '31536000' });
-      if (up.error) { toast(`${f.name}: ${up.error.message}`, 6000); continue; }
+      const ass = await subir(arq, tipoArq, ext);
       const nat = await medir(arq, tipo);
-      const novo = await rpc('meme_item_add', { p: {
-        nome: f.name.replace(/\.[^.]+$/, ''), tipo, url: ass.url, caminho: ass.caminho,
-        largura: nat ? Math.min(nat, 600) : 400, cena_id: estado.cena_ativa || '', volume: tipo === 'video' ? 0 : 1 } });
+      const novo = await rpc('meme_item_add', { p: { nome: f.name.replace(/\.[^.]+$/, '').slice(0, 40), tipo, url: ass.url, caminho: ass.caminho,
+        largura: nat ? Math.min(nat, 600) : 400, cena_id: '', volume: 1 } });
       itens.set(novo.id, novo);
-      if (tipo !== 'som') selId = novo.id;
-    } catch (e) { console.error(e); }
+    } catch (e) { toast(`${f.name}: ${e.message || e}`, 6000); }
   }
-  $('upMsg').textContent = 'Pronto! Clique no meme para escolher som, tempo e bits, e teste com ⚡.';
-  renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
+  $('upMsg').textContent = '✅ Enviado! Agora vá em 🎬 Alertas para juntar imagem + som.';
+  tudo();
+}
+async function recortarExistente(it) {
+  const blob = await fetch(it.url).then(r => r.blob());
+  const res = await abrirRecorte(blob, false);
+  if (!res || res === 'original') return;
+  try {
+    const ass = await subir(res, 'image/png', 'png');
+    salvar(it.id, { url: ass.url, caminho: ass.caminho }, false); it.url = ass.url; it.caminho = ass.caminho; tudo(); toast('Fundo recortado!');
+  } catch (e) { toast('Erro: ' + e.message); }
 }
 
-// ---------------- presets ----------------
-function renderPresets() {
-  $('listaPresets').innerHTML = presets.map(p => `<div class="item"><span class="nome">${esc(p.nome)} <span class="tag">${esc(nomeCena(p.cena_id) || 'padrão')}</span></span>
-    <button class="mini" data-p="${p.id}" data-a="aplicar">aplicar</button><button class="mini" data-p="${p.id}" data-a="del">x</button></div>`).join('') || '<p class="sub">Nenhum preset.</p>';
+// ================= ALERTAS =================
+let faImg = '';
+function renderFormAlerta() {
+  const imgs = imagens();
+  $('faImgs').innerHTML = `<div class="op ${faImg === '' ? 'sel' : ''}" data-img=""><div class="t">🚫</div>só som</div>` +
+    imgs.map(i => `<div class="op ${faImg === i.id ? 'sel' : ''}" data-img="${i.id}"><div class="t">${midiaHtml(i)}</div>${esc(i.nome)}${i.alerta && i.id !== editandoId ? ' ⚠️' : ''}</div>`).join('');
+  const atual = $('faSom').value;
+  $('faSom').innerHTML = '<option value="">(sem som)</option>' + sons().map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+  $('faSom').value = itens.has(atual) ? atual : '';
 }
-$('prSalvar').onclick = async () => {
-  const nome = $('prNome').value.trim() || ('Preset ' + (presets.length + 1));
-  const dados = [...itens.values()].filter(i => i.tipo !== 'som' && naCena(i))
-    .map(({ id, x, y, largura, rotacao, opacidade, visivel, camada }) => ({ id, x, y, largura, rotacao, opacidade, visivel, camada }));
-  const p = await rpc('meme_preset_add', { p_nome: nome, p_cena: estado.cena_ativa, p_dados: dados });
-  presets.push(p); $('prNome').value = ''; renderPresets(); toast('Preset salvo');
+$('faImgs').onclick = ev => { const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img; renderFormAlerta(); };
+$('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
+$('faOuvir').onclick = () => { const s = itens.get($('faSom').value); if (!s) return toast('Escolha um som.'); const a = new Audio(s.url); a.volume = Number($('faVol').value); a.play(); };
+function limparForm() {
+  editandoId = null; faImg = ''; $('faNome').value = ''; $('faSom').value = ''; $('faDur').value = 6; $('faBits').value = ''; $('faVol').value = 1; $('faVolV').textContent = '100%';
+  $('faTitulo').textContent = '➕ Novo alerta'; $('faCancelar').classList.add('oculto'); renderFormAlerta();
+}
+$('faCancelar').onclick = limparForm;
+function lerForm() {
+  const nome = slugN($('faNome').value) ? $('faNome').value.trim() : '';
+  if (!nome) { toast('Dê um nome ao alerta (ex.: susto1).'); return null; }
+  const somId = $('faSom').value;
+  if (!faImg && !somId) { toast('Escolha uma imagem ou um som.'); return null; }
+  const dup = alertas().find(a => slugN(a.nome) === slugN(nome) && a.id !== (faImg || somId) && a.id !== editandoId);
+  if (dup) { toast(`Já existe um alerta "${dup.nome}". Use outro nome.`); return null; }
+  return { nome, somId, dur: Math.max(1, Math.min(600, Number($('faDur').value) || 6)), bits: Math.max(0, Math.round(Number($('faBits').value) || 0)), vol: Number($('faVol').value) };
+}
+$('faSalvar').onclick = async () => {
+  const f = lerForm(); if (!f) return;
+  const alvo = faImg || f.somId;          // o alerta mora na imagem (ou no som, se for só som)
+  if (editandoId && editandoId !== alvo) { salvar(editandoId, { alerta: false, bits: '', som_id: '' }, false); }
+  const campos = { alerta: true, nome: f.nome, duracao_seg: f.dur, bits: f.bits ? String(f.bits) : '', som_id: faImg ? (f.somId || '') : '', volume: f.vol };
+  salvar(alvo, campos, false);
+  const it = itens.get(alvo); it.som_id = campos.som_id || null; it.bits = f.bits || null;
+  if (faImg && f.somId) salvar(f.somId, { volume: f.vol }, false);
+  toast(`✅ Alerta "${f.nome}" salvo`); limparForm(); tudo();
 };
-$('listaPresets').onclick = async ev => {
-  const id = ev.target.dataset.p, a = ev.target.dataset.a; if (!id) return;
-  if (a === 'del') { if (!confirm('Apagar preset?')) return; await rpc('meme_preset_del', { p_id: id }); presets = presets.filter(x => x.id !== id); renderPresets(); }
-  if (a === 'aplicar') { await rpc('meme_preset_aplicar', { p_id: id }); await carregarTudo(); toast('Preset aplicado'); }
+$('faTestar').onclick = () => {
+  const alvo = editandoId || faImg || $('faSom').value;
+  if (!alvo || !itens.get(alvo)?.alerta) return toast('Salve o alerta primeiro, depois teste.');
+  cmd('agora', alvo, Number($('faDur').value) || 6);
+};
+function renderAlertas() {
+  $('listaAlertas').innerHTML = alertas().map(a => {
+    const som = a.tipo === 'som' ? a : itens.get(a.som_id);
+    return `<div class="al" data-id="${a.id}">
+      <div class="topo"><div class="th">${midiaHtml(a)}</div><div><div class="nome">${esc(a.nome)}</div>
+      <div class="info">🔊 ${som ? esc(som.nome) : '—'} • ⏱ ${a.duracao_seg || 6}s<br>${a.bits ? `💎 <b>${a.bits} bits</b> • público: <code>Cheer${a.bits} ${slugN(a.nome)}</code>` : 'só mods disparam'}</div></div></div>
+      <div class="linha"><button class="pri mini" data-a="disp">⚡ testar</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑 remover alerta</button></div></div>`;
+  }).join('') || '<p class="sub">Nenhum alerta. Monte o primeiro no formulário acima.</p>';
+}
+$('listaAlertas').onclick = ev => {
+  const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.al')?.dataset.id; if (!a || !id) return;
+  const it = itens.get(id); if (!it) return;
+  if (a === 'disp') cmd('agora', id, it.duracao_seg || 6);
+  if (a === 'del') { if (!confirm(`Remover o alerta "${it.nome}"? (os arquivos continuam em 📁 Arquivos)`)) return; salvar(id, { alerta: false, bits: '', visivel: false }, false); it.bits = null; tudo(); }
+  if (a === 'edit') {
+    editandoId = id; faImg = it.tipo === 'som' ? '' : id;
+    $('faNome').value = it.nome; $('faDur').value = it.duracao_seg || 6; $('faBits').value = it.bits || '';
+    $('faVol').value = (it.tipo === 'som' ? it.volume : itens.get(it.som_id)?.volume) ?? 1; $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
+    renderFormAlerta(); $('faSom').value = it.tipo === 'som' ? id : (it.som_id || '');
+    $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto');
+    $('formAlerta').scrollIntoView({ behavior: 'smooth' });
+  }
 };
 
-// ---------------- gatilhos ----------------
-const opcoesItens = () => [...itens.values()].map(i => `<option value="${i.id}">${i.tipo === 'som' ? '🔊 ' : ''}${esc(i.nome)}</option>`).join('');
+// ================= CONFIGURAÇÕES =================
+const opcoesAlertas = () => alertas().map(i => `<option value="${i.id}">${esc(i.nome)}</option>`).join('');
 function renderGatilhos() {
-  $('gItem').innerHTML = opcoesItens();
-  $('listaGatilhos').innerHTML = gatilhos.map(g => `<div class="item"><span class="nome">${esc(itens.get(g.item_id)?.nome || '?')} <span class="sub">a cada ${+(g.a_cada_seg / 60).toFixed(1)} min, ${g.duracao_seg}s</span></span>
-      <button class="mini ${g.ativo ? 'on' : ''}" data-g="${g.id}" data-a="tg">${g.ativo ? 'ligado' : 'desligado'}</button><button class="mini" data-g="${g.id}" data-a="del">x</button></div>`).join('') || '<p class="sub">Nenhum gatilho.</p>';
+  $('gItem').innerHTML = opcoesAlertas();
+  $('listaGatilhos').innerHTML = gatilhos.map(g => `<div class="item"><span class="nome">${esc(itens.get(g.item_id)?.nome || '?')} <span class="sub">a cada ${+(g.a_cada_seg / 60).toFixed(1)} min</span></span>
+    <button class="mini ${g.ativo ? 'on' : ''}" data-g="${g.id}" data-a="tg">${g.ativo ? 'ligado' : 'desligado'}</button><button class="lixo" data-g="${g.id}" data-a="del">🗑</button></div>`).join('') || '<p class="sub">Nenhum.</p>';
 }
 $('gCriar').onclick = async () => {
-  const item = $('gItem').value; if (!item) return toast('Envie um meme primeiro.');
-  const g = await rpc('meme_gatilho_add', { p_item: item, p_cada: Math.max(10, Math.round((Number($('gCada').value) || 10) * 60)), p_dur: Math.max(1, Math.round(Number($('gDur').value) || 8)) });
+  const item = $('gItem').value; if (!item) return toast('Crie um alerta primeiro.');
+  const g = await rpc('meme_gatilho_add', { p_item: item, p_cada: Math.max(10, Math.round((Number($('gCada').value) || 10) * 60)), p_dur: itens.get(item)?.duracao_seg || 6 });
   gatilhos.push(g); renderGatilhos();
 };
 $('listaGatilhos').onclick = async ev => {
@@ -730,34 +852,30 @@ $('listaGatilhos').onclick = async ev => {
   if (a === 'tg') { g.ativo = !g.ativo; renderGatilhos(); await rpc('meme_gatilho_set', { p_id: id, p_ativo: g.ativo }).catch(() => {}); }
   if (a === 'del') { await rpc('meme_gatilho_del', { p_id: id }); gatilhos = gatilhos.filter(x => x.id !== id); renderGatilhos(); }
 };
-
-// ---------------- regras de alerta (StreamElements) ----------------
 function renderRegras() {
-  $('rItem').innerHTML = opcoesItens();
-  $('listaRegras').innerHTML = regras.map(r => `<div class="item"><span class="nome"><b>${r.evento}</b> ≥ ${r.minimo} → ${esc(itens.get(r.item_id)?.nome || '?')} <span class="sub">${r.duracao_seg}s</span></span><button class="mini" data-r="${r.id}">x</button></div>`).join('') || '<p class="sub">Nenhuma regra.</p>';
+  $('rItem').innerHTML = opcoesAlertas();
+  $('listaRegras').innerHTML = regras.map(r => `<div class="item"><span class="nome"><b>${r.evento}</b> ≥ ${r.minimo} → ${esc(itens.get(r.item_id)?.nome || '?')}</span><button class="lixo" data-r="${r.id}">🗑</button></div>`).join('') || '<p class="sub">Nenhuma regra.</p>';
 }
 $('rCriar').onclick = async () => {
-  const item = $('rItem').value; if (!item) return toast('Envie um meme primeiro.');
-  const r = await rpc('meme_regra_add', { p_evento: $('rEvento').value, p_minimo: Number($('rMin').value) || 0, p_item: item, p_dur: Math.max(1, Number($('rDur').value) || 8) });
+  const item = $('rItem').value; if (!item) return toast('Crie um alerta primeiro.');
+  const r = await rpc('meme_regra_add', { p_evento: $('rEvento').value, p_minimo: Number($('rMin').value) || 0, p_item: item, p_dur: itens.get(item)?.duracao_seg || 6 });
   regras.push(r); renderRegras();
 };
 $('listaRegras').onclick = async ev => { const id = ev.target.dataset.r; if (!id) return; await rpc('meme_regra_del', { p_id: id }); regras = regras.filter(x => x.id !== id); renderRegras(); };
 async function montarWidgetSE() {
   let chave; try { chave = await rpc('meme_chave_eventos'); } catch { return; }
   $('seFields').value = '{}';
-  $('seJs').value = `// Widget "Painel de memes" - envia bits/tip/sub/follow/raid para o painel de memes
+  $('seJs').value = `// Widget "Painel de memes" - tip/sub/follow/raid (bits vêm pelo chat direto no overlay)
 const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
 const KEY = '${CFG.SUPABASE_KEY}';
 const CHAVE = '${chave}'; // NÃO mostre esta chave na live
 function enviar(evento, valor, usuario) {
   fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
-    body: JSON.stringify({ p_chave: CHAVE, p_evento: evento, p_valor: valor, p_usuario: usuario }) })
-    .then(r => r.text()).then(t => console.log('memes:', evento, valor, t)).catch(e => console.log('memes erro', e));
+    body: JSON.stringify({ p_chave: CHAVE, p_evento: evento, p_valor: valor, p_usuario: usuario }) }).catch(() => {});
 }
 window.addEventListener('onEventReceived', function (obj) {
   const d = obj.detail || {}; const ev = d.event || {};
   switch (d.listener) {
-    // bits vêm pelo chat da Twitch direto no overlay (para o público escolher o meme)
     case 'tip-latest':        enviar('tip',    ev.amount || 0, ev.name); break;
     case 'subscriber-latest': enviar('sub',    ev.amount || 1, ev.name); break;
     case 'follower-latest':   enviar('follow', 1,             ev.name); break;
@@ -765,11 +883,9 @@ window.addEventListener('onEventReceived', function (obj) {
   }
 });`;
 }
-
-// ---------------- moderadores ----------------
 function renderMods() {
   $('listaMods').innerHTML = (mods || []).map(m => `<div class="item"><span class="nome">${esc(m.nome)} <span class="tag">${m.papel}</span></span>
-    ${meuPapel === 'dono' && m.papel === 'mod' ? `<button class="mini" data-m="${esc(m.nome)}">remover</button>` : ''}</div>`).join('');
+    ${m.papel === 'mod' ? `<button class="lixo" data-m="${esc(m.nome)}">🗑 remover</button>` : ''}</div>`).join('');
 }
 $('mGerar').onclick = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; $('mCodigo').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => c[b % c.length]).join(''); };
 $('mAdd').onclick = async () => {
@@ -781,28 +897,26 @@ $('mAdd').onclick = async () => {
 };
 $('listaMods').onclick = async ev => {
   const nome = ev.target.dataset.m; if (!nome || !confirm(`Remover ${nome}?`)) return;
-  await rpc('meme_mod_remover', { p_nome: nome });
-  mods = await rpc('meme_mods_listar'); renderMods();
+  await rpc('meme_mod_remover', { p_nome: nome }); mods = await rpc('meme_mods_listar'); renderMods();
 };
-
-// ---------------- twitch ----------------
-const slugN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 function renderTwitchNomes() {
-  $('linkCardapio').href = new URL('cardapio.html', location.href).href;
-  const venda = [...itens.values()].filter(i => i.bits).sort((a, b) => a.bits - b.bits);
-  $('twNomes').textContent = venda.length ? `À venda: ${venda.map(i => slugN(i.nome) + ' (' + i.bits + ')').join(', ')}  •  ex.: Cheer${venda[0].bits} ${slugN(venda[0].nome)}` : 'Nenhum meme com preço em bits ainda (selecione um meme e preencha "Preço em bits").';
+  const venda = alertas().filter(i => i.bits).sort((a, b) => a.bits - b.bits);
+  $('twNomes').textContent = venda.length ? `À venda: ${venda.map(i => slugN(i.nome) + ' (' + i.bits + ')').join(', ')}` : 'Nenhum alerta com preço ainda (defina na aba 🎬 Alertas).';
+}
+function mostrarLinks() {
+  const base = new URL('.', location.href).href;
+  $('lnkOverlay').textContent = base + 'overlay.html'; $('lnkPainel').textContent = base + 'painel.html'; $('lnkCard').textContent = base + 'cardapio.html';
+  $('linkCardapio').href = base + 'cardapio.html';
 }
 async function carregarTwitch() {
   const { data } = await sb.from('meme_twitch').select('*').eq('id', 1).maybeSingle();
   if (!data) return;
   $('twCanal').value = data.canal; $('twAtivo').checked = data.ativo; $('twPontos').checked = data.pontos; $('twBits').checked = data.bits_ativo;
   $('twComando').value = data.comando; $('twQuem').value = data.quem_comando; $('twEspera').value = data.espera_seg; $('twDur').value = data.duracao_seg;
-  renderTwitchNomes();
 }
 $('twSalvar').onclick = async () => {
   await rpc('meme_twitch_set', { p: { canal: $('twCanal').value.trim(), ativo: $('twAtivo').checked, pontos: $('twPontos').checked, bits_ativo: $('twBits').checked,
-    comando: $('twComando').value.trim() || '!meme', quem_comando: $('twQuem').value,
-    espera_seg: Math.max(0, Number($('twEspera').value) || 0), duracao_seg: Math.max(1, Number($('twDur').value) || 8) } });
+    comando: $('twComando').value.trim() || '!meme', quem_comando: $('twQuem').value, espera_seg: Math.max(0, Number($('twEspera').value) || 0), duracao_seg: Math.max(1, Number($('twDur').value) || 8) } });
   await carregarTwitch(); toast('Twitch salvo. O overlay conecta sozinho em até 30 s.');
 };
 
@@ -889,6 +1003,7 @@ $('rcOrig').onclick = () => { rcSalvarHist(); rc.ctx.clearRect(0, 0, rc.cv.width
 $('rcCancelar').onclick = () => fecharRecorte(null);
 $('rcSemRecorte').onclick = () => fecharRecorte('original');
 $('rcUsar').onclick = () => { const cv = rc.cv; cv.toBlob(b => fecharRecorte(b), 'image/png'); };
+
 
 iniciar();
 </script>

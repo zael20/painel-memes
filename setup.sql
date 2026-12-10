@@ -627,3 +627,92 @@ end $$;
 revoke all on function public.meme_item_set(text, uuid, jsonb) from public;
 grant execute on function public.meme_item_set(text, uuid, jsonb) to anon, authenticated;
 select count(*) from public.meme_itens;
+
+alter table public.meme_itens add column if not exists alerta boolean not null default false;
+update public.meme_itens set alerta = true where som_id is not null or bits is not null;
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+  prefixo text := 'https://orhuxmsrdnugpogvtnbg.supabase.co/storage/v1/object/public/memes/';
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  if p ? 'url' and left(p->>'url', length(prefixo)) <> prefixo then raise exception 'URL de arquivo inválida'; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    url       = case when p ? 'url'       then p->>'url'                    else url end,
+    caminho   = case when p ? 'caminho'   then p->>'caminho'                else caminho end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    bits      = case when p ? 'bits'      then nullif(nullif(p->>'bits',''),'0')::int else bits end,
+    som_id    = case when p ? 'som_id'    then nullif(p->>'som_id','')::uuid else som_id end,
+    alerta    = case when p ? 'alerta'    then (p->>'alerta')::boolean      else alerta end,
+    duracao_seg = case when p ? 'duracao_seg' then greatest(1, least(600, (p->>'duracao_seg')::int)) else duracao_seg end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+  if p ? 'bits' then perform public.meme__log(m.nome, 'preço em bits: ' || coalesce(nullif(p->>'bits',''),'nenhum'), o.nome); end if;
+  if p ? 'url' then perform public.meme__log(m.nome, 'recortou fundo', o.nome); end if;
+  if p ? 'alerta' and (p->>'alerta')::boolean is distinct from o.alerta then perform public.meme__log(m.nome, case when (p->>'alerta')::boolean then 'criou alerta' else 'removeu alerta' end, coalesce(p->>'nome', o.nome)); end if;
+end $$;
+revoke all on function public.meme_item_set(text, uuid, jsonb) from public;
+grant execute on function public.meme_item_set(text, uuid, jsonb) to anon, authenticated;
+select count(*) filter (where alerta) alertas, count(*) total from public.meme_itens;
+
+-- ===== FILA + TRAZER DE VOLTA (10/12) =====
+alter table public.meme_estado add column if not exists modo_fila text not null default 'fila';
+alter table public.meme_estado add column if not exists escondidos uuid[];
+alter table public.meme_estado drop constraint if exists meme_estado_modo_fila_check;
+alter table public.meme_estado add constraint meme_estado_modo_fila_check check (modo_fila in ('fila','juntos'));
+alter table public.meme_comandos drop constraint if exists meme_comandos_acao_check;
+alter table public.meme_comandos add constraint meme_comandos_acao_check
+  check (acao in ('tocar','parar','pulso','agora','parar_tudo','pular','limpar_fila','cancelar'));
+
+create or replace function public.meme_esconder_tudo(p_token text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); ids uuid[];
+begin
+  select array_agg(id) into ids from public.meme_itens where visivel;
+  if ids is not null then update public.meme_estado set escondidos = ids, atualizado_em = now() where id = 1; end if;
+  update public.meme_itens set visivel = false, atualizado_por = m.nome, atualizado_em = now() where visivel;
+  insert into public.meme_comandos (acao, quem) values ('parar_tudo', m.nome);
+  perform public.meme__log(m.nome, 'ESCONDEU TUDO', null);
+end $$;
+
+create or replace function public.meme_trazer_de_volta(p_token text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); ids uuid[]; n int;
+begin
+  select escondidos into ids from public.meme_estado where id = 1;
+  if ids is null then return 0; end if;
+  update public.meme_itens set visivel = true, atualizado_por = m.nome, atualizado_em = now() where id = any(ids);
+  get diagnostics n = row_count;
+  update public.meme_estado set escondidos = null, atualizado_em = now() where id = 1;
+  perform public.meme__log(m.nome, 'TROUXE DE VOLTA', n || ' na tela');
+  return n;
+end $$;
+
+create or replace function public.meme_fila_modo(p_token text, p_modo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if p_modo not in ('fila','juntos') then raise exception 'modo inválido'; end if;
+  update public.meme_estado set modo_fila = p_modo, atualizado_em = now() where id = 1;
+  perform public.meme__log(m.nome, 'modo', case p_modo when 'fila' then 'um por vez (fila)' else 'todos juntos' end);
+end $$;
+
+revoke all on function public.meme_trazer_de_volta(text), public.meme_fila_modo(text, text) from public;
+grant execute on function public.meme_trazer_de_volta(text), public.meme_fila_modo(text, text) to anon, authenticated;
+select 'fila ok' as resultado;
