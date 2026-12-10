@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de memes • ZAEL_BR</title>
+<style>
+  :root { --bg:#0f1117; --card:#181b24; --borda:#2a2f3d; --txt:#e8e8ef; --sub:#9aa0b4; --cor:#ff3fa4; --cor2:#33d6ff; --ok:#2ecc71; --ruim:#ff4d4d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:14px; margin:0 0 8px; color:var(--cor2); text-transform:uppercase; letter-spacing:.5px; }
+  button, input, select, textarea { font:inherit; color:var(--txt); background:#222737; border:1px solid var(--borda); border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; } button:hover { border-color:var(--cor2); }
+  button.pri { background:var(--cor); border-color:var(--cor); color:#fff; font-weight:600; }
+  button.perigo { background:var(--ruim); border-color:var(--ruim); color:#fff; font-weight:700; }
+  button.on { background:var(--ok); border-color:var(--ok); color:#06210f; font-weight:700; }
+  button.mini { padding:3px 7px; font-size:12px; }
+  input[type=range] { padding:0; width:100%; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .linha { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .sub { color:var(--sub); font-size:12px; }
+  .oculto { display:none !important; }
+  #telaLogin { max-width:400px; margin:8vh auto; }
+  #telaLogin input { width:100%; margin-bottom:8px; }
+  header { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 14px; background:var(--card); border-bottom:1px solid var(--borda); position:sticky; top:0; z-index:50; }
+  header .esp { flex:1; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 390px; gap:12px; padding:12px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  #palco { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:1px solid var(--borda);
+           background: repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px; touch-action:none; }
+  #mundo { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
+  .pi { position:absolute; transform-origin:50% 50%; cursor:grab; user-select:none; touch-action:none; }
+  .pi img, .pi video { display:block; width:100%; height:auto; pointer-events:none; }
+  .pi.escondido { opacity:.3 !important; outline:3px dashed #888; }
+  .pi.sel { outline:4px solid var(--cor2); }
+  .pi .alca { position:absolute; right:-18px; bottom:-18px; width:36px; height:36px; background:var(--cor2); border-radius:50%; cursor:nwse-resize; display:none; }
+  .pi.sel .alca { display:block; }
+  .lista { max-height:340px; overflow:auto; }
+  .item { display:flex; align-items:center; gap:8px; padding:6px; border-radius:8px; border:1px solid transparent; }
+  .item:hover { background:#1f2330; } .item.sel { border-color:var(--cor2); }
+  .item .th { width:48px; height:36px; object-fit:contain; background:#000; border-radius:4px; flex:none; }
+  .item .nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+  #drop { border:2px dashed var(--borda); border-radius:10px; padding:16px; text-align:center; cursor:pointer; }
+  #drop.over { border-color:var(--cor); background:#2a1622; }
+  .grade { display:grid; grid-template-columns: 100px 1fr 56px; gap:6px 8px; align-items:center; }
+  .grade .v { text-align:right; color:var(--sub); font-size:12px; }
+  #log { max-height:220px; overflow:auto; font-size:12px; }
+  #log div { padding:2px 0; border-bottom:1px solid #20242f; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#000d; padding:10px 16px; border-radius:8px; z-index:999; display:none; max-width:90vw; }
+  .kf { font-size:12px; display:flex; justify-content:space-between; gap:6px; padding:2px 0; }
+  .tag { font-size:11px; padding:1px 6px; border-radius:10px; background:#2b3042; color:var(--sub); }
+  textarea { width:100%; height:160px; font:12px monospace; }
+  details summary { cursor:pointer; color:var(--sub); margin:6px 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="telaLogin" class="card oculto">
+  <h1>🎭 Painel de memes • <span class="canal"></span></h1>
+  <p class="sub">Entre com o nome e o código que o dono do canal te passou.</p>
+  <input id="lNome" placeholder="seu nome" autocomplete="username">
+  <input id="lCodigo" type="password" placeholder="seu código" autocomplete="current-password">
+  <button class="pri" id="btEntrar" style="width:100%">Entrar</button>
+  <p id="lMsg" class="sub"></p>
+  <details>
+    <summary>Sou o dono e é a primeira vez</summary>
+    <input id="dCodigoDono" placeholder="código de dono (que o Claude te passou)">
+    <input id="dNome" placeholder="seu nome no painel (ex.: ZAEL)">
+    <input id="dCodigo" type="password" placeholder="crie seu código pessoal (mín. 6)">
+    <button id="btDono" style="width:100%">Criar dono e entrar</button>
+  </details>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="telaApp" class="oculto">
+  <header>
+    <h1>🎭 Memes • <span class="canal"></span></h1>
+    <span class="sub">Cena na live:</span>
+    <select id="selCena"></select>
+    <button class="mini" id="btNovaCena">+ cena</button>
+    <button class="mini" id="btApagaCena">apagar cena</button>
+    <span class="esp"></span>
+    <button class="perigo" id="btPanico" title="Esconde todos os memes e para todos os sons">ESCONDER TUDO</button>
+    <span class="sub" id="eu"></span>
+    <button class="mini" id="btSair">Sair</button>
+  </header>
+
+  <main>
+    <section>
+      <div id="palco"><div id="mundo"></div></div>
+      <p class="sub">Arraste para mover • bolinha azul = tamanho • roda do mouse sobre o selecionado = tamanho • tracejado = escondido (só o painel vê). A live atualiza na hora.</p>
+
+      <div class="card">
+        <h2>Meme selecionado</h2>
+        <div id="edVazio" class="sub">Clique num meme na prévia ou na lista.</div>
+        <div id="edCampos" class="oculto">
+          <div class="linha" style="margin-bottom:8px">
+            <b id="edNome"></b><span class="tag" id="edTipo"></span>
+            <span style="flex:1"></span>
+            <button id="edVis">MOSTRAR</button>
+            <span class="linha" style="gap:4px"><button id="edPulso" title="Mostra por alguns segundos e some sozinho">⚡ mostrar por</button><input id="edPulsoSeg" type="number" value="5" min="1" max="600" style="width:56px"><span class="sub">s</span></span>
+            <button id="edTocar" class="oculto">▶ som do vídeo</button>
+          </div>
+          <div class="grade">
+            <span>Tamanho</span><input id="edLarg" type="range" min="40" max="1920" step="1"><span class="v" id="vLarg"></span>
+            <span>Rotação</span><input id="edRot" type="range" min="-180" max="180" step="1"><span class="v" id="vRot"></span>
+            <span>Opacidade</span><input id="edOpa" type="range" min="0" max="1" step="0.05"><span class="v" id="vOpa"></span>
+            <span>Volume</span><input id="edVol" type="range" min="0" max="1" step="0.05"><span class="v" id="vVol"></span>
+            <span>Camada</span><div class="linha"><button class="mini" id="edFrente">p/ frente</button><button class="mini" id="edTras">p/ trás</button></div><span class="v" id="vCam"></span>
+            <span>Cena</span><select id="edCena"></select><span></span>
+          </div>
+          <div class="linha" style="margin-top:8px">
+            <button class="mini" id="edCentro">centralizar</button>
+            <button class="mini" id="edZerar">zerar rotação</button>
+            <button class="mini" id="edApagar" style="color:var(--ruim)">apagar meme</button>
+          </div>
+
+          <h2 style="margin-top:14px">Animação (keyframes, sem limite)</h2>
+          <p class="sub">1) Posicione, tempo 0, "Gravar keyframe". 2) Mova/gire/aumente, mude o tempo (ex.: 2) e grave de novo. Repita quantas vezes quiser.</p>
+          <div class="linha">
+            <span>Tempo</span><input id="kfT" type="number" value="0" min="0" step="0.1" style="width:70px"><span class="sub">s</span>
+            <button id="kfGravar">+ Gravar keyframe</button>
+          </div>
+          <div id="kfLista" style="margin:6px 0"></div>
+          <div class="linha">
+            <span>Duração</span><input id="kfDur" type="number" value="3" min="0.1" step="0.1" style="width:70px"><span class="sub">s</span>
+            <label><input id="kfLoop" type="checkbox" checked> repetir</label>
+            <button id="kfPrev">▶ prévia</button>
+            <button id="kfLimpar">limpar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Enviar memes</h2>
+        <div id="drop">Arraste GIF / PNG / WebP / WebM / MP4 / MP3 aqui<br><span class="sub">ou clique para escolher (até 15 MB cada)</span></div>
+        <input id="arquivo" type="file" multiple accept="image/*,video/webm,video/mp4,audio/*" class="oculto">
+        <p id="upMsg" class="sub"></p>
+      </div>
+
+      <div class="card">
+        <h2>Memes na tela</h2>
+        <label class="sub"><input type="checkbox" id="soCena" checked> só da cena atual</label>
+        <div class="lista" id="listaTela"></div>
+      </div>
+
+      <div class="card">
+        <h2>Sons</h2>
+        <div class="lista" id="listaSons"></div>
+      </div>
+
+      <div class="card">
+        <h2>Presets (posições salvas)</h2>
+        <div class="linha"><input id="prNome" placeholder="nome do preset" style="flex:1"><button id="prSalvar">Salvar atual</button></div>
+        <div id="listaPresets" style="margin-top:6px"></div>
+      </div>
+
+      <div class="card">
+        <h2>Gatilhos automáticos</h2>
+        <p class="sub">Mostra um meme (ou toca um som) sozinho de tempos em tempos, enquanto o OBS estiver aberto.</p>
+        <select id="gItem" style="width:100%;margin-bottom:6px"></select>
+        <div class="linha">a cada <input id="gCada" type="number" value="10" min="1" style="width:60px"> min, por <input id="gDur" type="number" value="8" min="1" style="width:60px"> s <button id="gCriar">Criar</button></div>
+        <div id="listaGatilhos" style="margin-top:6px"></div>
+      </div>
+
+      <div class="card" id="cardRegras">
+        <h2>Bits / tip / sub (StreamElements)</h2>
+        <p class="sub">Quando alguém mandar bits/tip/sub/follow/raid, o meme aparece sozinho. Vale a regra de maior valor mínimo alcançado.</p>
+        <div class="linha" style="margin-bottom:6px">
+          <select id="rEvento"><option value="bits">bits</option><option value="tip">tip (R$)</option><option value="sub">sub</option><option value="follow">follow</option><option value="raid">raid (pessoas)</option></select>
+          a partir de <input id="rMin" type="number" value="100" min="0" style="width:72px">
+        </div>
+        <select id="rItem" style="width:100%;margin-bottom:6px"></select>
+        <div class="linha">por <input id="rDur" type="number" value="8" min="1" max="600" style="width:60px"> s <button id="rCriar">Criar regra</button></div>
+        <div id="listaRegras" style="margin-top:6px"></div>
+        <details id="seDetalhes"><summary>Código do widget para o StreamElements</summary>
+          <p class="sub">Cole cada parte na aba correspondente do Custom Widget (ver LEIA-ME). JS:</p>
+          <textarea id="seJs" readonly></textarea>
+          <p class="sub">Fields:</p>
+          <textarea id="seFields" readonly style="height:60px"></textarea>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Moderadores</h2>
+        <div id="modsAdd" class="oculto" style="margin-bottom:6px">
+          <div class="linha"><input id="mNome" placeholder="nome do mod" style="flex:1"><input id="mCodigo" placeholder="código (mín. 6)" style="width:130px"></div>
+          <div class="linha" style="margin-top:6px"><button id="mGerar" class="mini">gerar código</button><button id="mAdd">Liberar / trocar código</button></div>
+        </div>
+        <div id="listaMods"></div>
+      </div>
+
+      <div class="card">
+        <h2>Histórico (quem fez o quê)</h2>
+        <div id="log"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const CFG = window.MEMES_CFG;
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.querySelectorAll('.canal').forEach(e => e.textContent = CFG.CANAL || '');
+function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
+function tela(q) { ['telaLogin','telaApp'].forEach(t => $(t).classList.toggle('oculto', t !== q)); }
+
+// ---------------- sessão ----------------
+let token = localStorage.getItem('meme_token') || '';
+let meuNome = '', meuPapel = null;
+
+async function rpc(fn, args = {}) {
+  const { data, error } = await sb.rpc(fn, { p_token: token, ...args });
+  if (error) {
+    if (/Sessão expirada/.test(error.message)) { localStorage.removeItem('meme_token'); token = ''; tela('telaLogin'); }
+    toast('Erro: ' + error.message, 5000);
+    throw error;
+  }
+  return data;
+}
+async function funcArquivos(corpo) {
+  const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/meme-arquivos`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY },
+    body: JSON.stringify({ token, ...corpo })
+  });
+  const j = await r.json().catch(() => ({ erro: 'resposta inválida' }));
+  if (!r.ok) { toast('Erro: ' + (j.erro || r.status), 5000); throw new Error(j.erro); }
+  return j;
+}
+
+function entrou(d) {
+  token = d.token; localStorage.setItem('meme_token', token);
+  iniciar();
+}
+$('btEntrar').onclick = async () => {
+  $('lMsg').textContent = 'entrando…';
+  const { data, error } = await sb.rpc('meme_login', { p_nome: $('lNome').value, p_codigo: $('lCodigo').value });
+  if (error) { $('lMsg').textContent = error.message; return; }
+  entrou(data);
+};
+$('lCodigo').onkeydown = e => { if (e.key === 'Enter') $('btEntrar').click(); };
+$('btDono').onclick = async () => {
+  const { data, error } = await sb.rpc('meme_virar_dono', { p_codigo_dono: $('dCodigoDono').value.trim(), p_nome: $('dNome').value, p_codigo: $('dCodigo').value });
+  if (error) { $('lMsg').textContent = error.message; return; }
+  entrou(data);
+};
+$('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} localStorage.removeItem('meme_token'); location.reload(); };
+
+async function iniciar() {
+  if (!token) { tela('telaLogin'); return; }
+  let eu;
+  try { eu = await rpc('meme_eu'); } catch { tela('telaLogin'); return; }
+  meuNome = eu.nome; meuPapel = eu.papel;
+  $('eu').textContent = meuNome + (meuPapel === 'dono' ? ' (dono)' : ' (mod)');
+  $('modsAdd').classList.toggle('oculto', meuPapel !== 'dono');
+  $('cardRegras').classList.toggle('oculto', meuPapel !== 'dono');
+  tela('telaApp');
+  await carregarTudo();
+  ligarTempoReal();
+  lerLog(); setInterval(lerLog, 4000);
+  if (meuPapel === 'dono') montarWidgetSE();
+}
+
+// ---------------- estado local ----------------
+const itens = new Map();
+let cenas = [], presets = [], gatilhos = [], regras = [], mods = [];
+let estado = { cena_ativa: null };
+let selId = null, arrastando = null, ultimoLog = 0;
+const pendentes = new Map(), timers = new Map(), elsPalco = new Map();
+
+async function carregarTudo() {
+  const [a, b, c, d, e, f] = await Promise.all([
+    sb.from('meme_itens').select('*').order('criado_em'),
+    sb.from('meme_cenas').select('*').order('ordem').order('criado_em'),
+    sb.from('meme_estado').select('*').eq('id', 1).maybeSingle(),
+    sb.from('meme_presets').select('*').order('criado_em'),
+    sb.from('meme_gatilhos').select('*').order('criado_em'),
+    sb.from('meme_regras').select('*').order('evento').order('minimo')
+  ]);
+  const err = [a,b,c,d,e,f].find(r => r.error);
+  if (err) { toast('Erro ao carregar: ' + err.error.message, 8000); return; }
+  itens.clear(); a.data.forEach(i => itens.set(i.id, i));
+  cenas = b.data; estado = c.data || { cena_ativa: null }; presets = d.data; gatilhos = e.data; regras = f.data;
+  try { mods = await rpc('meme_mods_listar'); } catch { mods = []; }
+  renderCenas(); renderPalco(); renderListas(); renderEditor(); renderPresets(); renderGatilhos(); renderRegras(); renderMods();
+}
+
+// ---------------- tempo real ----------------
+let canal;
+function ligarTempoReal() {
+  if (canal) return;
+  canal = sb.channel('painel')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_itens' }, p => {
+      if (p.eventType === 'DELETE') { itens.delete(p.old.id); if (selId === p.old.id) selId = null; }
+      else {
+        const n = p.new;
+        if (p.eventType === 'UPDATE' && (arrastando === n.id || pendentes.has(n.id) || (n.atualizado_por === meuNome && itens.has(n.id)))) return;
+        itens.set(n.id, n);
+      }
+      renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderListas(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_cenas' }, () => recarregar('meme_cenas'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_presets' }, () => recarregar('meme_presets'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => recarregar('meme_gatilhos'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_regras' }, () => recarregar('meme_regras'))
+    .subscribe(st => { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') toast('Tempo real caiu, tentando de novo…'); });
+}
+async function recarregar(tab) {
+  const { data, error } = await sb.from(tab).select('*').order('criado_em');
+  if (error) return toast(error.message);
+  if (tab === 'meme_cenas') { cenas = data; renderCenas(); renderEditor(); }
+  if (tab === 'meme_presets') { presets = data; renderPresets(); }
+  if (tab === 'meme_gatilhos') { gatilhos = data; renderGatilhos(); }
+  if (tab === 'meme_regras') { regras = data; renderRegras(); }
+}
+async function lerLog() {
+  if (!token || document.hidden) return;
+  let novos; try { novos = await rpc('meme_log_ler', { p_depois: ultimoLog }); } catch { return; }
+  for (const l of novos) {
+    ultimoLog = Math.max(ultimoLog, l.id);
+    const d = document.createElement('div');
+    d.innerHTML = `<span class="sub">${new Date(l.quando).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span> <b>${esc(l.quem)}</b> ${esc(l.acao)} ${l.detalhe ? '— ' + esc(l.detalhe) : ''}`;
+    $('log').prepend(d);
+  }
+  while ($('log').children.length > 120) $('log').lastChild.remove();
+}
+
+// ---------------- salvar (agrupa envios a cada 120 ms) ----------------
+function salvar(id, campos, desenhar = true) {
+  const it = itens.get(id); if (!it) return;
+  Object.assign(it, campos);
+  pendentes.set(id, { ...(pendentes.get(id) || {}), ...campos });
+  if (!timers.has(id)) timers.set(id, setTimeout(() => enviar(id), 120));
+  if (desenhar) atualizarElPalco(it);
+}
+async function enviar(id) {
+  timers.delete(id);
+  const campos = pendentes.get(id); if (!campos) return;
+  pendentes.delete(id);
+  try { await rpc('meme_item_set', { p_id: id, p: campos }); } catch {}
+  if (pendentes.has(id) && !timers.has(id)) timers.set(id, setTimeout(() => enviar(id), 120));
+}
+
+// ---------------- cenas ----------------
+const nomeCena = id => (cenas.find(c => c.id === id) || {}).nome || '';
+const naCena = it => !it.cena_id || it.cena_id === estado.cena_ativa;
+function opcoesCena(sel, item) {
+  return `<option value="">${item ? '(todas as cenas)' : 'Padrão'}</option>` +
+    cenas.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+}
+function renderCenas() { $('selCena').innerHTML = opcoesCena(estado.cena_ativa, false); $('selCena').value = estado.cena_ativa || ''; }
+$('selCena').onchange = async () => {
+  estado.cena_ativa = $('selCena').value || null;
+  renderPalco(); renderListas();
+  try { await rpc('meme_cena_ativar', { p_cena: estado.cena_ativa }); } catch {}
+};
+$('btNovaCena').onclick = async () => {
+  const nome = prompt('Nome da nova cena (ex.: Gameplay, Tela de espera):'); if (!nome) return;
+  const c = await rpc('meme_cena_add', { p_nome: nome });
+  cenas.push(c); estado.cena_ativa = c.id; renderCenas();
+  await rpc('meme_cena_ativar', { p_cena: c.id });
+  renderPalco(); renderListas();
+};
+$('btApagaCena').onclick = async () => {
+  if (!estado.cena_ativa) return toast('A cena padrão não pode ser apagada.');
+  if (!confirm(`Apagar a cena "${nomeCena(estado.cena_ativa)}" e os memes que são só dela?`)) return;
+  await funcArquivos({ acao: 'apagar_cena', id: estado.cena_ativa });
+  await carregarTudo();
+};
+
+// ---------------- palco (prévia arrastável) ----------------
+const palco = $('palco'), mundo = $('mundo');
+let escala = 1;
+function ajustarEscala() { escala = palco.clientWidth / 1920 || 1; mundo.style.transform = `scale(${escala})`; }
+new ResizeObserver(ajustarEscala).observe(palco);
+
+function atualizarElPalco(it) {
+  const e = elsPalco.get(it.id); if (!e) return;
+  const s = e.div.style;
+  s.width = it.largura + 'px'; s.left = it.x + 'px'; s.top = it.y + 'px';
+  s.transform = `translate(-50%,-50%) rotate(${it.rotacao}deg)`;
+  s.opacity = it.opacidade ?? 1; s.zIndex = 10 + (it.camada || 0);
+  e.div.classList.toggle('escondido', !it.visivel);
+  e.div.classList.toggle('sel', it.id === selId);
+}
+function renderPalco() {
+  ajustarEscala();
+  for (const [id, e] of elsPalco) {
+    const it = itens.get(id);
+    if (!it || it.tipo === 'som' || !naCena(it) || it.url !== e.url) { e.div.remove(); elsPalco.delete(id); }
+  }
+  for (const it of itens.values()) {
+    if (it.tipo === 'som' || !naCena(it)) continue;
+    if (!elsPalco.has(it.id)) {
+      const div = document.createElement('div'); div.className = 'pi'; div.dataset.id = it.id;
+      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img');
+      midia.src = it.url;
+      if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
+      const alca = document.createElement('div'); alca.className = 'alca';
+      div.append(midia, alca); mundo.appendChild(div);
+      elsPalco.set(it.id, { div, midia, url: it.url });
+    }
+    atualizarElPalco(it);
+  }
+}
+
+let drag = null;
+mundo.addEventListener('pointerdown', ev => {
+  const div = ev.target.closest('.pi'); if (!div) { selecionar(null); return; }
+  const it = itens.get(div.dataset.id); if (!it) return;
+  selecionar(it.id);
+  div.setPointerCapture(ev.pointerId);
+  drag = { id: it.id, modo: ev.target.classList.contains('alca') ? 'tam' : 'mover', sx: ev.clientX, sy: ev.clientY, x: it.x, y: it.y, l: it.largura };
+  arrastando = it.id; ev.preventDefault();
+});
+mundo.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const dx = (ev.clientX - drag.sx) / escala, dy = (ev.clientY - drag.sy) / escala;
+  if (drag.modo === 'mover') salvar(drag.id, { x: Math.round(drag.x + dx), y: Math.round(drag.y + dy) });
+  else { salvar(drag.id, { largura: Math.max(20, Math.round(drag.l + dx * 2)) }); valoresEditor(); }
+});
+const soltar = () => { if (drag) { drag = null; setTimeout(() => arrastando = null, 800); } };
+mundo.addEventListener('pointerup', soltar); mundo.addEventListener('pointercancel', soltar);
+palco.addEventListener('wheel', ev => {
+  const it = itens.get(selId); if (!it || !ev.target.closest('.pi')) return;
+  ev.preventDefault();
+  salvar(it.id, { largura: Math.max(20, Math.round(it.largura * (ev.deltaY < 0 ? 1.06 : 0.94))) });
+  valoresEditor();
+}, { passive: false });
+function selecionar(id) { selId = id; for (const it of itens.values()) atualizarElPalco(it); renderListas(); renderEditor(); }
+
+// ---------------- listas ----------------
+function linhaItem(it) {
+  const th = it.tipo === 'som' ? `<div class="th" style="display:grid;place-items:center">🔊</div>`
+    : it.tipo === 'video' ? `<video class="th" src="${esc(it.url)}" muted preload="metadata"></video>` : `<img class="th" src="${esc(it.url)}" loading="lazy">`;
+  const cena = it.cena_id ? ` <span class="tag">${esc(nomeCena(it.cena_id))}</span>` : '';
+  const bt = it.tipo === 'som'
+    ? `<button class="mini" data-a="tocar">▶</button><button class="mini" data-a="parar">■</button><button class="mini" data-a="sel">⚙</button>`
+    : `<button class="mini ${it.visivel ? 'on' : ''}" data-a="vis">${it.visivel ? 'NA TELA' : 'mostrar'}</button>`;
+  return `<div class="item ${it.id === selId ? 'sel' : ''}" data-id="${it.id}">${th}<span class="nome" data-a="sel" title="${esc(it.nome)}">${esc(it.nome)}${cena}</span>${bt}</div>`;
+}
+function renderListas() {
+  const so = $('soCena').checked;
+  const tela = [...itens.values()].filter(i => i.tipo !== 'som' && (!so || naCena(i)));
+  const sons = [...itens.values()].filter(i => i.tipo === 'som');
+  $('listaTela').innerHTML = tela.map(linhaItem).join('') || '<p class="sub">Nenhum meme ainda. Envie acima.</p>';
+  $('listaSons').innerHTML = sons.map(linhaItem).join('') || '<p class="sub">Nenhum som ainda.</p>';
+}
+$('soCena').onchange = renderListas;
+const cmd = (acao, item = null, seg = null) => rpc('meme_cmd', { p_acao: acao, p_item: item, p_seg: seg }).catch(() => {});
+for (const l of ['listaTela', 'listaSons']) {
+  $(l).addEventListener('click', ev => {
+    const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.item')?.dataset.id;
+    if (!a || !id) return;
+    const it = itens.get(id);
+    if (a === 'sel') selecionar(id);
+    if (a === 'vis') { salvar(id, { visivel: !it.visivel }); renderListas(); renderEditor(); }
+    if (a === 'tocar') cmd('tocar', id);
+    if (a === 'parar') cmd('parar', id);
+  });
+}
+$('btPanico').onclick = async () => {
+  for (const it of itens.values()) it.visivel = false;
+  renderPalco(); renderListas(); renderEditor();
+  await rpc('meme_esconder_tudo').catch(() => {});
+};
+
+// ---------------- editor ----------------
+const sel = () => itens.get(selId);
+function valoresEditor() {
+  const it = sel(); if (!it) return;
+  $('edLarg').value = it.largura; $('vLarg').textContent = Math.round(it.largura) + 'px';
+  $('edRot').value = it.rotacao; $('vRot').textContent = Math.round(it.rotacao) + '°';
+  $('edOpa').value = it.opacidade ?? 1; $('vOpa').textContent = Math.round((it.opacidade ?? 1) * 100) + '%';
+  $('edVol').value = it.volume ?? 1; $('vVol').textContent = Math.round((it.volume ?? 1) * 100) + '%';
+  $('vCam').textContent = it.camada || 0;
+}
+function renderEditor() {
+  const it = sel();
+  $('edVazio').classList.toggle('oculto', !!it); $('edCampos').classList.toggle('oculto', !it);
+  if (!it) return;
+  $('edNome').textContent = it.nome; $('edTipo').textContent = it.tipo;
+  $('edVis').textContent = it.visivel ? 'ESCONDER' : 'MOSTRAR'; $('edVis').className = it.visivel ? 'on' : 'pri';
+  $('edVis').classList.toggle('oculto', it.tipo === 'som');
+  $('edTocar').classList.toggle('oculto', it.tipo !== 'video');
+  $('edCena').innerHTML = opcoesCena(it.cena_id, true); $('edCena').value = it.cena_id || '';
+  valoresEditor();
+  const a = it.animacao || { dur: 3, loop: true, kf: [] };
+  $('kfDur').value = a.dur ?? 3; $('kfLoop').checked = a.loop !== false;
+  $('kfLista').innerHTML = (a.kf || []).map((k, i) =>
+    `<div class="kf"><span>⏱ ${k.t}s → x ${Math.round(k.x)}, y ${Math.round(k.y)}, ${Math.round(k.largura)}px, ${Math.round(k.rotacao)}°, ${Math.round((k.opacidade ?? 1) * 100)}%</span><button class="mini" data-kf="${i}">x</button></div>`).join('')
+    || '<span class="sub">Sem animação.</span>';
+}
+$('edVis').onclick = () => { const it = sel(); if (!it) return; salvar(it.id, { visivel: !it.visivel }); renderEditor(); renderListas(); };
+$('edPulso').onclick = () => { const it = sel(); if (it) cmd('pulso', it.id, Number($('edPulsoSeg').value) || 5); };
+$('edTocar').onclick = () => { const it = sel(); if (it) cmd('tocar', it.id); };
+$('edLarg').oninput = e => { salvar(selId, { largura: Number(e.target.value) }); valoresEditor(); };
+$('edRot').oninput = e => { salvar(selId, { rotacao: Number(e.target.value) }); valoresEditor(); };
+$('edOpa').oninput = e => { salvar(selId, { opacidade: Number(e.target.value) }); valoresEditor(); };
+$('edVol').oninput = e => { salvar(selId, { volume: Number(e.target.value) }); valoresEditor(); };
+$('edFrente').onclick = () => { salvar(selId, { camada: Math.max(0, ...[...itens.values()].map(i => i.camada || 0)) + 1 }); valoresEditor(); };
+$('edTras').onclick = () => { salvar(selId, { camada: Math.min(0, ...[...itens.values()].map(i => i.camada || 0)) - 1 }); valoresEditor(); };
+$('edCena').onchange = e => { salvar(selId, { cena_id: e.target.value || '' }); sel().cena_id = e.target.value || null; renderPalco(); renderListas(); };
+$('edCentro').onclick = () => salvar(selId, { x: 960, y: 540 });
+$('edZerar').onclick = () => { salvar(selId, { rotacao: 0 }); valoresEditor(); };
+$('edApagar').onclick = async () => {
+  const it = sel(); if (!it || !confirm(`Apagar "${it.nome}" de vez?`)) return;
+  await funcArquivos({ acao: 'apagar_item', id: it.id });
+  itens.delete(it.id); selId = null; renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
+};
+
+// keyframes
+const animAtual = () => JSON.parse(JSON.stringify(sel()?.animacao || { dur: Number($('kfDur').value) || 3, loop: true, kf: [] }));
+function salvarAnim(a) { const it = sel(); if (!it) return; salvar(it.id, { animacao: a && a.kf.length ? a : null }, false); renderEditor(); }
+$('kfGravar').onclick = () => {
+  const it = sel(); if (!it) return;
+  const a = animAtual(), t = Math.max(0, Number($('kfT').value) || 0);
+  a.kf = a.kf.filter(k => k.t !== t);
+  a.kf.push({ t, x: it.x, y: it.y, largura: it.largura, rotacao: it.rotacao, opacidade: it.opacidade ?? 1 });
+  a.kf.sort((p, q) => p.t - q.t);
+  if (t > (a.dur || 0)) a.dur = t;
+  salvarAnim(a);
+  $('kfT').value = +(t + 1).toFixed(1);
+};
+$('kfLista').onclick = ev => { const i = ev.target.dataset.kf; if (i === undefined) return; const a = animAtual(); a.kf.splice(Number(i), 1); salvarAnim(a); };
+$('kfDur').onchange = () => { const a = animAtual(); a.dur = Math.max(0.1, Number($('kfDur').value) || 3); salvarAnim(a); };
+$('kfLoop').onchange = () => { const a = animAtual(); a.loop = $('kfLoop').checked; salvarAnim(a); };
+$('kfLimpar').onclick = () => { if (confirm('Apagar todos os keyframes deste meme?')) salvarAnim(null); };
+$('kfPrev').onclick = () => {
+  const it = sel(), e = elsPalco.get(selId), a = it?.animacao;
+  if (!e || !a || (a.kf || []).length < 2) return toast('Grave pelo menos 2 keyframes.');
+  const kfs = [...a.kf].sort((p, q) => p.t - q.t), dur = Math.max(0.1, a.dur || 3);
+  const fr = kfs.map(k => ({ offset: Math.min(1, k.t / dur), opacity: k.opacidade ?? 1,
+    transform: `translate(${k.x - it.x}px, ${k.y - it.y}px) translate(-50%,-50%) rotate(${k.rotacao}deg) scale(${k.largura / it.largura})` }));
+  if (fr[0].offset !== 0) fr.unshift({ ...fr[0], offset: 0 });
+  if (fr.at(-1).offset !== 1) fr.push({ ...fr.at(-1), offset: 1 });
+  e.div.animate(fr, { duration: dur * 1000, iterations: 1 });
+};
+
+// ---------------- upload ----------------
+const drop = $('drop');
+drop.onclick = () => $('arquivo').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); enviarArquivos(e.dataTransfer.files); };
+$('arquivo').onchange = e => { enviarArquivos(e.target.files); e.target.value = ''; };
+function medir(file, tipo) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(file), fim = w => { URL.revokeObjectURL(url); res(w); };
+    setTimeout(() => fim(0), 5000);
+    if (tipo === 'imagem') { const i = new Image(); i.onload = () => fim(i.naturalWidth); i.onerror = () => fim(0); i.src = url; }
+    else if (tipo === 'video') { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => fim(v.videoWidth); v.onerror = () => fim(0); v.src = url; }
+    else fim(0);
+  });
+}
+async function enviarArquivos(lista) {
+  for (const f of lista) {
+    const tipo = f.type.startsWith('image/') ? 'imagem' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'som' : null;
+    if (!tipo) { toast(`${f.name}: tipo não suportado`); continue; }
+    if (f.size > 15 * 1024 * 1024) { toast(`${f.name}: maior que 15 MB`); continue; }
+    $('upMsg').textContent = `enviando ${f.name}…`;
+    try {
+      const ext = (f.name.split('.').pop() || 'bin').toLowerCase();
+      const ass = await funcArquivos({ acao: 'assinar', tipo: f.type, ext });
+      const up = await sb.storage.from('memes').uploadToSignedUrl(ass.caminho, ass.tokenUpload, f, { contentType: f.type, cacheControl: '31536000' });
+      if (up.error) { toast(`${f.name}: ${up.error.message}`, 6000); continue; }
+      const nat = await medir(f, tipo);
+      const novo = await rpc('meme_item_add', { p: {
+        nome: f.name.replace(/\.[^.]+$/, ''), tipo, url: ass.url, caminho: ass.caminho,
+        largura: nat ? Math.min(nat, 600) : 400, cena_id: estado.cena_ativa || '', volume: tipo === 'video' ? 0 : 1 } });
+      itens.set(novo.id, novo);
+      if (tipo !== 'som') selId = novo.id;
+    } catch (e) { console.error(e); }
+  }
+  $('upMsg').textContent = 'Pronto! O meme entra ESCONDIDO: posicione e clique em MOSTRAR.';
+  renderPalco(); renderListas(); renderEditor(); renderGatilhos(); renderRegras();
+}
+
+// ---------------- presets ----------------
+function renderPresets() {
+  $('listaPresets').innerHTML = presets.map(p => `<div class="item"><span class="nome">${esc(p.nome)} <span class="tag">${esc(nomeCena(p.cena_id) || 'padrão')}</span></span>
+    <button class="mini" data-p="${p.id}" data-a="aplicar">aplicar</button><button class="mini" data-p="${p.id}" data-a="del">x</button></div>`).join('') || '<p class="sub">Nenhum preset.</p>';
+}
+$('prSalvar').onclick = async () => {
+  const nome = $('prNome').value.trim() || ('Preset ' + (presets.length + 1));
+  const dados = [...itens.values()].filter(i => i.tipo !== 'som' && naCena(i))
+    .map(({ id, x, y, largura, rotacao, opacidade, visivel, camada }) => ({ id, x, y, largura, rotacao, opacidade, visivel, camada }));
+  const p = await rpc('meme_preset_add', { p_nome: nome, p_cena: estado.cena_ativa, p_dados: dados });
+  presets.push(p); $('prNome').value = ''; renderPresets(); toast('Preset salvo');
+};
+$('listaPresets').onclick = async ev => {
+  const id = ev.target.dataset.p, a = ev.target.dataset.a; if (!id) return;
+  if (a === 'del') { if (!confirm('Apagar preset?')) return; await rpc('meme_preset_del', { p_id: id }); presets = presets.filter(x => x.id !== id); renderPresets(); }
+  if (a === 'aplicar') { await rpc('meme_preset_aplicar', { p_id: id }); await carregarTudo(); toast('Preset aplicado'); }
+};
+
+// ---------------- gatilhos ----------------
+const opcoesItens = () => [...itens.values()].map(i => `<option value="${i.id}">${i.tipo === 'som' ? '🔊 ' : ''}${esc(i.nome)}</option>`).join('');
+function renderGatilhos() {
+  $('gItem').innerHTML = opcoesItens();
+  $('listaGatilhos').innerHTML = gatilhos.map(g => `<div class="item"><span class="nome">${esc(itens.get(g.item_id)?.nome || '?')} <span class="sub">a cada ${+(g.a_cada_seg / 60).toFixed(1)} min, ${g.duracao_seg}s</span></span>
+      <button class="mini ${g.ativo ? 'on' : ''}" data-g="${g.id}" data-a="tg">${g.ativo ? 'ligado' : 'desligado'}</button><button class="mini" data-g="${g.id}" data-a="del">x</button></div>`).join('') || '<p class="sub">Nenhum gatilho.</p>';
+}
+$('gCriar').onclick = async () => {
+  const item = $('gItem').value; if (!item) return toast('Envie um meme primeiro.');
+  const g = await rpc('meme_gatilho_add', { p_item: item, p_cada: Math.max(10, Math.round((Number($('gCada').value) || 10) * 60)), p_dur: Math.max(1, Math.round(Number($('gDur').value) || 8)) });
+  gatilhos.push(g); renderGatilhos();
+};
+$('listaGatilhos').onclick = async ev => {
+  const id = ev.target.dataset.g, a = ev.target.dataset.a; if (!id) return;
+  const g = gatilhos.find(x => x.id === id); if (!g) return;
+  if (a === 'tg') { g.ativo = !g.ativo; renderGatilhos(); await rpc('meme_gatilho_set', { p_id: id, p_ativo: g.ativo }).catch(() => {}); }
+  if (a === 'del') { await rpc('meme_gatilho_del', { p_id: id }); gatilhos = gatilhos.filter(x => x.id !== id); renderGatilhos(); }
+};
+
+// ---------------- regras de alerta (StreamElements) ----------------
+function renderRegras() {
+  $('rItem').innerHTML = opcoesItens();
+  $('listaRegras').innerHTML = regras.map(r => `<div class="item"><span class="nome"><b>${r.evento}</b> ≥ ${r.minimo} → ${esc(itens.get(r.item_id)?.nome || '?')} <span class="sub">${r.duracao_seg}s</span></span><button class="mini" data-r="${r.id}">x</button></div>`).join('') || '<p class="sub">Nenhuma regra.</p>';
+}
+$('rCriar').onclick = async () => {
+  const item = $('rItem').value; if (!item) return toast('Envie um meme primeiro.');
+  const r = await rpc('meme_regra_add', { p_evento: $('rEvento').value, p_minimo: Number($('rMin').value) || 0, p_item: item, p_dur: Math.max(1, Number($('rDur').value) || 8) });
+  regras.push(r); renderRegras();
+};
+$('listaRegras').onclick = async ev => { const id = ev.target.dataset.r; if (!id) return; await rpc('meme_regra_del', { p_id: id }); regras = regras.filter(x => x.id !== id); renderRegras(); };
+async function montarWidgetSE() {
+  let chave; try { chave = await rpc('meme_chave_eventos'); } catch { return; }
+  $('seFields').value = '{}';
+  $('seJs').value = `// Widget "Memes ZAEL_BR" - envia bits/tip/sub/follow/raid para o painel de memes
+const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
+const KEY = '${CFG.SUPABASE_KEY}';
+const CHAVE = '${chave}'; // NÃO mostre esta chave na live
+function enviar(evento, valor, usuario) {
+  fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
+    body: JSON.stringify({ p_chave: CHAVE, p_evento: evento, p_valor: valor, p_usuario: usuario }) })
+    .then(r => r.text()).then(t => console.log('memes:', evento, valor, t)).catch(e => console.log('memes erro', e));
+}
+window.addEventListener('onEventReceived', function (obj) {
+  const d = obj.detail || {}; const ev = d.event || {};
+  switch (d.listener) {
+    case 'cheer-latest':      enviar('bits',   ev.amount || 0, ev.name); break;
+    case 'tip-latest':        enviar('tip',    ev.amount || 0, ev.name); break;
+    case 'subscriber-latest': enviar('sub',    ev.amount || 1, ev.name); break;
+    case 'follower-latest':   enviar('follow', 1,             ev.name); break;
+    case 'raid-latest':       enviar('raid',   ev.amount || 0, ev.name); break;
+  }
+});`;
+}
+
+// ---------------- moderadores ----------------
+function renderMods() {
+  $('listaMods').innerHTML = (mods || []).map(m => `<div class="item"><span class="nome">${esc(m.nome)} <span class="tag">${m.papel}</span></span>
+    ${meuPapel === 'dono' && m.papel === 'mod' ? `<button class="mini" data-m="${esc(m.nome)}">remover</button>` : ''}</div>`).join('');
+}
+$('mGerar').onclick = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; $('mCodigo').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => c[b % c.length]).join(''); };
+$('mAdd').onclick = async () => {
+  const nome = $('mNome').value.trim(), codigo = $('mCodigo').value.trim();
+  if (nome.length < 2) return toast('Nome curto demais');
+  await rpc('meme_mod_salvar', { p_nome: nome, p_codigo: codigo });
+  mods = await rpc('meme_mods_listar'); renderMods();
+  toast(`Liberado! Mande para ${nome}: link do painel, nome "${nome}" e código "${codigo}"`, 12000);
+};
+$('listaMods').onclick = async ev => {
+  const nome = ev.target.dataset.m; if (!nome || !confirm(`Remover ${nome}?`)) return;
+  await rpc('meme_mod_remover', { p_nome: nome });
+  mods = await rpc('meme_mods_listar'); renderMods();
+};
+
+iniciar();
+</script>
+</body>
+</html>

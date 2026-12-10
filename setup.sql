@@ -1,0 +1,491 @@
+-- =====================================================================
+-- PAINEL DE MEMES ZAEL_BR  -  banco de dados (Supabase, plano Free)
+--
+-- Tudo aqui usa o prefixo meme_ e o bucket "memes". Não mexe em nenhuma
+-- outra tabela do projeto. Mods NÃO ganham conta no Supabase Auth: entram
+-- com nome + código próprio, e só conseguem chamar as funções meme_*.
+--
+-- O Claude já aplicou isto. Se for rodar à mão no SQL Editor,
+-- troque TROQUE_CODIGO_DONO e TROQUE_CHAVE_EVENTOS antes.
+-- =====================================================================
+
+-- ---------- TABELAS ----------
+create table if not exists public.meme_mods (
+  id          uuid primary key default gen_random_uuid(),
+  nome        text not null unique check (char_length(nome) between 2 and 30),
+  codigo_hash text not null,
+  papel       text not null default 'mod' check (papel in ('dono','mod')),
+  criado_em   timestamptz not null default now()
+);
+
+create table if not exists public.meme_sessoes (
+  token_hash text primary key,
+  mod_id     uuid not null references public.meme_mods(id) on delete cascade,
+  expira_em  timestamptz not null default now() + interval '30 days'
+);
+
+create table if not exists public.meme_cenas (
+  id        uuid primary key default gen_random_uuid(),
+  nome      text not null,
+  ordem     int  not null default 0,
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists public.meme_estado (
+  id         int primary key default 1 check (id = 1),
+  cena_ativa uuid references public.meme_cenas(id) on delete set null,
+  atualizado_em timestamptz not null default now()
+);
+
+create table if not exists public.meme_itens (
+  id        uuid primary key default gen_random_uuid(),
+  nome      text not null,
+  tipo      text not null check (tipo in ('imagem','video','som')),
+  url       text not null,
+  caminho   text,
+  cena_id   uuid references public.meme_cenas(id) on delete cascade,  -- null = todas as cenas
+  x         real not null default 960,
+  y         real not null default 540,
+  largura   real not null default 400,
+  rotacao   real not null default 0,
+  opacidade real not null default 1,
+  visivel   boolean not null default false,
+  volume    real not null default 1,
+  camada    int  not null default 0,
+  animacao  jsonb,
+  criado_por     text,
+  atualizado_por text,
+  criado_em      timestamptz not null default now(),
+  atualizado_em  timestamptz not null default now()
+);
+
+create table if not exists public.meme_presets (
+  id        uuid primary key default gen_random_uuid(),
+  nome      text not null,
+  cena_id   uuid references public.meme_cenas(id) on delete cascade,
+  dados     jsonb not null,
+  criado_por text,
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists public.meme_gatilhos (
+  id          uuid primary key default gen_random_uuid(),
+  nome        text not null,
+  item_id     uuid not null references public.meme_itens(id) on delete cascade,
+  a_cada_seg  int  not null default 600 check (a_cada_seg >= 10),
+  duracao_seg int  not null default 8   check (duracao_seg between 1 and 3600),
+  ativo       boolean not null default true,
+  criado_em   timestamptz not null default now()
+);
+
+-- regras de alertas (StreamElements): bits, tip, sub, follow, raid...
+create table if not exists public.meme_regras (
+  id          uuid primary key default gen_random_uuid(),
+  evento      text not null check (evento in ('bits','tip','sub','follow','raid','resgate')),
+  minimo      numeric not null default 1,
+  item_id     uuid not null references public.meme_itens(id) on delete cascade,
+  duracao_seg int not null default 8 check (duracao_seg between 1 and 600),
+  ativo       boolean not null default true,
+  criado_em   timestamptz not null default now()
+);
+
+create table if not exists public.meme_comandos (
+  id       bigint generated always as identity primary key,
+  item_id  uuid references public.meme_itens(id) on delete cascade,
+  acao     text not null check (acao in ('tocar','parar','pulso','parar_tudo')),
+  segundos int,
+  quem     text,
+  quando   timestamptz not null default now()
+);
+
+create table if not exists public.meme_log (
+  id      bigint generated always as identity primary key,
+  quando  timestamptz not null default now(),
+  quem    text,
+  acao    text not null,
+  detalhe text
+);
+
+create table if not exists public.meme_segredo (
+  id int primary key default 1 check (id = 1),
+  codigo_dono_hash text not null,
+  chave_eventos    text not null
+);
+
+insert into public.meme_estado (id) values (1) on conflict do nothing;
+
+-- ---------- SEGURANÇA (RLS) ----------
+alter table public.meme_mods     enable row level security;
+alter table public.meme_sessoes  enable row level security;
+alter table public.meme_cenas    enable row level security;
+alter table public.meme_estado   enable row level security;
+alter table public.meme_itens    enable row level security;
+alter table public.meme_presets  enable row level security;
+alter table public.meme_gatilhos enable row level security;
+alter table public.meme_regras   enable row level security;
+alter table public.meme_comandos enable row level security;
+alter table public.meme_log      enable row level security;
+alter table public.meme_segredo  enable row level security;
+
+drop policy if exists "ler" on public.meme_cenas;    create policy "ler" on public.meme_cenas    for select to anon, authenticated using (true);
+drop policy if exists "ler" on public.meme_estado;   create policy "ler" on public.meme_estado   for select to anon, authenticated using (true);
+drop policy if exists "ler" on public.meme_itens;    create policy "ler" on public.meme_itens    for select to anon, authenticated using (true);
+drop policy if exists "ler" on public.meme_presets;  create policy "ler" on public.meme_presets  for select to anon, authenticated using (true);
+drop policy if exists "ler" on public.meme_gatilhos; create policy "ler" on public.meme_gatilhos for select to anon, authenticated using (true);
+drop policy if exists "ler" on public.meme_regras;   create policy "ler" on public.meme_regras   for select to anon, authenticated using (true);
+drop policy if exists "ler" on public.meme_comandos; create policy "ler" on public.meme_comandos for select to anon, authenticated using (quando > now() - interval '1 minute');
+-- meme_mods, meme_sessoes, meme_log, meme_segredo: sem policy = ninguém lê/escreve pela API.
+
+revoke all on public.meme_mods, public.meme_sessoes, public.meme_log, public.meme_segredo from anon, authenticated;
+revoke insert, update, delete, truncate on public.meme_cenas, public.meme_estado, public.meme_itens,
+  public.meme_presets, public.meme_gatilhos, public.meme_regras, public.meme_comandos from anon, authenticated;
+grant select on public.meme_cenas, public.meme_estado, public.meme_itens, public.meme_presets,
+  public.meme_gatilhos, public.meme_regras, public.meme_comandos to anon, authenticated;
+
+-- ---------- FUNÇÕES INTERNAS ----------
+create or replace function public.meme__hash(t text) returns text
+language sql immutable set search_path = '' as $$
+  select encode(extensions.digest(t, 'sha256'), 'hex')
+$$;
+
+create or replace function public.meme__mod(p_token text) returns public.meme_mods
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods;
+begin
+  select mm.* into m from public.meme_sessoes s join public.meme_mods mm on mm.id = s.mod_id
+   where s.token_hash = public.meme__hash(coalesce(p_token,'')) and s.expira_em > now();
+  if m.id is null then raise exception 'Sessão expirada. Entre de novo.'; end if;
+  return m;
+end $$;
+
+create or replace function public.meme__log(q text, a text, d text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.meme_log (quem, acao, detalhe) values (q, a, d);
+$$;
+
+-- ---------- LOGIN ----------
+create or replace function public.meme_login(p_nome text, p_codigo text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods; t text;
+begin
+  select * into m from public.meme_mods where lower(nome) = lower(trim(p_nome));
+  if m.id is null or extensions.crypt(p_codigo, m.codigo_hash) <> m.codigo_hash then
+    perform pg_sleep(0.7);
+    raise exception 'Nome ou código errado';
+  end if;
+  t := encode(extensions.gen_random_bytes(24), 'hex');
+  insert into public.meme_sessoes (token_hash, mod_id) values (public.meme__hash(t), m.id);
+  delete from public.meme_sessoes where expira_em < now();
+  perform public.meme__log(m.nome, 'entrou', null);
+  return json_build_object('token', t, 'nome', m.nome, 'papel', m.papel);
+end $$;
+
+create or replace function public.meme_eu(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin return json_build_object('nome', m.nome, 'papel', m.papel); end $$;
+
+create or replace function public.meme_sair(p_token text) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.meme_sessoes where token_hash = public.meme__hash(coalesce(p_token,''));
+$$;
+
+create or replace function public.meme_virar_dono(p_codigo_dono text, p_nome text, p_codigo text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare h text;
+begin
+  if exists (select 1 from public.meme_mods where papel = 'dono') then raise exception 'O painel já tem dono'; end if;
+  select codigo_dono_hash into h from public.meme_segredo where id = 1;
+  if h is null or extensions.crypt(p_codigo_dono, h) <> h then perform pg_sleep(1); raise exception 'Código de dono errado'; end if;
+  if char_length(coalesce(p_codigo,'')) < 6 then raise exception 'Seu código precisa ter pelo menos 6 caracteres'; end if;
+  insert into public.meme_mods (nome, codigo_hash, papel) values (trim(p_nome), extensions.crypt(p_codigo, extensions.gen_salt('bf')), 'dono');
+  return public.meme_login(p_nome, p_codigo);
+end $$;
+
+-- ---------- MODS ----------
+create or replace function public.meme_mods_listar(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  return coalesce((select json_agg(json_build_object('nome', nome, 'papel', papel) order by criado_em) from public.meme_mods), '[]');
+end $$;
+
+create or replace function public.meme_mod_salvar(p_token text, p_nome text, p_codigo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono pode liberar mods'; end if;
+  if char_length(coalesce(p_codigo,'')) < 6 then raise exception 'O código precisa ter pelo menos 6 caracteres'; end if;
+  insert into public.meme_mods (nome, codigo_hash) values (trim(p_nome), extensions.crypt(p_codigo, extensions.gen_salt('bf')))
+  on conflict (nome) do update set codigo_hash = excluded.codigo_hash where public.meme_mods.papel = 'mod';
+  delete from public.meme_sessoes s using public.meme_mods mm where mm.id = s.mod_id and mm.nome = trim(p_nome) and mm.papel = 'mod';
+  perform public.meme__log(m.nome, 'liberou mod', trim(p_nome));
+end $$;
+
+create or replace function public.meme_mod_remover(p_token text, p_nome text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono pode remover mods'; end if;
+  delete from public.meme_mods where nome = p_nome and papel = 'mod';
+  perform public.meme__log(m.nome, 'removeu mod', p_nome);
+end $$;
+
+create or replace function public.meme_log_ler(p_token text, p_depois bigint default 0) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  return coalesce((select json_agg(l order by l.id) from (
+    select id, quando, quem, acao, detalhe from public.meme_log where id > coalesce(p_depois,0) order by id desc limit 80) l), '[]');
+end $$;
+
+-- ---------- ITENS ----------
+create or replace function public.meme_item_add(p_token text, p jsonb) returns public.meme_itens
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_itens;
+begin
+  insert into public.meme_itens (nome, tipo, url, caminho, cena_id, largura, volume, criado_por, atualizado_por)
+  values (left(p->>'nome', 60), p->>'tipo', p->>'url', p->>'caminho', nullif(p->>'cena_id','')::uuid,
+          coalesce((p->>'largura')::real, 400), coalesce((p->>'volume')::real, 1), m.nome, m.nome)
+  returning * into r;
+  perform public.meme__log(m.nome, 'adicionou', r.nome);
+  return r;
+end $$;
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+end $$;
+
+create or replace function public.meme_item_del(p_token text, p_id uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_itens;
+begin
+  delete from public.meme_itens where id = p_id returning * into r;
+  if r.id is not null then perform public.meme__log(m.nome, 'apagou', r.nome); end if;
+  return r.caminho;
+end $$;
+
+create or replace function public.meme_esconder_tudo(p_token text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  update public.meme_itens set visivel = false, atualizado_por = m.nome, atualizado_em = now() where visivel;
+  insert into public.meme_comandos (acao, quem) values ('parar_tudo', m.nome);
+  perform public.meme__log(m.nome, 'ESCONDEU TUDO', null);
+end $$;
+
+create or replace function public.meme_cmd(p_token text, p_acao text, p_item uuid, p_seg int default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  insert into public.meme_comandos (item_id, acao, segundos, quem) values (p_item, p_acao, p_seg, m.nome);
+  perform public.meme__log(m.nome, p_acao, (select nome from public.meme_itens where id = p_item));
+  delete from public.meme_comandos where quando < now() - interval '1 day';
+  delete from public.meme_log where quando < now() - interval '30 days';
+end $$;
+
+-- ---------- CENAS ----------
+create or replace function public.meme_cena_add(p_token text, p_nome text) returns public.meme_cenas
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_cenas;
+begin
+  insert into public.meme_cenas (nome, ordem) values (left(p_nome,40), (select count(*) from public.meme_cenas)) returning * into r;
+  perform public.meme__log(m.nome, 'criou cena', r.nome);
+  return r;
+end $$;
+
+create or replace function public.meme_cena_ativar(p_token text, p_cena uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  update public.meme_estado set cena_ativa = p_cena, atualizado_em = now() where id = 1;
+  perform public.meme__log(m.nome, 'trocou cena', coalesce((select nome from public.meme_cenas where id = p_cena), 'padrão'));
+end $$;
+
+create or replace function public.meme_cena_del(p_token text, p_cena uuid) returns text[]
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); arqs text[];
+begin
+  select coalesce(array_agg(caminho) filter (where caminho is not null), '{}') into arqs from public.meme_itens where cena_id = p_cena;
+  perform public.meme__log(m.nome, 'apagou cena', (select nome from public.meme_cenas where id = p_cena));
+  delete from public.meme_cenas where id = p_cena;
+  return arqs;
+end $$;
+
+-- ---------- PRESETS ----------
+create or replace function public.meme_preset_add(p_token text, p_nome text, p_cena uuid, p_dados jsonb) returns public.meme_presets
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_presets;
+begin
+  insert into public.meme_presets (nome, cena_id, dados, criado_por) values (left(p_nome,40), p_cena, p_dados, m.nome) returning * into r;
+  perform public.meme__log(m.nome, 'salvou preset', r.nome);
+  return r;
+end $$;
+
+create or replace function public.meme_preset_aplicar(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); pr public.meme_presets; d jsonb;
+begin
+  select * into pr from public.meme_presets where id = p_id;
+  if pr.id is null then return; end if;
+  update public.meme_estado set cena_ativa = pr.cena_id, atualizado_em = now() where id = 1;
+  for d in select * from jsonb_array_elements(pr.dados) loop
+    update public.meme_itens set
+      x = (d->>'x')::real, y = (d->>'y')::real, largura = (d->>'largura')::real, rotacao = (d->>'rotacao')::real,
+      opacidade = coalesce((d->>'opacidade')::real, 1), visivel = (d->>'visivel')::boolean, camada = coalesce((d->>'camada')::int, 0),
+      atualizado_por = m.nome, atualizado_em = now()
+    where id = (d->>'id')::uuid;
+  end loop;
+  perform public.meme__log(m.nome, 'aplicou preset', pr.nome);
+end $$;
+
+create or replace function public.meme_preset_del(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  perform public.meme__log(m.nome, 'apagou preset', (select nome from public.meme_presets where id = p_id));
+  delete from public.meme_presets where id = p_id;
+end $$;
+
+-- ---------- GATILHOS AUTOMÁTICOS ----------
+create or replace function public.meme_gatilho_add(p_token text, p_item uuid, p_cada int, p_dur int) returns public.meme_gatilhos
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_gatilhos;
+begin
+  insert into public.meme_gatilhos (nome, item_id, a_cada_seg, duracao_seg)
+  values (coalesce((select nome from public.meme_itens where id = p_item), 'gatilho'), p_item, greatest(10,p_cada), p_dur) returning * into r;
+  perform public.meme__log(m.nome, 'criou gatilho', r.nome);
+  return r;
+end $$;
+
+create or replace function public.meme_gatilho_set(p_token text, p_id uuid, p_ativo boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  update public.meme_gatilhos set ativo = p_ativo where id = p_id;
+  perform public.meme__log(m.nome, case when p_ativo then 'ligou gatilho' else 'desligou gatilho' end, (select nome from public.meme_gatilhos where id = p_id));
+end $$;
+
+create or replace function public.meme_gatilho_del(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  perform public.meme__log(m.nome, 'apagou gatilho', (select nome from public.meme_gatilhos where id = p_id));
+  delete from public.meme_gatilhos where id = p_id;
+end $$;
+
+-- ---------- REGRAS DE ALERTA (StreamElements) ----------
+create or replace function public.meme_regra_add(p_token text, p_evento text, p_minimo numeric, p_item uuid, p_dur int) returns public.meme_regras
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_regras;
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono mexe nas regras de alerta'; end if;
+  insert into public.meme_regras (evento, minimo, item_id, duracao_seg) values (p_evento, greatest(0, p_minimo), p_item, p_dur) returning * into r;
+  perform public.meme__log(m.nome, 'criou regra ' || p_evento, (select nome from public.meme_itens where id = p_item));
+  return r;
+end $$;
+
+create or replace function public.meme_regra_del(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono mexe nas regras de alerta'; end if;
+  delete from public.meme_regras where id = p_id;
+  perform public.meme__log(m.nome, 'apagou regra', null);
+end $$;
+
+create or replace function public.meme_chave_eventos(p_token text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono'; end if;
+  return (select chave_eventos from public.meme_segredo where id = 1);
+end $$;
+
+-- chamado pelo widget do StreamElements. Usa a regra de maior "mínimo" que o valor alcança.
+create or replace function public.meme_evento(p_chave text, p_evento text, p_valor numeric default 1, p_usuario text default null) returns text
+language plpgsql security definer set search_path = '' as $$
+declare r public.meme_regras;
+begin
+  if not exists (select 1 from public.meme_segredo where id = 1 and chave_eventos = p_chave) then
+    perform pg_sleep(1); raise exception 'chave inválida';
+  end if;
+  select * into r from public.meme_regras
+   where ativo and evento = p_evento and minimo <= coalesce(p_valor, 1)
+   order by minimo desc limit 1;
+  if r.id is null then return 'sem regra'; end if;
+  insert into public.meme_comandos (item_id, acao, segundos, quem)
+  values (r.item_id, 'pulso', r.duracao_seg, coalesce(left(p_usuario,40),'?') || ' (' || p_evento || ')');
+  perform public.meme__log(coalesce(left(p_usuario,40),'?'), p_evento || ' ' || coalesce(p_valor,1), (select nome from public.meme_itens where id = r.item_id));
+  return 'ok';
+end $$;
+
+-- ---------- PERMISSÕES DAS FUNÇÕES ----------
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'meme\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    if f not like 'meme\_\_%' then
+      execute format('grant execute on function %s to anon, authenticated', f);
+    end if;
+  end loop;
+end $$;
+
+-- ---------- TEMPO REAL ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['meme_itens','meme_estado','meme_cenas','meme_gatilhos','meme_comandos','meme_presets','meme_regras'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+alter table public.meme_itens replica identity full;
+
+-- ---------- STORAGE ----------
+-- bucket público só para LEITURA (a overlay baixa os GIFs). Upload só pela Edge Function meme-arquivos.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('memes', 'memes', true, 15728640,
+  array['image/gif','image/png','image/webp','image/jpeg','image/apng','video/webm','video/mp4',
+        'audio/mpeg','audio/mp3','audio/ogg','audio/wav','audio/x-wav','audio/webm','audio/aac','audio/mp4'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- ---------- SEGREDOS ----------
+insert into public.meme_segredo (id, codigo_dono_hash, chave_eventos)
+values (1, extensions.crypt('TROQUE_CODIGO_DONO', extensions.gen_salt('bf')), 'TROQUE_CHAVE_EVENTOS')
+on conflict (id) do nothing;
+
+-- =====================================================================
+-- DESINSTALAR (se um dia quiser remover tudo):
+--   1) Supabase > Storage > bucket "memes" > apagar arquivos e o bucket
+--   2) SQL Editor:
+--   drop table if exists public.meme_comandos, public.meme_regras, public.meme_gatilhos, public.meme_presets,
+--     public.meme_itens, public.meme_estado, public.meme_cenas, public.meme_sessoes, public.meme_mods,
+--     public.meme_log, public.meme_segredo cascade;
+--   (as funções public.meme_* podem ser apagadas depois com drop function)
+-- =====================================================================
