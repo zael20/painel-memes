@@ -1,130 +1,222 @@
-# Painel de memes ZAEL_BR (grátis, sem limites)
+# Painel de memes para live (grátis, sem limites)
 
-Alternativa própria ao Poltergeist. Você e os mods controlam memes (GIF, PNG, WebP, WebM, MP4) e sons pela internet; eles aparecem na live por uma **Fonte de Navegador** do OBS. Mod **não** tem acesso ao seu OBS.
+Um painel na internet onde o streamer e os moderadores colocam **GIFs, imagens, vídeos e sons na live**. Funciona como o Poltergeist, mas é seu e é grátis.
 
-**Sem limite** de mods, elementos na tela, sons, cenas, presets, keyframes, gatilhos e regras de bits/tip/sub. O único teto é o do plano grátis do Supabase (fim do arquivo).
+Os alertas aparecem no OBS por uma **Fonte de Navegador**. Os mods **não** precisam de acesso ao seu OBS.
 
-## Arquivos
+- **Sem limite** de mods, alertas, sons, cenas, posições salvas, animações e automáticos.
+- **Bits da Twitch:** o público escolhe o alerta pelo chat (`Cheer100 susto1`).
+- **StreamElements:** tip, sub, follow e raid também podem disparar alertas.
+- **Fila:** um alerta por vez, na ordem em que chegaram, ou todos juntos.
+- **Histórico** de quem fez o quê.
+
+Custo: **R$ 0**. Usa o plano grátis do [Supabase](https://supabase.com) (banco + arquivos) e do [GitHub Pages](https://pages.github.com) (o site).
+
+---
+
+## Quem faz o quê
+
+| Quem | O que faz | Onde |
+|---|---|---|
+| 👑 **Dono** (o streamer) | Instala uma vez, libera os mods, liga a Twitch e o StreamElements | Painel, todas as abas |
+| 🛡️ **Mod** | Envia arquivos, monta os alertas (imagem + som + tempo) e dispara durante a live | Painel: 🎮 Ao vivo, 🎬 Alertas e 📁 Arquivos |
+| 👀 **Público** | Manda bits no chat com o nome do alerta | Chat da Twitch + página do cardápio |
+
+---
+
+## Preciso pedir acesso a este repositório?
+
+**Não.** Você não precisa ser adicionado aqui nem pedir permissão. Cada streamer tem **a sua própria cópia**, com o seu banco e os seus arquivos, e não vê nada dos outros.
+
+Você precisa de:
+- uma conta grátis no **GitHub**;
+- uma conta grátis no **Supabase**;
+- o **OBS**.
+
+---
+
+## INSTALAÇÃO DO DONO (uma vez só, ~20 min)
+
+### Passo 1: copiar o projeto para o seu GitHub
+1. Entre no GitHub com a sua conta.
+2. Nesta página do repositório, clique em **Use this template → Create a new repository**.
+   - Se esse botão não aparecer, use **Fork**.
+   - Ou baixe com **Code → Download ZIP** e depois envie os arquivos para um repositório seu.
+3. Nome: `painel-memes`, marque **Public** e clique em **Create repository**.
+
+### Passo 2: criar o banco no Supabase
+1. Em https://supabase.com/dashboard, clique em **New project**.
+2. Dê um nome, crie uma senha do banco e guarde, escolha a região mais perto e clique em **Create**. Espere uns 2 minutos.
+   - O plano grátis permite 2 projetos. Se você já usa um para outra coisa, pode instalar nele: tudo daqui usa nomes que começam com `meme_` e não mexe no resto.
+3. Abra o arquivo `setup.sql` do seu repositório e copie tudo.
+4. No Supabase, vá em **SQL Editor → New query** e cole.
+5. **Crie o seu código de dono:** aperte Ctrl+F, procure `TROQUE_CODIGO_DONO` e troque por um código que só você sabe, por exemplo `Dono-8472-Pipoca`. Anote esse código.
+6. Clique em **Run**. Se aparecer um aviso de "destructive operations", confirme com **Run query**. No fim deve aparecer: *"Painel de memes instalado"*.
+
+> **O que é o código de dono?** É a senha que você mesmo inventa no passo 5. Ela serve **uma única vez**, para criar a sua conta de dono no painel (passo 6). Ninguém te manda esse código: é você que escolhe.
+
+### Passo 3: publicar a função de arquivos (Edge Function)
+Essa função libera o envio e a exclusão de arquivos. Ela confere o código do mod antes de deixar.
+1. No Supabase, vá em **Edge Functions → Deploy a new function → Via Editor**.
+2. Nome: `meme-arquivos` (exatamente assim).
+3. Apague o código de exemplo, cole todo o conteúdo do arquivo `edge-meme-arquivos.ts` e clique em **Deploy**.
+4. Abra a função, vá em **Settings** (ou Details), **desligue** "Verify JWT" / "Enforce JWT verification" e salve.
+   - O painel não usa login do Supabase. Quem confere o mod é a própria função.
+
+### Passo 4: ligar o site ao seu banco (`config.js`)
+1. No Supabase, vá em **Project Settings → API Keys** e copie a **Publishable key** (começa com `sb_publishable_`).
+2. Em **Project Settings → Data API** (ou na página inicial do projeto), copie a **Project URL** (`https://xxxx.supabase.co`).
+3. No GitHub, abra o `config.js`, clique no ✏️ e deixe assim:
+   ```js
+   window.MEMES_CFG = {
+     SUPABASE_URL: 'https://SEU-PROJETO.supabase.co',
+     SUPABASE_KEY: 'sb_publishable_SUA_CHAVE',
+     CANAL: ''   // opcional: nome que aparece no título do painel
+   };
+   ```
+4. Clique em **Commit changes**.
+
+> Essa chave é **pública** de propósito: ela só deixa *ver* os memes. Para mudar qualquer coisa é preciso o código de um mod. **Nunca** coloque a `service_role` / `secret key` aqui.
+
+### Passo 5: colocar o site no ar (GitHub Pages)
+1. No seu repositório, vá em **Settings → Pages**.
+2. Em Source escolha **Deploy from a branch**, depois Branch **main** e pasta **/ (root)**, e clique em **Save**.
+   - Se o GitHub pedir para ativar o Actions (acontece em fork), vá na aba **Actions** e clique em **I understand… enable**.
+3. Espere 1 a 2 minutos. Seus links serão:
+   - Painel (você e os mods): `https://SEU-USUARIO.github.io/painel-memes/painel.html`
+   - Overlay (só no OBS): `https://SEU-USUARIO.github.io/painel-memes/overlay.html`
+   - Cardápio (público): `https://SEU-USUARIO.github.io/painel-memes/cardapio.html`
+
+### Passo 6: virar dono
+1. Abra o link do **painel** e clique em **"Sou o dono e é a primeira vez"**.
+2. Preencha:
+   - **código de dono:** o que você criou no passo 2;
+   - **seu nome:** como vai aparecer no histórico;
+   - **seu código pessoal:** mínimo 6 caracteres. É com ele que você entra daqui pra frente.
+3. Clique em **Criar dono e entrar**. A partir daí o código de dono não serve mais: o painel já tem dono.
+
+### Passo 7: OBS
+1. Na cena da live, clique em **+ → Navegador** e dê o nome `Memes`.
+2. Desmarque **Arquivo local**. Em URL, cole o link do **overlay**. Largura **1920**, Altura **1080**.
+3. Marque **Controlar áudio pelo OBS**.
+4. Deixe **"Desligar fonte quando não estiver visível" desmarcado**. Se ficar marcado, a fila, os bits e os automáticos param.
+5. Coloque a fonte **acima** do jogo e da câmera.
+6. Para ouvir os alertas no seu fone: abra **Propriedades avançadas de áudio** e coloque a fonte Memes em **Monitorar e enviar**.
+7. Abra o overlay **só no OBS**. Duas cópias abertas (OBS + navegador) criam duas filas.
+
+**Teste:** coloque `?teste=1` no fim do link do overlay. Aparece uma borda verde e o status. Depois tire.
+
+**Se a fonte ficar preta**, isso depende do PC e da placa de vídeo de cada um. Tente nesta ordem:
+1. Botão direito na fonte → **Propriedades → Atualizar cache da página atual**.
+2. **Arquivo → Configurações → Avançado** → desmarque **Ativar aceleração de hardware da fonte de navegador** → feche e abra o OBS.
+3. Use arquivos leves: GIF ou WebM até 720p e até 10 MB.
+
+### Passo 8: liberar os mods
+1. No painel, vá em **⚙️ Configurações → Moderadores**.
+2. Digite o nome do mod, clique em **gerar código** e depois em **Liberar**.
+3. Mande para o mod, no privado: o link do **painel**, o **nome** e o **código**.
+   - Para tirar alguém, use **remover**.
+   - Para trocar o código de alguém, libere de novo com o mesmo nome.
+
+---
+
+## USO NO DIA A DIA
+
+### 📁 Arquivos (dono e mods)
+- Arraste imagens, GIFs, vídeos (WebM/MP4) e sons (MP3/OGG/WAV), até 15 MB cada.
+- Imagens PNG/JPG/WebP têm o **fundo tirado automaticamente**, e você ajusta antes de salvar.
+  - Na primeira vez a IA demora (baixa o modelo). Depois fica rápido.
+- ▶/⏸ ouve um som, ✂️ recorta o fundo de novo, 🗑 apaga.
+
+### 🎬 Alertas (dono e mods)
+Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
+1. Dê um nome curto, por exemplo `susto1`. Esse é o nome que o público digita.
+2. Escolha a imagem (ou "só som") e o som.
+3. **Tempo na tela:** no automático, é a duração do áudio + 1 s, para não cortar a última palavra. Desmarque para digitar.
+4. **Bits:** o preço para o público (ex.: 100). Vazio = só os mods disparam.
+5. Use ⚡ testar, ⏹ parar, ✏️ editar e 🗑 remover.
+
+### 🎮 Ao vivo (dono e mods)
+- **▶ fila:** entra na fila e toca quando o anterior acabar.
+- **⚡ agora:** fura a fila e toca na hora.
+- **📌:** o alerta fica fixo na tela até você tirar.
+- **⏹:** tira o alerta da tela na hora (e da fila).
+- **Fila da live:**
+  - mostra o que está tocando, quem mandou e quem está esperando;
+  - ✖ tira um alerta da fila, ⏭ pula o atual, 🧹 limpa a fila;
+  - modo 🧍 **um por vez** ou 👯 **todos juntos**.
+- **🎧 ouvir aqui no painel:** você escuta no seu fone o mesmo som que está tocando na live.
+- **● Na live agora / 📺 Tela da live:**
+  - mostra só o que está aparecendo de verdade;
+  - para mudar a posição de um alerta, escolha ele em **Posicionar**. Ele aparece tracejado só no painel. Arraste para mover; a bolinha azul ou a roda do mouse mudam o tamanho.
+- **⛔ ESCONDER TUDO** é a emergência. **↩️ TRAZER DE VOLTA** desfaz.
+- **Cenas, posições salvas e animação (keyframes)** ficam ao lado da tela.
+
+### 💎 Bits do público (Twitch), só o dono configura
+1. Vá em **⚙️ Configurações → Twitch**. Em Canal, digite o seu canal na Twitch, marque **Ligado** e **Bits** e clique em **Salvar**.
+2. O público manda no chat `Cheer100 susto1`. Se o valor for **igual ou maior** que o preço, o alerta entra na fila.
+3. Cheer sem nome usa a regra de **valor automático** (ex.: bits ≥ 500 → "explosão"), se você criar uma.
+4. Divulgue o **cardápio** (link público com os preços) num painel da Twitch ou no bot.
+- O overlay lê o chat sozinho, sem bot e sem login, mas precisa estar aberto no OBS.
+
+### Tip / sub / follow / raid (StreamElements), opcional
+1. Em **⚙️ Configurações → Valor automático**, crie as regras (ex.: sub → "festa").
+2. Abra **Código do widget do StreamElements** e copie.
+3. No StreamElements, vá em **Overlays**, abra o seu overlay e clique em **+ → Custom widget → Open editor**.
+4. Na aba **JS**, cole o código. Na aba **Fields**, cole `{}`. Depois clique em **Done** e **Save**.
+5. A chave dentro desse código é **secreta**: não mostre na live.
+
+### ⏰ Automáticos
+Em **⚙️ Configurações → Automáticos**, escolha um alerta para aparecer sozinho a cada X minutos. Ele entra na fila.
+
+---
+
+## Problemas comuns
+
+| Problema | O que fazer |
+|---|---|
+| "Código de dono errado" | Use exatamente o que você colocou no lugar de `TROQUE_CODIGO_DONO`. |
+| "O painel já tem dono" | O dono já foi criado. Entre com o nome + código pessoal. Para trocar de dono, veja abaixo. |
+| Esqueci o código de dono | Ele só serve antes de existir dono. Veja "Trocar o dono" abaixo. |
+| Painel fica em "entrando…" | Desative AdBlock e bloqueadores para o site e confira a internet. |
+| Não ouço o teste | Marque 🎧 no Ao vivo. Para ouvir pelo OBS, coloque a fonte em **Monitorar e enviar**. |
+| "O overlay do OBS não está aberto" | Abra o OBS com a fonte Memes ativa. |
+| Projeto do Supabase pausou | O plano grátis pausa após 7 dias sem uso. Vá em supabase.com/dashboard → **Restore**. |
+
+### Trocar o dono / criar um novo código de dono
+No **SQL Editor** do Supabase, troque `NOVO-CODIGO` pelo código que quiser e rode:
+```sql
+-- remove o dono atual (os mods e os alertas continuam)
+delete from public.meme_mods where papel = 'dono';
+-- define um novo código de dono
+update public.meme_segredo set codigo_dono_hash = extensions.crypt('NOVO-CODIGO', extensions.gen_salt('bf')) where id = 1;
+```
+Depois, no painel, use **"Sou o dono e é a primeira vez"** de novo.
+
+---
+
+## Arquivos do projeto
 
 | Arquivo | Para que serve |
 |---|---|
-| `overlay.html` | Vai no OBS (Fonte de Navegador 1920x1080). Só mostra. |
-| `painel.html` | Onde você e os mods controlam tudo (PC ou celular). |
-| `config.js` | Endereço do Supabase + chave **pública**. Já preenchido. |
-| `setup.sql` | Banco (já aplicado). Backup e instruções para remover. |
-| `edge-meme-arquivos.ts` | Função do servidor que libera upload/apaga arquivos (já publicada). |
+| `painel.html` | Painel do dono e dos mods (PC ou celular). |
+| `overlay.html` | Vai no OBS (Fonte de Navegador 1920x1080). Mostra os alertas, toca os sons e cuida da fila. |
+| `cardapio.html` | Página pública com os alertas e os preços em bits. |
+| `config.js` | Endereço do **seu** Supabase + chave pública. |
+| `setup.sql` | Cria tudo no banco (rode uma vez). No fim tem como desinstalar. |
+| `edge-meme-arquivos.ts` | Função do servidor que libera o envio e a exclusão de arquivos. |
 
-## Como funciona
+## Segurança
+- Mods **não** têm conta no Supabase: entram com nome + código que o dono cria.
+- Toda alteração passa por funções que conferem o código e gravam no histórico.
+- A chave pública só deixa ver os memes. Escrita direta, leitura de mods/códigos/histórico e upload direto são bloqueados.
+- O código de dono e a chave do StreamElements ficam só no banco. O código de dono é salvo embaralhado (hash).
 
-```
-Mod (painel.html) ──▶ funções meme_* (conferem o código do mod) ──▶ Supabase (banco + arquivos)
-StreamElements (widget) ──▶ meme_evento (chave secreta) ──────────────┘        │ tempo real
-OBS (overlay.html, Fonte de Navegador) ◀───────────────────────────────────────┘
-```
+## Limites do plano grátis do Supabase
+- 1 GB de arquivos e 5 GB/mês de download. Prefira GIFs e vídeos leves.
+- Tempo real: 200 conexões ao mesmo tempo e 2 milhões de mensagens/mês.
+- O projeto pausa após 7 dias sem uso (é só clicar em **Restore**).
 
-**Segurança:** fica no projeto Supabase que você já tem, mas isolado (tabelas `meme_*`, bucket `memes`). Mods **não** ganham conta no Supabase: entram com **nome + código** que você cria. Sem código válido, ninguém altera nada; a chave pública só deixa *ver* os memes. Testado: escrita direta, leitura de mods/log/segredos e upload direto são bloqueados.
-
----
-
-## PASSO A PASSO DO ZAEL (uma vez só)
-
-### 1. Colocar o painel num link (GitHub Pages, grátis)
-1. https://github.com/new → nome `painel-memes` → **Public** → **Create repository**.
-2. **uploading an existing file** → arraste `overlay.html`, `painel.html`, `config.js` → **Commit changes**.
-3. **Settings → Pages** → Branch `main`, pasta `/ (root)` → **Save**. Espere 1-2 min.
-4. Links:
-   - Painel: `https://zael20.github.io/painel-memes/painel.html`
-   - Overlay: `https://zael20.github.io/painel-memes/overlay.html`
-
-> Precisa ser público para o Pages grátis. Esses 3 arquivos não têm senha nem chave secreta.
-
-### 2. Virar dono
-1. Abra o link do painel → clique **"Sou o dono e é a primeira vez"**.
-2. Código de dono: o que o Claude te passou na conversa.
-3. Seu nome (ex.: `ZAEL`) e crie seu código pessoal (mín. 6, guarde bem).
-4. **Criar dono e entrar**. O código de dono só funciona uma vez.
-
-### 3. Liberar mods (quantos quiser)
-1. Seção **Moderadores** → nome do mod → **gerar código** → **Liberar**.
-2. Mande para o mod, no privado: link do painel, nome e código.
-3. Para tirar alguém: **remover**. Para trocar o código: libere de novo com o mesmo nome.
-
-### 4. OBS
-1. Cena do jogo → **+** → **Navegador** → nome `Memes`.
-2. Desmarque **Arquivo local**. URL = link do **overlay**. Largura **1920**, Altura **1080**.
-3. Marque **Controlar áudio pelo OBS** (som dos memes vai para o mixer).
-4. Deixe **"Desligar fonte quando não visível" desmarcado** (senão gatilhos e bits param).
-5. Coloque a fonte **acima** do jogo e da câmera.
-
-### 5. Testar
-1. No OBS, use o link do overlay com `?teste=1` no fim → borda verde + "tempo real: SUBSCRIBED".
-2. No painel, envie um GIF → **MOSTRAR** → aparece no OBS em ~1 s.
-3. Arraste o GIF na prévia → mexe no OBS.
-4. Funcionou? Tire o `?teste=1`.
-
-### Se a fonte ficar PRETA (já aconteceu no seu PC)
-Teste depois de cada passo:
-1. Botão direito na fonte → **Propriedades** → **Atualizar cache da página atual**.
-2. **Arquivo → Configurações → Avançado** → desmarque **Ativar aceleração de hardware da fonte de navegador** → OK → **feche e abra o OBS**. (Mais provável na GTX 750.)
-3. Use memes leves: GIF/WebM até 720p e até 10 MB.
-4. Continuou? Mande print + log (**Ajuda → Arquivos de log → Enviar o log atual**).
-
-A overlay é leve de propósito: só imagem, vídeo e áudio, sem blur/sombra/efeitos, fundo transparente.
-
-### 6. Bits com o público escolhendo o meme (Twitch)
-1. No painel, selecione um meme → **Preço em bits** (ex.: 100). Vazio = não está à venda.
-2. Card **Twitch** → Canal = seu canal na Twitch → marque **Ligado** e **Bits** → **Salvar Twitch**.
-3. O público manda no chat: `Cheer100 risada` (cheer + nome do meme). Se o valor for igual ou maior que o preço, o meme aparece na live.
-4. Cheer sem nome de meme usa as **regras de bits** (card "Bits / tip / sub"), se você criar alguma.
-5. Divulgue o **cardápio** (lista pública com preços): `https://zael20.github.io/painel-memes/cardapio.html` (coloque num painel da Twitch ou no comando do bot).
-6. Extra: comando `!meme nome` no chat (você escolhe quem pode: só mods, VIPs, subs ou todos) e pontos do canal (recompensa com texto).
-O overlay lê o chat sozinho, sem bot e sem login. Ele precisa estar aberto no OBS.
-
-### 7. Tip / sub / follow / raid (StreamElements)
-1. No painel (só o dono vê): **Bits / tip / sub** → escolha o evento, valor mínimo, meme e duração → **Criar regra**.
-   Ex.: bits ≥ 100 → "risada" 6 s; bits ≥ 1000 → "explosão" 10 s. Vale a de **maior mínimo alcançado**.
-2. Abra **Código do widget para o StreamElements** e copie o JS.
-3. StreamElements → **Streaming tools → Overlays** → abra o overlay que já está no seu OBS (ou crie um 1920x1080).
-4. **+ (Add widget) → Static / Custom → Custom widget** → **Open editor**.
-5. Aba **JS**: apague tudo e cole. Aba **Fields**: cole `{}`. Abas HTML e CSS: podem ficar vazias. **Done** → **Save**.
-6. Teste: no editor do SE, **Emulate → Cheer** (100 bits) → o meme aparece no overlay de memes.
-7. A chave dentro desse JS é secreta: não mostre na live nem mande para ninguém.
-
----
-
-## PASSO A PASSO DO MOD
-
-1. Abra o link do painel que o ZAEL mandou (PC ou celular).
-2. Digite **nome** e **código** que ele te passou → **Entrar**.
-3. **Enviar meme:** arraste GIF/PNG/WebM/MP3 em "Enviar memes". Ele entra **escondido**.
-4. **Posicionar:** arraste na prévia. Bolinha azul ou roda do mouse = tamanho. Sliders = rotação, opacidade, volume.
-5. **MOSTRAR / ESCONDER** coloca e tira da live.
-6. **⚡ mostrar por X s**: aparece e some sozinho.
-7. **Sons:** ▶ toca na live, ■ para.
-8. **Cenas:** seletor "Cena na live" no topo. Memes "(todas as cenas)" aparecem sempre.
-9. **Presets:** salve posições com um nome; **aplicar** volta tudo como estava.
-10. **Animação:** grave keyframes (posição/tamanho/rotação/opacidade em cada tempo) → ▶ prévia. Roda na live enquanto o meme estiver visível.
-11. **Gatilhos:** meme ou som "a cada X min por Y s", sozinho.
-12. **ESCONDER TUDO** (vermelho): emergência.
-13. **Histórico:** quem fez o quê.
-
-Nada de conteúdo que quebre as regras da Twitch/YouTube/TikTok. A responsabilidade da live é do ZAEL.
-
----
-
-## Limites do plano grátis do Supabase (o mesmo projeto do trabalho divide isso)
-- 1 GB de arquivos e 5 GB/mês de download de arquivos (o OBS baixa cada meme uma vez; prefira GIFs pequenos).
-- Tempo real: 200 conexões simultâneas, 2 milhões de mensagens/mês.
-- Projeto grátis **pausa após 7 dias sem uso**. Se pausar: supabase.com/dashboard → **Restore**.
-
-## Remover tudo um dia
-Veja o bloco "DESINSTALAR" no fim do `setup.sql`. Só afeta o que começa com `meme`.
-
-## Fila de alertas e papéis (atualizado 10/12)
-
-- **Mods** usam 🎮 Ao vivo, 🎬 Alertas e 📁 Arquivos (enviam, juntam imagem + som + tempo, editam e apagam). Só a aba ⚙️ Configurações é do dono.
-- **▶ fila**: o alerta entra na fila e toca quando o anterior terminar. Vale para mods, bits, automáticos e StreamElements.
-- **⚡ agora**: fura a fila e toca na hora, por cima.
-- Modo **🧍 um por vez** (padrão) ou **👯 todos juntos** na caixa "Fila da live". ✖ tira um da fila, ⏭ pula o atual, 🧹 limpa.
-- **⛔ ESCONDER TUDO** tira tudo, para os sons e limpa a fila. **↩️ TRAZER DE VOLTA** mostra de novo o que estava 📌 fixo.
-- A fila vive no overlay do OBS: deixe o overlay aberto **só no OBS** (duas cópias abertas = duas filas).
+## Licença das peças usadas
+- Recorte de fundo: [@imgly/background-removal](https://github.com/imgly/background-removal-js) (AGPL-3.0), carregado direto da CDN.
+- Banco/arquivos: [supabase-js](https://github.com/supabase/supabase-js) (MIT).

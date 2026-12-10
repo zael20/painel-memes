@@ -1,12 +1,14 @@
 -- =====================================================================
--- PAINEL DE MEMES ZAEL_BR  -  banco de dados (Supabase, plano Free)
+-- PAINEL DE MEMES  -  banco de dados (Supabase, plano Free)
 --
 -- Tudo aqui usa o prefixo meme_ e o bucket "memes". Não mexe em nenhuma
 -- outra tabela do projeto. Mods NÃO ganham conta no Supabase Auth: entram
 -- com nome + código próprio, e só conseguem chamar as funções meme_*.
 --
--- O Claude já aplicou isto. Se for rodar à mão no SQL Editor,
--- troque TROQUE_CODIGO_DONO e TROQUE_CHAVE_EVENTOS antes.
+-- ANTES DE RODAR: procure TROQUE_CODIGO_DONO (Ctrl+F) e troque por um
+-- código que só você sabe (ex.: Dono-8472-Pipoca). Esse é o "código de
+-- dono", usado UMA vez no painel para criar a conta de dono.
+-- Rode o arquivo inteiro no Supabase > SQL Editor > Run.
 -- =====================================================================
 
 -- ---------- TABELAS ----------
@@ -197,6 +199,7 @@ begin
   if exists (select 1 from public.meme_mods where papel = 'dono') then raise exception 'O painel já tem dono'; end if;
   select codigo_dono_hash into h from public.meme_segredo where id = 1;
   if h is null or extensions.crypt(p_codigo_dono, h) <> h then perform pg_sleep(1); raise exception 'Código de dono errado'; end if;
+  if p_codigo_dono = 'TROQUE_CODIGO_DONO' then raise exception 'Troque o código de dono no setup.sql antes de usar (o padrão é público).'; end if;
   if char_length(coalesce(p_codigo,'')) < 6 then raise exception 'Seu código precisa ter pelo menos 6 caracteres'; end if;
   insert into public.meme_mods (nome, codigo_hash, papel) values (trim(p_nome), extensions.crypt(p_codigo, extensions.gen_salt('bf')), 'dono');
   return public.meme_login(p_nome, p_codigo);
@@ -477,7 +480,7 @@ on conflict (id) do update set public = excluded.public, file_size_limit = exclu
 
 -- ---------- SEGREDOS ----------
 insert into public.meme_segredo (id, codigo_dono_hash, chave_eventos)
-values (1, extensions.crypt('TROQUE_CODIGO_DONO', extensions.gen_salt('bf')), 'TROQUE_CHAVE_EVENTOS')
+values (1, extensions.crypt('TROQUE_CODIGO_DONO', extensions.gen_salt('bf')), encode(extensions.gen_random_bytes(24), 'hex'))   -- a chave de eventos é gerada sozinha
 on conflict (id) do nothing;
 
 -- =====================================================================
@@ -715,4 +718,18 @@ end $$;
 
 revoke all on function public.meme_trazer_de_volta(text), public.meme_fila_modo(text, text) from public;
 grant execute on function public.meme_trazer_de_volta(text), public.meme_fila_modo(text, text) to anon, authenticated;
-select 'fila ok' as resultado;
+
+-- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'meme\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    if f not like 'meme\_\_%' then
+      execute format('grant execute on function %s to anon, authenticated', f);
+    end if;
+  end loop;
+end $$;
+
+select 'Painel de memes instalado. Agora publique a Edge Function meme-arquivos (veja o LEIA-ME).' as resultado;
