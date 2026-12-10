@@ -27,7 +27,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const CFG = window.MEMES_CFG;
-const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession:false } });
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
 const TESTE = new URLSearchParams(location.search).has('teste');
 if (TESTE) document.body.classList.add('teste');
 const statusEl = document.getElementById('status');

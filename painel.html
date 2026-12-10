@@ -208,7 +208,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const CFG = window.MEMES_CFG;
-const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } });
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.querySelectorAll('.canal').forEach(e => e.textContent = CFG.CANAL || '');
@@ -238,28 +238,34 @@ async function funcArquivos(corpo) {
   return j;
 }
 
-function entrou(d) {
+async function entrou(d) {
+  if (typeof d === 'string') d = JSON.parse(d);
   token = d.token; localStorage.setItem('meme_token', token);
-  iniciar();
+  await iniciar();
 }
+const comPrazo = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Sem resposta do servidor em 15 s. Confira a internet ou desative bloqueadores (AdBlock/antivírus) para este site e tente de novo.')), ms))]);
 $('btEntrar').onclick = async () => {
   $('lMsg').textContent = 'entrando…';
-  const { data, error } = await sb.rpc('meme_login', { p_nome: $('lNome').value, p_codigo: $('lCodigo').value });
-  if (error) { $('lMsg').textContent = error.message; return; }
-  entrou(data);
+  try {
+    const { data, error } = await comPrazo(sb.rpc('meme_login', { p_nome: $('lNome').value, p_codigo: $('lCodigo').value }));
+    if (error) { $('lMsg').textContent = error.message; return; }
+    $('lMsg').textContent = 'abrindo o painel…';
+    await entrou(data);
+    $('lMsg').textContent = '';
+  } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); console.error(e); }
 };
 $('lCodigo').onkeydown = e => { if (e.key === 'Enter') $('btEntrar').click(); };
 $('btDono').onclick = async () => {
   const { data, error } = await sb.rpc('meme_virar_dono', { p_codigo_dono: $('dCodigoDono').value.trim(), p_nome: $('dNome').value, p_codigo: $('dCodigo').value });
   if (error) { $('lMsg').textContent = error.message; return; }
-  entrou(data);
+  try { await entrou(data); } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); }
 };
 $('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} localStorage.removeItem('meme_token'); location.reload(); };
 
 async function iniciar() {
   if (!token) { tela('telaLogin'); return; }
   let eu;
-  try { eu = await rpc('meme_eu'); } catch { tela('telaLogin'); return; }
+  try { eu = await comPrazo(rpc('meme_eu')); } catch (e) { tela('telaLogin'); $('lMsg').textContent = 'Erro: ' + (e.message || e); return; }
   meuNome = eu.nome; meuPapel = eu.papel;
   $('eu').textContent = meuNome + (meuPapel === 'dono' ? ' (dono)' : ' (mod)');
   $('modsAdd').classList.toggle('oculto', meuPapel !== 'dono');
