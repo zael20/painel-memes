@@ -57,6 +57,10 @@
   #drop.over { border-color:var(--cor); background:#2a1622; }
   #palco { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:1px solid var(--borda);
            background: repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px; touch-action:none; }
+  #monitor { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:2px solid #3a3f52; background:#05060a; margin-top:8px; }
+  #monitor .rot { position:absolute; left:8px; top:6px; font-size:11px; color:#ff4d4d; font-weight:700; z-index:5; }
+  #mundo2 { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; pointer-events:none; }
+  #mundo2 .pi { cursor:default; }
   #mundo { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
   .pi { position:absolute; transform-origin:50% 50%; cursor:grab; user-select:none; touch-action:none; }
   .pi img, .pi video { display:block; width:100%; height:auto; pointer-events:none; }
@@ -123,12 +127,14 @@
 
   <!-- ===== AO VIVO ===== -->
   <section class="aba" id="aba-vivo">
-    <div class="guia"><b>▶ fila</b> = entra na fila e toca quando o anterior terminar (ninguém atropela ninguém). <b>⚡ agora</b> = fura a fila e toca na hora, por cima. <b>📌</b> = fica fixo até você tirar. <b>⛔ ESCONDER TUDO</b> é a emergência e <b>↩️ TRAZER DE VOLTA</b> desfaz.</div>
+    <div class="guia"><b>▶ fila</b> = entra na fila e toca quando o anterior terminar (ninguém atropela ninguém). <b>⚡ agora</b> = fura a fila e toca na hora, por cima. <b>📌</b> = fica fixo até você tirar. <b>⏹</b> = tira da tela na hora (e da fila). <b>⛔ ESCONDER TUDO</b> é a emergência e <b>↩️ TRAZER DE VOLTA</b> desfaz.</div>
     <div class="vivo">
       <div>
         <div class="card" id="cardFila">
           <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🎞️ Fila da live</h2>
             <div class="linha"><span class="sub">Modo:</span><button class="mini" id="modoFila">🧍 um por vez</button><button class="mini" id="modoJuntos">👯 todos juntos</button></div></div>
+          <div id="monitor"><span class="rot">● NA LIVE AGORA</span><div id="mundo2"></div></div>
+          <div class="sub" id="monSons" style="margin-top:4px"></div>
           <div id="filaInfo" style="margin-top:8px"></div>
           <div class="linha" style="margin-top:8px"><button class="mini" id="btPular">⏭ pular o que está tocando</button><button class="mini" id="btLimparFila">🧹 limpar fila</button></div>
         </div>
@@ -186,13 +192,14 @@
         <span>Nome</span><input id="faNome" maxlength="30" placeholder="ex.: susto1">
         <span>Imagem / GIF / vídeo</span><div><div class="escolha" id="faImgs"></div><span class="sub">Nenhuma aparecendo? Envie na aba 📁 Arquivos.</span></div>
         <span>Som</span><div><div class="linha"><select id="faSom" style="flex:1"></select><button class="mini" id="faOuvir">▶ ouvir</button></div></div>
-        <span>Tempo na tela</span><div class="linha"><input id="faDur" type="number" min="1" max="600" value="6" style="width:90px"><span class="sub">segundos</span></div>
+        <span>Tempo na tela</span><div class="linha"><input id="faDur" type="number" min="1" max="600" value="6" style="width:90px"><span class="sub">segundos</span><label><input type="checkbox" id="faAuto" checked> automático (tempo do áudio + 1 s)</label><span class="sub" id="faDurInfo"></span></div>
         <span>Volume</span><div class="linha"><input id="faVol" type="range" min="0" max="1" step="0.05" value="1" style="width:200px"><span class="sub" id="faVolV">100%</span></div>
         <span>💎 Público com bits</span><div class="linha"><input id="faBits" type="number" min="0" placeholder="vazio = só mods" style="width:140px"><span class="sub">bits (ex.: 100). Vazio = não aparece no cardápio.</span></div>
       </div>
       <div class="linha" style="margin-top:12px">
         <button class="pri" id="faSalvar">💾 Salvar alerta</button>
         <button id="faTestar">⚡ testar na live</button>
+        <button id="faParar" class="lixo">⏹ parar teste</button>
         <button id="faCancelar" class="oculto">cancelar edição</button>
       </div>
     </div>
@@ -504,6 +511,7 @@ function renderVivo() {
         <button class="pri mini" data-d="${a.id}" data-a="disp" title="entra na fila">▶ fila</button>
         <button class="mini" data-d="${a.id}" data-a="agora" title="toca na hora, por cima de tudo">⚡ agora</button>
         ${a.tipo !== 'som' ? `<button class="mini ${a.visivel ? 'on' : ''}" data-d="${a.id}" data-a="fixo" title="deixar fixo na tela">📌</button>` : ''}
+        <button class="lixo" data-d="${a.id}" data-a="parar" title="tirar da tela agora (e da fila)">⏹</button>
       </div></div>`).join('')
     || `<p class="sub">Nenhum alerta ainda. Crie na aba 🎬 Alertas.</p>`;
 }
@@ -512,6 +520,7 @@ $('botoesVivo').onclick = ev => {
   const it = itens.get(b.dataset.d); if (!it) return;
   if (b.dataset.a === 'disp') { cmd('pulso', it.id, it.duracao_seg || 6); toast(estado.modo_fila === 'juntos' ? '▶ ' + it.nome : '▶ ' + it.nome + ' entrou na fila'); }
   if (b.dataset.a === 'agora') { cmd('agora', it.id, it.duracao_seg || 6); toast('⚡ ' + it.nome + ' agora'); }
+  if (b.dataset.a === 'parar') pararAlerta(it);
   if (b.dataset.a === 'fixo') { salvar(it.id, { visivel: !it.visivel }); renderVivo(); renderPalco(); }
 };
 $('btPanico').onclick = async () => {
@@ -526,6 +535,11 @@ $('btVolta').onclick = async () => {
   await carregarTudo();
 };
 
+function pararAlerta(it) {
+  cmd('parar', it.id);
+  if (it.visivel) { salvar(it.id, { visivel: false }); renderVivo(); renderPalco(); }
+  toast('⏹ ' + it.nome + ' saiu da tela');
+}
 // ---------------- FILA (o overlay no OBS manda a fila por broadcast) ----------------
 let filaDados = null, filaVisto = 0;
 const canalFila = sb.channel('memes-fila');
@@ -535,13 +549,37 @@ function renderFila() {
   const modo = estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
   $('modoFila').classList.toggle('on', modo === 'fila'); $('modoJuntos').classList.toggle('on', modo === 'juntos');
   const f = filaDados, vivo = f && Date.now() - filaVisto < 12000;
+  renderMonitor(vivo ? f : null);
   if (!vivo) { $('filaInfo').innerHTML = '<span class="sub">⚠️ O overlay do OBS não está aberto (ou o OBS está fechado). Os alertas só tocam com ele aberto.</span>'; return; }
-  const at = f.atual ? `▶️ <b>${esc(f.atual.nome)}</b> <span class="sub">${f.atual.quem ? 'por ' + esc(f.atual.quem) + ' • ' : ''}faltam ${f.atual.resta}s</span>` : '<span class="sub">Nada tocando agora.</span>';
+  const at = f.atual ? `▶️ <b>${esc(f.atual.nome)}</b> <span class="sub">${f.atual.quem ? 'por ' + esc(f.atual.quem) + ' • ' : ''}faltam ${f.atual.resta}s</span> <button class="lixo" data-parar-atual="1" title="tirar da tela agora">⏹ parar</button>` : '<span class="sub">Nada tocando agora.</span>';
   const lista = (f.fila || []).map((x, i) => `<div class="item"><span class="nome">${i + 1}. <b>${esc(x.nome)}</b> <span class="sub">${x.quem ? 'por ' + esc(x.quem) : ''} • ${x.seg}s</span></span><button class="lixo" data-cancelar="${x.id}" title="tirar da fila">✖</button></div>`).join('');
   $('filaInfo').innerHTML = at + (lista ? `<div style="margin-top:6px">${lista}</div>` : '<div class="sub" style="margin-top:4px">Fila vazia.</div>');
 }
 setInterval(renderFila, 3000);
-$('filaInfo').onclick = ev => { const id = ev.target.dataset.cancelar; if (id) cmd('cancelar', null, Number(id)); };
+const elsMon = new Map();
+function renderMonitor(f) {
+  const mon = $('monitor'), m2 = $('mundo2');
+  m2.style.transform = `scale(${(mon.clientWidth || 1) / 1920})`;
+  const ids = new Set(f ? f.na_tela || [] : []);
+  for (const [id, e] of elsMon) { const it = itens.get(id); if (!ids.has(id) || !it || it.url !== e.url) { e.div.remove(); elsMon.delete(id); } }
+  for (const id of ids) {
+    const it = itens.get(id); if (!it) continue;
+    let e = elsMon.get(id);
+    if (!e) {
+      const div = document.createElement('div'); div.className = 'pi';
+      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = it.url;
+      if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
+      div.append(midia); m2.appendChild(div); e = { div, url: it.url }; elsMon.set(id, e);
+    }
+    const st = e.div.style;
+    st.width = it.largura + 'px'; st.left = it.x + 'px'; st.top = it.y + 'px';
+    st.transform = `translate(-50%,-50%) rotate(${it.rotacao}deg)`; st.opacity = it.opacidade ?? 1; st.zIndex = 10 + (it.camada || 0);
+  }
+  const sons = (f?.sons || []).map(id => itens.get(id)?.nome).filter(Boolean);
+  $('monSons').textContent = !f ? '' : (ids.size ? '' : 'Tela limpa (nada aparecendo). ') + (sons.length ? '🔊 tocando: ' + sons.join(', ') : '');
+}
+new ResizeObserver(() => renderMonitor(filaDados && Date.now() - filaVisto < 12000 ? filaDados : null)).observe($('monitor'));
+$('filaInfo').onclick = ev => { const id = ev.target.dataset.cancelar; if (id) cmd('cancelar', null, Number(id)); if (ev.target.dataset.pararAtual) cmd('pular'); };
 $('btPular').onclick = () => cmd('pular');
 $('btLimparFila').onclick = () => { if (confirm('Tirar todos que estão esperando na fila?')) cmd('limpar_fila'); };
 $('modoFila').onclick = async () => { estado.modo_fila = 'fila'; renderFila(); await rpc('meme_fila_modo', { p_modo: 'fila' }).catch(() => {}); toast('🧍 Um alerta por vez, na ordem'); };
@@ -778,12 +816,36 @@ function renderFormAlerta() {
   $('faSom').innerHTML = '<option value="">(sem som)</option>' + sons().map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
   $('faSom').value = itens.has(atual) ? atual : '';
 }
-$('faImgs').onclick = ev => { const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img; renderFormAlerta(); };
+$('faImgs').onclick = ev => { const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img; renderFormAlerta(); tempoAuto(); };
+// tempo automático: duração do som (ou do vídeo, se não tiver som) + 1 s para não cortar a última palavra
+const duracoes = new Map();
+function duracaoMidia(it) {
+  if (!it) return Promise.resolve(0);
+  if (duracoes.has(it.id)) return Promise.resolve(duracoes.get(it.id));
+  return new Promise(res => {
+    const m = it.tipo === 'video' ? document.createElement('video') : new Audio();
+    let feito = false; const fim = d => { if (feito) return; feito = true; d = isFinite(d) ? d : 0; if (d) duracoes.set(it.id, d); res(d); };
+    m.preload = 'metadata'; m.onloadedmetadata = () => fim(m.duration); m.onerror = () => fim(0); setTimeout(() => fim(0), 8000); m.src = it.url;
+  });
+}
+async function tempoAuto() {
+  if (!$('faAuto').checked) { $('faDur').disabled = false; $('faDurInfo').textContent = ''; return; }
+  const som = itens.get($('faSom').value), img = itens.get(faImg);
+  const fonte = som || (img && img.tipo === 'video' ? img : null);
+  if (!fonte) { $('faDur').disabled = false; $('faDurInfo').textContent = '(sem som: escolha o tempo)'; return; }
+  $('faDur').disabled = true; $('faDurInfo').textContent = 'medindo…';
+  const d = await duracaoMidia(fonte);
+  if (!d) { $('faDur').disabled = false; $('faDurInfo').textContent = '(não deu para medir: escolha o tempo)'; return; }
+  $('faDur').value = Math.min(600, Math.ceil(d) + 1);
+  $('faDurInfo').textContent = `(${fonte.tipo === 'som' ? 'áudio' : 'vídeo'} tem ${d.toFixed(1)} s)`;
+}
+$('faAuto').onchange = tempoAuto;
+$('faSom').onchange = tempoAuto;
 $('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
 $('faOuvir').onclick = () => { const s = itens.get($('faSom').value); if (!s) return toast('Escolha um som.'); const a = new Audio(s.url); a.volume = Number($('faVol').value); a.play(); };
 function limparForm() {
   editandoId = null; faImg = ''; $('faNome').value = ''; $('faSom').value = ''; $('faDur').value = 6; $('faBits').value = ''; $('faVol').value = 1; $('faVolV').textContent = '100%';
-  $('faTitulo').textContent = '➕ Novo alerta'; $('faCancelar').classList.add('oculto'); renderFormAlerta();
+  $('faTitulo').textContent = '➕ Novo alerta'; $('faCancelar').classList.add('oculto'); $('faAuto').checked = true; renderFormAlerta(); tempoAuto();
 }
 $('faCancelar').onclick = limparForm;
 function lerForm() {
@@ -796,6 +858,7 @@ function lerForm() {
   return { nome, somId, dur: Math.max(1, Math.min(600, Number($('faDur').value) || 6)), bits: Math.max(0, Math.round(Number($('faBits').value) || 0)), vol: Number($('faVol').value) };
 }
 $('faSalvar').onclick = async () => {
+  if ($('faAuto').checked) await tempoAuto();
   const f = lerForm(); if (!f) return;
   const alvo = faImg || f.somId;          // o alerta mora na imagem (ou no som, se for só som)
   if (editandoId && editandoId !== alvo) { salvar(editandoId, { alerta: false, bits: '', som_id: '' }, false); }
@@ -805,6 +868,7 @@ $('faSalvar').onclick = async () => {
   if (faImg && f.somId) salvar(f.somId, { volume: f.vol }, false);
   toast(`✅ Alerta "${f.nome}" salvo`); limparForm(); tudo();
 };
+$('faParar').onclick = () => { const it = itens.get(editandoId || faImg || $('faSom').value); if (it) pararAlerta(it); };
 $('faTestar').onclick = () => {
   const alvo = editandoId || faImg || $('faSom').value;
   if (!alvo || !itens.get(alvo)?.alerta) return toast('Salve o alerta primeiro, depois teste.');
@@ -816,20 +880,21 @@ function renderAlertas() {
     return `<div class="al" data-id="${a.id}">
       <div class="topo"><div class="th">${midiaHtml(a)}</div><div><div class="nome">${esc(a.nome)}</div>
       <div class="info">🔊 ${som ? esc(som.nome) : '—'} • ⏱ ${a.duracao_seg || 6}s<br>${a.bits ? `💎 <b>${a.bits} bits</b> • público: <code>Cheer${a.bits} ${slugN(a.nome)}</code>` : 'só mods disparam'}</div></div></div>
-      <div class="linha"><button class="pri mini" data-a="disp">⚡ testar</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑 remover alerta</button></div></div>`;
+      <div class="linha"><button class="pri mini" data-a="disp">⚡ testar</button><button class="lixo" data-a="parar" title="tirar da tela agora">⏹ parar</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑 remover alerta</button></div></div>`;
   }).join('') || '<p class="sub">Nenhum alerta. Monte o primeiro no formulário acima.</p>';
 }
 $('listaAlertas').onclick = ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.al')?.dataset.id; if (!a || !id) return;
   const it = itens.get(id); if (!it) return;
   if (a === 'disp') cmd('agora', id, it.duracao_seg || 6);
+  if (a === 'parar') pararAlerta(it);
   if (a === 'del') { if (!confirm(`Remover o alerta "${it.nome}"? (os arquivos continuam em 📁 Arquivos)`)) return; salvar(id, { alerta: false, bits: '', visivel: false }, false); it.bits = null; tudo(); }
   if (a === 'edit') {
     editandoId = id; faImg = it.tipo === 'som' ? '' : id;
     $('faNome').value = it.nome; $('faDur').value = it.duracao_seg || 6; $('faBits').value = it.bits || '';
     $('faVol').value = (it.tipo === 'som' ? it.volume : itens.get(it.som_id)?.volume) ?? 1; $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
     renderFormAlerta(); $('faSom').value = it.tipo === 'som' ? id : (it.som_id || '');
-    $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto');
+    $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto'); tempoAuto();
     $('formAlerta').scrollIntoView({ behavior: 'smooth' });
   }
 };
