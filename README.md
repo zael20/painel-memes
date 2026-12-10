@@ -6,7 +6,7 @@ Os alertas aparecem no OBS por uma **Fonte de Navegador**. Os mods **não** prec
 
 - **Sem limite** de mods, alertas, sons, cenas, posições salvas, animações e automáticos.
 - **Bits da Twitch:** o público escolhe o alerta pelo chat (`Cheer100 susto1`).
-- **StreamElements:** tip, sub, follow e raid também podem disparar alertas.
+- **StreamElements:** tip (Pix), sub, sub de presente, follow e raid também podem disparar alertas e roletas.
 - **Fila:** um alerta por vez, na ordem em que chegaram, ou todos juntos.
 - **Histórico** de quem fez o quê.
 
@@ -152,11 +152,21 @@ Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
 - **Cenas, posições salvas e animação (keyframes)** ficam ao lado da tela.
 
 ### 🎡 Roleta de prêmios (dono e mods)
-1. Na aba **🎡 Roleta**, dê um nome e escreva os itens, um por linha. As cores vêm sozinhas.
-2. Escolha o tamanho e a posição e, se quiser, um preço em bits.
-3. **▶ girar** entra na fila. **⚡ girar agora** gira na hora.
-- A roleta gira por 2 a 3 s e para num item sorteado. O resultado fica 4,5 s na live e aparece no painel.
-- Com preço, o público gira mandando `Cheer100 nome-da-roleta`.
+1. Na aba **🎡 Roleta**, dê um nome e adicione os itens (**➕ item** ou Enter). As cores vêm sozinhas.
+2. Em cada item:
+   - **Chance**: normal, alta (2x), baixa ou bem baixa. O item continua na roda, só cai menos.
+   - **Limite**: "cai **2**x → descansa **3**" quer dizer que, depois de cair 2 vezes, o item fica apagado (💤) por 3 rodadas e não pode cair. É bom para "dose" em live alcoólica.
+3. **Prévia na tela da live**: arraste a roleta até onde ela deve aparecer. A bolinha verde ou o controle **Tamanho** mudam o tamanho.
+4. **O que faz girar sozinha** (opcional): 💎 bits, 💰 Pix/doação, ⭐ sub, 🎁 sub de presente, ❤️ follow e 🚀 raid, cada um com um valor mínimo.
+5. **Pausas** (opcional):
+   - "Depois de cada giro automático, pausar X min".
+   - "Se chegar Pix de R$80 ou mais → pausar 20 min".
+   - Durante a pausa, os giros automáticos ficam **guardados** e o mod solta depois com **girar 1 guardado**. Também dá para **liberar agora** a pausa.
+6. **▶ girar** entra na fila. **⚡ girar agora** gira na hora. O giro manual de mod funciona mesmo com a roleta em pausa.
+- O sorteio é feito no servidor (respeita chance, limite e pausa). A roleta gira 2 a 3 s e para no item sorteado. O resultado fica 4,5 s na live e aparece no painel.
+- **↺ zerar** limpa contagens, descansos e pausa (bom no começo de cada live).
+- Os gatilhos automáticos usam o widget do StreamElements (seção abaixo). Para bits na roleta, o público manda `Cheer100 nome-da-roleta`.
+- Pix só chega se a sua plataforma de Pix aparecer como **tip** no StreamElements (o Pix do próprio StreamElements aparece). Se você usa LivePix ou outra, confira se ela manda o evento para o StreamElements.
 
 ### 💬 Texto no alerta
 No formulário do alerta, preencha **Texto na tela** e escolha cor, tamanho e posição (embaixo, em cima ou no meio da imagem). Num alerta só de som, o texto aparece sozinho no meio.
@@ -168,12 +178,13 @@ No formulário do alerta, preencha **Texto na tela** e escolha cor, tamanho e po
 4. Divulgue o **cardápio** (link público com os preços) num painel da Twitch ou no bot.
 - O overlay lê o chat sozinho, sem bot e sem login, mas precisa estar aberto no OBS.
 
-### Tip / sub / follow / raid (StreamElements), opcional
+### Tip / sub / sub de presente / follow / raid / bits da roleta (StreamElements), opcional
 1. Em **⚙️ Configurações → Valor automático**, crie as regras (ex.: sub → "festa").
 2. Abra **Código do widget do StreamElements** e copie.
 3. No StreamElements, vá em **Overlays**, abra o seu overlay e clique em **+ → Custom widget → Open editor**.
 4. Na aba **JS**, cole o código. Na aba **Fields**, cole `{}`. Depois clique em **Done** e **Save**.
 5. A chave dentro desse código é **secreta**: não mostre na live.
+6. **Já tinha colado o widget antes?** Copie o código de novo e substitua. A versão nova manda também os bits (para a roleta) e separa **sub de presente** de sub normal. Para alertas de presente, crie uma regra "sub de presente".
 
 ### ⏰ Automáticos
 Em **⚙️ Configurações → Automáticos**, escolha um alerta para aparecer sozinho a cada X minutos. Ele entra na fila.
