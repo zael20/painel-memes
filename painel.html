@@ -216,13 +216,20 @@ function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.style.
 function tela(q) { ['telaLogin','telaApp'].forEach(t => $(t).classList.toggle('oculto', t !== q)); }
 
 // ---------------- sessão ----------------
-let token = localStorage.getItem('meme_token') || '';
+// O endereço zael20.github.io é dividido com seus outros sites do GitHub Pages; se o
+// armazenamento estiver cheio, guarda o login só nesta aba (sessionStorage) ou na memória.
+const guarda = {
+  get() { try { return localStorage.getItem('meme_token') || sessionStorage.getItem('meme_token') || ''; } catch { return ''; } },
+  set(v) { try { localStorage.setItem('meme_token', v); return; } catch {} try { sessionStorage.setItem('meme_token', v); } catch {} },
+  del() { try { localStorage.removeItem('meme_token'); } catch {} try { sessionStorage.removeItem('meme_token'); } catch {} }
+};
+let token = guarda.get();
 let meuNome = '', meuPapel = null;
 
 async function rpc(fn, args = {}) {
   const { data, error } = await sb.rpc(fn, { p_token: token, ...args });
   if (error) {
-    if (/Sessão expirada/.test(error.message)) { localStorage.removeItem('meme_token'); token = ''; tela('telaLogin'); }
+    if (/Sessão expirada/.test(error.message)) { guarda.del(); token = ''; tela('telaLogin'); }
     toast('Erro: ' + error.message, 5000);
     throw error;
   }
@@ -240,7 +247,7 @@ async function funcArquivos(corpo) {
 
 async function entrou(d) {
   if (typeof d === 'string') d = JSON.parse(d);
-  token = d.token; localStorage.setItem('meme_token', token);
+  token = d.token; guarda.set(token);
   await iniciar();
 }
 const comPrazo = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Sem resposta do servidor em 15 s. Confira a internet ou desative bloqueadores (AdBlock/antivírus) para este site e tente de novo.')), ms))]);
@@ -260,7 +267,7 @@ $('btDono').onclick = async () => {
   if (error) { $('lMsg').textContent = error.message; return; }
   try { await entrou(data); } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); }
 };
-$('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} localStorage.removeItem('meme_token'); location.reload(); };
+$('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} guarda.del(); location.reload(); };
 
 async function iniciar() {
   if (!token) { tela('telaLogin'); return; }
