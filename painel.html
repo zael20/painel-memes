@@ -74,6 +74,11 @@
   #camRet { position:absolute; outline:2px dashed #3ddc84; background:rgba(61,220,132,.15); cursor:move; }
   #camRet span { position:absolute; left:4px; top:2px; font-size:11px; color:#3ddc84; }
   #camRet .alca { position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
+  .pzItem { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
+  .pzItem input[type=number] { width:70px; }
+  body.mod .soDonoRol { display:none !important; }
+  body.mod .rolItem { grid-template-columns: 1fr 30px; }
+  body.mod .rolItem > :nth-child(2), body.mod .rolItem > :nth-child(3) { display:none; }
   #rolPalco { position:relative; width:100%; aspect-ratio:16/9; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
   #rolPalco canvas { position:absolute; cursor:move; }
   #rolPalco .alca { position:absolute; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
@@ -84,6 +89,7 @@
   .gat { display:grid; grid-template-columns: 180px 1fr; gap:6px 10px; align-items:center; }
   .gat input[type=number] { width:90px; }
   .rolEst { font-size:12px; margin-top:6px; }
+  body:not(.mod) .soMod { display:none; }
   .rolEst .pausa { color:#ffb020; font-weight:700; }
   #monitor { position:relative; width:100%; max-width:480px; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:2px solid #3a3f52; background:#05060a; margin-top:8px; }
   #monitor .rot { position:absolute; left:8px; top:6px; font-size:11px; color:#ff4d4d; font-weight:700; z-index:9999; }
@@ -356,6 +362,7 @@
         <div class="rolItem sub" style="margin-bottom:2px"><span>texto</span><span>chance</span><span>limite</span><span></span></div>
         <div id="rolLista"></div>
         <div class="linha"><button class="mini" id="rolAdd">➕ item</button><span class="sub">Limite: se cair <b>N</b> vezes, descansa <b>R</b> rodadas (fica na roda, mas não cai). Vazio = sem limite.</span></div>
+        <div class="soDonoRol">
         <h3 style="margin:14px 0 6px">O que faz girar sozinha</h3>
         <div class="gat" id="rolGat">
           <label><input type="checkbox" data-g="bits"> 💎 Bits</label><span>a partir de <input type="number" min="1" data-m="bits" placeholder="100"> bits <span class="sub">(no chat: <code>Cheer100 nome-da-roleta</code>)</span></span>
@@ -372,19 +379,27 @@
           <span>Se chegar</span><span><select id="rolPzEv"><option value="tip">💰 Pix/doação (R$)</option><option value="bits">💎 bits</option><option value="subgift">🎁 subs de presente</option><option value="raid">🚀 raid</option><option value="qualquer">qualquer evento</option></select>
             de <input type="number" min="0" step="0.01" id="rolPzValor" placeholder="80"> ou mais → pausar <input type="number" min="0" id="rolPzMin" placeholder="20"> min</span>
         </div>
-        <p class="sub" style="margin:4px 0 0">Durante a pausa, os giros automáticos ficam <b>guardados</b> e o mod solta depois. Giro manual de mod sempre funciona.</p>
+        <div class="gat" style="margin-top:6px">
+          <span>🎯 Meta em Pix/doações</span><span>quando somar R$ <input type="number" min="0" step="0.01" id="rolMetaValor" placeholder="100"> → pausar a roleta <input type="number" min="0" id="rolMetaMin" placeholder="30"> min <span class="sub">(a soma recomeça depois)</span></span>
+        </div>
+        <h3 style="margin:12px 0 4px;font-size:13px">Pausa por item</h3>
+        <div id="rolPzItens"></div>
+        <div class="linha"><button class="mini" id="rolPzAdd">➕ pausa por item</button><span class="sub">ex.: caiu "Dose" → pausar a Dose por 30 min (ela fica na roda, mas não cai) ou só diminuir a chance dela.</span></div>
+        <p class="sub" style="margin:4px 0 0">Durante a pausa da roleta, os giros automáticos ficam <b>guardados</b> e o dono solta depois. Giro manual sempre funciona (a pausa por item continua valendo).</p>
+        </div>
+        <p class="sub soMod" style="margin:8px 0 0">🔒 Chance, limite, o que faz girar sozinha, pausas, tamanho e posição: só o dono mexe. Mod adiciona e tira itens.</p>
         <div class="linha" style="margin-top:12px"><button class="pri" id="rolSalvar">💾 Salvar roleta</button><button id="rolCancelar" class="oculto">cancelar edição</button></div>
       </div>
       <div class="card" style="text-align:center">
         <h2>Prévia na tela da live</h2>
         <div id="rolPalco"><canvas id="rolPrev" width="520" height="520"></canvas><div class="alca" id="rolAlca"></div></div>
-        <div class="linha" style="margin-top:8px;justify-content:center">
+        <div class="linha soDonoRol" style="margin-top:8px;justify-content:center">
           <span>Tamanho</span><input id="rolTam" type="range" min="200" max="1080" step="10" value="600" style="width:180px"><b id="rolTamV">600</b><span class="sub">px</span>
         </div>
-        <div class="linha" style="justify-content:center;margin-top:4px">
+        <div class="linha soDonoRol" style="justify-content:center;margin-top:4px">
           <button class="mini" data-rp="centro">centro</button><button class="mini" data-rp="left">esquerda</button><button class="mini" data-rp="right">direita</button><button class="mini" data-rp="top">alto</button><button class="mini" data-rp="bottom">baixo</button>
         </div>
-        <p class="sub">Arraste a roleta para posicionar. Bolinha verde = tamanho.</p>
+        <p class="sub soDonoRol">Arraste a roleta para posicionar. Bolinha verde = tamanho.</p>
         <p class="sub" id="rolRes">Último resultado: —</p>
       </div>
     </div>
@@ -515,6 +530,7 @@ async function iniciar() {
   meuNome = eu.nome; meuPapel = eu.papel;
   $('eu').textContent = meuNome + (ehDono() ? ' (dono)' : ' (mod)');
   document.querySelectorAll('.soDono').forEach(b => b.classList.toggle('oculto', !ehDono()));
+  document.body.classList.toggle('mod', !ehDono());
   tela('telaApp');
   await carregarTudo();
   ligarTempoReal();
@@ -1251,7 +1267,7 @@ function rolAtualizar() {
   rolPos.x = Math.max(tam / 2, Math.min(1920 - tam / 2, rolPos.x)); rolPos.y = Math.max(tam / 2, Math.min(1080 - tam / 2, rolPos.y));
   Object.assign(cv.style, { width: tam * k + 'px', height: tam * k + 'px', left: (rolPos.x - tam / 2) * k + 'px', top: (rolPos.y - tam / 2) * k + 'px' });
   const al = $('rolAlca'); al.style.left = ((rolPos.x + tam / 2) * k - 10) + 'px'; al.style.top = ((rolPos.y + tam / 2) * k - 10) + 'px';
-  const its = rolItensForm(); desenharRoda(cv, its.length ? its : [{ t: '…' }, { t: '…' }]); rolMostrarChances();
+  const its = rolItensForm(); desenharRoda(cv, its.length ? its : [{ t: '…' }, { t: '…' }]); rolMostrarChances(); rolPzOpcoes();
 }
 $('rolTam').oninput = rolAtualizar;
 addEventListener('resize', () => { if (!$('aba-roleta').classList.contains('oculto')) rolAtualizar(); });
@@ -1264,7 +1280,7 @@ document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
 });
 (() => {
   let arr = null;
-  const ini = (modo, e) => { arr = { modo, sx: e.clientX, sy: e.clientY, x: rolPos.x, y: rolPos.y, tam: Number($('rolTam').value) }; e.target.setPointerCapture(e.pointerId); e.preventDefault(); };
+  const ini = (modo, e) => { if (!ehDono()) return; arr = { modo, sx: e.clientX, sy: e.clientY, x: rolPos.x, y: rolPos.y, tam: Number($('rolTam').value) }; e.target.setPointerCapture(e.pointerId); e.preventDefault(); };
   $('rolPrev').addEventListener('pointerdown', e => ini('mover', e));
   $('rolAlca').addEventListener('pointerdown', e => ini('tam', e));
   const mov = e => {
@@ -1289,16 +1305,52 @@ function rolPorGatilhos(gs) {
     const m = $('rolGat').querySelector(`[data-m="${c.dataset.g}"]`); if (m && m.type !== 'hidden') m.value = g ? g.minimo : '';
   });
 }
+function linhaPzItem(r = {}) {
+  const d = document.createElement('div'); d.className = 'pzItem';
+  d.innerHTML = `se cair <select class="it"></select> → <select class="ac"><option value="pausar">pausar esse item</option><option value="diminuir">diminuir a chance dele</option></select>
+    <select class="pe"><option value="0.3">para baixa</option><option value="0.1">para bem baixa</option></select>
+    por <input type="number" class="mi" min="1" value="${r.minutos || 30}"> min <button class="lixo mini">✕</button>`;
+  d.dataset.t = r.t || '';
+  d.querySelector('.ac').value = r.acao === 'diminuir' ? 'diminuir' : 'pausar';
+  d.querySelector('.pe').value = String(r.peso) === '0.1' ? '0.1' : '0.3';
+  d.querySelector('.ac').onchange = () => { d.querySelector('.pe').style.display = d.querySelector('.ac').value === 'diminuir' ? '' : 'none'; };
+  d.querySelector('.ac').onchange();
+  d.querySelector('.it').onchange = () => { d.dataset.t = d.querySelector('.it').value; };
+  d.querySelector('button').onclick = () => d.remove();
+  return d;
+}
+function rolPzOpcoes() {   // atualiza a lista de itens nos selects
+  const ts = rolItensForm().map(i => i.t);
+  $('rolPzItens').querySelectorAll('.pzItem').forEach(d => {
+    const sel = d.querySelector('.it'), atual = d.dataset.t || ts[0] || '';
+    const lista = ts.includes(atual) || !atual ? ts : [atual, ...ts];
+    sel.innerHTML = lista.map(t => `<option value="${esc(t)}">${esc(t)}${ts.includes(t) ? '' : ' (não está mais na roda)'}</option>`).join('');
+    sel.value = atual; d.dataset.t = sel.value;
+  });
+}
+$('rolPzAdd').onclick = () => { if (rolItensForm().length < 1) return toast('Adicione os itens primeiro.'); $('rolPzItens').appendChild(linhaPzItem()); rolPzOpcoes(); };
 function rolLerPausa() {
   const p = {}, i = Number($('rolIntervalo').value), v = Number($('rolPzValor').value), m = Number($('rolPzMin').value);
   if (i > 0) p.intervalo_min = i;
   if (v > 0 && m > 0) { p.evento = $('rolPzEv').value; p.valor = v; p.minutos = m; }
+  const mv = Number($('rolMetaValor').value), mm = Number($('rolMetaMin').value);
+  if (mv > 0 && mm > 0) p.meta = { valor: mv, minutos: mm };
+  const its = [...$('rolPzItens').querySelectorAll('.pzItem')].map(d => {
+    const t = d.querySelector('.it').value, mi = Number(d.querySelector('.mi').value), ac = d.querySelector('.ac').value;
+    return t && mi > 0 ? { t, acao: ac, minutos: mi, ...(ac === 'diminuir' ? { peso: Number(d.querySelector('.pe').value) } : {}) } : null;
+  }).filter(Boolean);
+  if (its.length) p.itens = its;
   return p;
+}
+function rolPorPausa(p = {}) {
+  $('rolIntervalo').value = p.intervalo_min || ''; $('rolPzEv').value = p.evento || 'tip'; $('rolPzValor').value = p.valor || ''; $('rolPzMin').value = p.minutos || '';
+  $('rolMetaValor').value = p.meta?.valor || ''; $('rolMetaMin').value = p.meta?.minutos || '';
+  $('rolPzItens').innerHTML = ''; (p.itens || []).forEach(r => $('rolPzItens').appendChild(linhaPzItem(r))); rolPzOpcoes();
 }
 function limparRoleta() {
   rolEditando = null; $('rolNome').value = ''; $('rolTam').value = 600; rolPos.x = 960; rolPos.y = 540;
   $('rolLista').innerHTML = ''; for (let i = 0; i < 4; i++) $('rolLista').appendChild(linhaItem());
-  rolPorGatilhos([]); $('rolIntervalo').value = ''; $('rolPzEv').value = 'tip'; $('rolPzValor').value = ''; $('rolPzMin').value = '';
+  rolPorGatilhos([]); rolPorPausa({});
   $('rolTitulo').textContent = '➕ Nova roleta'; $('rolCancelar').classList.add('oculto'); rolAtualizar();
 }
 $('rolCancelar').onclick = limparRoleta;
@@ -1315,12 +1367,18 @@ const NOMES_EV = { bits: '💎 bits', tip: '💰 Pix R$', sub: '⭐ sub', subgif
 function rolEstado(r) {
   const e = r.estado || {}, its = r.itens || [], partes = [];
   const ate = e.pausa_ate && new Date(e.pausa_ate);
-  if (ate && ate > new Date()) partes.push(`<span class="pausa">⏸ pausada até ${ate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span> <button class="mini" data-a="liberar">liberar agora</button>`);
-  if (e.pendentes > 0) partes.push(`📦 ${e.pendentes} giro(s) guardado(s) <button class="mini" data-a="pendente">girar 1 guardado</button>`);
+  const dn = ehDono();
+  if (ate && ate > new Date()) partes.push(`<span class="pausa">⏸ pausada até ${ate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>${dn ? ' <button class="mini" data-a="liberar">liberar agora</button>' : ''}`);
+  if (e.pendentes > 0) partes.push(`📦 ${e.pendentes} giro(s) guardado(s)${dn ? ' <button class="mini" data-a="pendente">girar 1 guardado</button>' : ''}`);
   const dorm = Object.entries(e.descanso || {}).filter(([, v]) => v > 0).map(([i, v]) => `💤 ${esc(textoItem(its[i]))} (${v} rodada${v > 1 ? 's' : ''})`);
   if (dorm.length) partes.push(dorm.join(' • '));
+  const agora = new Date(), hm = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const tempo = Object.entries(e.item_ate || {}).filter(([, v]) => v && new Date(v.ate) > agora)
+    .map(([t, v]) => `${Number(v.peso) > 0 ? '🔻' : '⏳'} ${esc(t)} ${Number(v.peso) > 0 ? 'com chance menor' : 'pausado'} até ${hm(v.ate)}`);
+  if (tempo.length) partes.push(tempo.join(' • '));
+  if (r.pausa?.meta?.valor) partes.push(`🎯 meta: R$ ${Number(e.acumulado || 0).toFixed(2).replace('.', ',')} de R$ ${Number(r.pausa.meta.valor).toFixed(2).replace('.', ',')}`);
   if (e.ultimo) partes.push(`último: <b>${esc(e.ultimo.t || '')}</b>${e.ultimo.quem ? ' — ' + esc(e.ultimo.quem) : ''}`);
-  if (Object.keys(e).length) partes.push(`<button class="mini" data-a="zerar" title="zera contagens, descansos e pausa">↺ zerar</button>`);
+  if (dn && Object.keys(e).length) partes.push(`<button class="mini" data-a="zerar" title="zera contagens, descansos e pausa">↺ zerar</button>`);
   return partes.join('<br>');
 }
 function renderRoletas() {
@@ -1329,7 +1387,7 @@ function renderRoletas() {
     return `<div class="rol" data-id="${r.id}"><canvas width="220" height="220"></canvas>
     <div style="flex:1;min-width:0"><b style="font-size:15px">🎡 ${esc(r.nome)}</b><div class="sub">${(r.itens || []).length} itens • ${gs ? 'gira sozinha com: ' + gs : 'só mods giram'}${r.bits ? ` • chat: <code>Cheer${r.bits} ${slugN(r.nome)}</code>` : ''}</div>
     <div class="rolEst">${rolEstado(r)}</div>
-    <div class="linha" style="margin-top:8px"><button class="pri mini" data-a="fila">▶ girar (fila)</button><button class="mini" data-a="agora">⚡ girar agora</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑</button></div></div></div>`;
+    <div class="linha" style="margin-top:8px"><button class="pri mini" data-a="fila">▶ girar (fila)</button><button class="mini" data-a="agora">⚡ girar agora</button><button class="mini" data-a="edit">✏️ ${ehDono() ? 'editar' : 'itens'}</button>${ehDono() ? '<button class="lixo" data-a="del">🗑</button>' : ''}</div></div></div>`;
   }).join('') || '<p class="sub">Nenhuma roleta ainda. Crie no formulário acima.</p>';
   $('listaRoletas').querySelectorAll('.rol').forEach(el => {
     const r = roletas.find(x => x.id === el.dataset.id); if (!r) return;
@@ -1337,7 +1395,7 @@ function renderRoletas() {
     desenharRoda(el.querySelector('canvas'), r.itens || [], new Set(Object.keys(d).filter(k => d[k] > 0).map(Number)));
   });
 }
-setInterval(() => { if (roletas.some(r => r.estado && r.estado.pausa_ate)) renderRoletas(); }, 30000);
+setInterval(() => { if (roletas.some(r => r.estado && (r.estado.pausa_ate || r.estado.item_ate))) renderRoletas(); }, 30000);
 $('listaRoletas').onclick = async ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.rol')?.dataset.id; if (!a || !id) return;
   const r = roletas.find(x => x.id === id); if (!r) return;
@@ -1358,7 +1416,7 @@ $('listaRoletas').onclick = async ev => {
     $('rolLista').innerHTML = ''; (r.itens || []).forEach(it => $('rolLista').appendChild(linhaItem(typeof it === 'object' ? it : { t: String(it) })));
     let gs = r.gatilhos || []; if (!gs.length && r.bits) gs = [{ evento: 'bits', minimo: r.bits }];
     rolPorGatilhos(gs);
-    const p = r.pausa || {}; $('rolIntervalo').value = p.intervalo_min || ''; $('rolPzEv').value = p.evento || 'tip'; $('rolPzValor').value = p.valor || ''; $('rolPzMin').value = p.minutos || '';
+    rolPorPausa(r.pausa || {});
     $('rolTitulo').textContent = '✏️ Editando: ' + r.nome; $('rolCancelar').classList.remove('oculto'); rolAtualizar();
     $('aba-roleta').scrollIntoView({ behavior: 'smooth' });
   }

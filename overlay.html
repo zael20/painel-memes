@@ -351,6 +351,8 @@ function girarRoleta(r, quem, ganhadorServ = null) {
   const ganhador = Number.isInteger(ganhadorServ) && ganhadorServ >= 0 && ganhadorServ < n ? ganhadorServ : Math.floor(Math.random() * n);
   const desc = (r.estado && r.estado.descanso) || {};
   const dormindo = new Set(Object.keys(desc).filter(k => desc[k] > 0 && +k !== ganhador).map(Number));
+  const ia = (r.estado && r.estado.item_ate) || {}, agoraMs = Date.now();
+  (r.itens || []).forEach((it, i) => { const v = ia[textoItem(it)]; if (v && i !== ganhador && new Date(v.ate).getTime() > agoraMs && !(Number(v.peso) > 0)) dormindo.add(i); });
   const centro = (ganhador + 0.5) * passo, folga = (Math.random() - 0.5) * passo * 0.7;
   const voltas = 4 + Math.floor(Math.random() * 3), giro = voltas * 360 + (360 - centro) + folga;
   const durMs = 2000 + Math.random() * 1000, tam = Math.max(200, Math.min(1080, r.tamanho || 600));
