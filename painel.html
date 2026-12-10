@@ -368,15 +368,15 @@
           <p class="sub">Importante: quem clica em Conectar tem que estar logado na Twitch <b>com a conta do canal</b> (a da streamer). Pontos do canal: crie a recompensa com o <b>mesmo nome</b> de uma roleta ou de um alerta.</p>
         </div>
         <div class="card" id="cardTwitch">
-          <h2>💎 Twitch: bits do público</h2>
+          <h2>💎🟣 Twitch: bits e pontos do público</h2>
           <p class="sub">O overlay lê o chat. Quem manda <code>Cheer100 susto1</code> dispara o alerta "susto1" se 100 ≥ preço dele. Cardápio público para divulgar: <a id="linkCardapio" target="_blank" style="color:var(--cor2)">abrir cardápio</a></p>
           <div class="form">
             <span>Canal na Twitch</span><input id="twCanal" placeholder="nome do canal">
             <span>Ligado</span><label><input type="checkbox" id="twAtivo"> ler o chat</label>
-            <span>Bits</span><label><input type="checkbox" id="twBits"> público escolhe o alerta pelo nome</label>
+            <span>💎 Bits</span><label><input type="checkbox" id="twBits"> ligado: <code>Cheer100 nome</code> no chat dispara o alerta</label>
             <span>Comando no chat</span><div class="linha"><input id="twComando" placeholder="!meme" style="width:100px"><select id="twQuem"><option value="ninguem">ninguém usa</option><option value="mods">só mods</option><option value="vips">mods + VIPs</option><option value="subs">mods + VIPs + subs</option><option value="todos">todo mundo</option></select></div>
             <span>Espera do comando</span><div class="linha"><input id="twEspera" type="number" min="0" max="3600" style="width:80px"><span class="sub">s (mods não esperam)</span></div>
-            <span>Pontos do canal</span><label><input type="checkbox" id="twPontos"> resgate com texto = nome do alerta</label>
+            <span>🟣 Pontos do canal</span><label><input type="checkbox" id="twPontos"> ligado: recompensa com o nome do alerta ou da roleta dispara</label>
           </div>
           <input id="twDur" type="hidden" value="8">
           <button id="twSalvar" class="pri" style="margin-top:10px">Salvar Twitch</button>

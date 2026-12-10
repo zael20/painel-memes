@@ -1682,6 +1682,27 @@ begin
   return coalesce((select json_agg(json_build_object('nome', nome, 'papel', coalesce(rotulo, papel), 'twitch', twitch_login, 'twitch_ok', twitch_id is not null) order by criado_em) from public.meme_mods), '[]');
 end $$;
 
+
+-- ---------- patch14: pontos do canal liga/desliga (vale também para os eventos direto da Twitch) ----------
+alter table public.meme_twitch add column if not exists eventsub boolean not null default false;
+create or replace function public.meme__pontos_twitch(p_usuario text, p_recompensa text, p_texto text, p_custo int) returns text
+language plpgsql security definer set search_path = '' as $$
+declare ro public.meme_roletas; it public.meme_itens; quem text := coalesce(left(p_usuario,40),'?');
+begin
+  if not coalesce((select pontos from public.meme_twitch where id = 1), false) then return 'pontos desligado'; end if;
+  select * into ro from public.meme_roletas where public.meme__slug(nome) = public.meme__slug(p_recompensa) limit 1;
+  if ro.id is not null then
+    perform public.meme__log(quem, 'pontos ' || coalesce(p_custo,0), '🎡 ' || ro.nome);
+    return public.meme__roleta_sortear(ro.id, quem || ' (pontos)', false, false, null, null);
+  end if;
+  select * into it from public.meme_itens where alerta and not privado
+     and public.meme__slug(nome) in (public.meme__slug(p_recompensa), public.meme__slug(coalesce(p_texto,''))) limit 1;
+  if it.id is null then perform public.meme__log(quem, 'pontos ' || coalesce(p_custo,0), coalesce(p_recompensa,'') || ' (sem alerta com esse nome)'); return 'nada'; end if;
+  insert into public.meme_comandos (item_id, acao, segundos, quem) values (it.id, 'pulso', it.duracao_seg, quem || ' (pontos)');
+  perform public.meme__log(quem, 'pontos ' || coalesce(p_custo,0), it.nome);
+  return 'alerta';
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

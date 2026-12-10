@@ -176,6 +176,7 @@ Deno.serve(async (req) => {
         await adm.from("meme_twitch_conta").upsert({ id: 1, broadcaster_id: u.id, broadcaster_login: u.login, conectado_por: me.nome, conectado_em: new Date().toISOString(), eventsub_segredo: segredo, eventos_status: null });
         const canal = await assinarEventos(u.id, segredo);
         await adm.from("meme_twitch_conta").update({ eventos_status: canal }).eq("id", 1);
+        await adm.from("meme_twitch").update({ eventsub: true }).eq("id", 1);
         await adm.rpc("meme__log_srv", { q: me.nome, a: "conectou o canal da Twitch", d: u.login });
         return json({ ok: true, twitch: u.login, canal });
       }
@@ -199,6 +200,7 @@ Deno.serve(async (req) => {
   if (acao === "desconectar") {
     try { const app = await tokenApp(); const l = await helix(app, "GET", "eventsub/subscriptions"); for (const s of l.d?.data ?? []) await helix(app, "DELETE", `eventsub/subscriptions?id=${s.id}`); } catch { /* */ }
     await adm.from("meme_twitch_conta").update({ broadcaster_id: null, broadcaster_login: null, eventsub_segredo: null, eventos_status: null }).eq("id", 1);
+    await adm.from("meme_twitch").update({ eventsub: false }).eq("id", 1);
     await adm.rpc("meme__log_srv", { q: (eu.data as any).nome, a: "desconectou o canal da Twitch", d: null });
     return json({ ok: true });
   }

@@ -535,7 +535,7 @@ function twMensagem(linha) {
     if (it) { console.log('bits:', quem, n, it.nome); enfileirar(it, it.duracao_seg || tw.duracao_seg, quem + ' (' + n + ' bits)'); if (TESTE) setStatus('bits: ' + quem + ' ' + n + ' → ' + it.nome); }
     return;
   }
-  if (tw.pontos && tags['custom-reward-id']) {
+  if (tw.pontos && !tw.eventsub && tags['custom-reward-id']) {   // canal conectado: a Twitch manda os pontos direto para o servidor
     const it = acharMeme(texto);
     if (it) { console.log('pontos:', quem, it.nome); enfileirar(it, it.duracao_seg || tw.duracao_seg, quem + ' (pontos)'); if (TESTE) setStatus('pontos: ' + quem + ' → ' + it.nome); }
     return;
