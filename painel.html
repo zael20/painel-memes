@@ -57,6 +57,9 @@
   #drop.over { border-color:var(--cor); background:#2a1622; }
   #palco { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:1px solid var(--borda);
            background: repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px; touch-action:none; }
+  #monitor { position:relative; width:100%; max-width:480px; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:2px solid #3a3f52; background:#05060a; margin-top:8px; }
+  #monitor .rot { position:absolute; left:8px; top:6px; font-size:11px; color:#ff4d4d; font-weight:700; z-index:9999; }
+  #mundo2 { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; pointer-events:none; }
   #palco .rot { position:absolute; left:10px; top:8px; font-size:13px; color:#ff4d4d; font-weight:700; z-index:9999; pointer-events:none; text-shadow:0 1px 2px #000; }
   #mundo { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
   .pi { position:absolute; transform-origin:50% 50%; cursor:grab; user-select:none; touch-action:none; }
@@ -130,6 +133,8 @@
         <div class="card" id="cardFila">
           <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🎞️ Fila da live</h2>
             <div class="linha"><span class="sub">Modo:</span><button class="mini" id="modoFila">🧍 um por vez</button><button class="mini" id="modoJuntos">👯 todos juntos</button></div></div>
+          <div class="linha" style="margin-top:6px"><label title="toca no seu fone/caixa o mesmo som que está saindo na live (inclui testes)"><input type="checkbox" id="ouvirAqui" checked> 🎧 ouvir aqui no painel o que toca na live</label></div>
+          <div id="monitor"><span class="rot">● NA LIVE AGORA</span><div id="mundo2"></div></div>
           <div id="filaInfo" style="margin-top:8px"></div>
           <div class="linha" style="margin-top:8px"><button class="mini" id="btPular">⏭ pular o que está tocando</button><button class="mini" id="btLimparFila">🧹 limpar fila</button></div>
         </div>
@@ -521,6 +526,7 @@ $('botoesVivo').onclick = ev => {
   if (b.dataset.a === 'fixo') { salvar(it.id, { visivel: !it.visivel }); renderVivo(); renderPalco(); }
 };
 $('btPanico').onclick = async () => {
+  pararOuvir();
   for (const it of itens.values()) it.visivel = false;
   renderPalco(); renderVivo();
   await rpc('meme_esconder_tudo').catch(() => {});
@@ -533,7 +539,7 @@ $('btVolta').onclick = async () => {
 };
 
 function pararAlerta(it) {
-  cmd('parar', it.id);
+  cmd('parar', it.id); const somP = it.tipo === 'som' ? it.id : it.som_id; if (somP) pararOuvir(somP);
   if (it.visivel) { salvar(it.id, { visivel: false }); renderVivo(); renderPalco(); }
   toast('⏹ ' + it.nome + ' saiu da tela');
 }
@@ -546,13 +552,69 @@ function renderFila() {
   const modo = estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
   $('modoFila').classList.toggle('on', modo === 'fila'); $('modoJuntos').classList.toggle('on', modo === 'juntos');
   const f = filaDados, vivo = f && Date.now() - filaVisto < 12000;
-  renderMonSons(vivo ? f : null);
+  renderMonSons(vivo ? f : null); renderMonitor(vivo ? f : null);
   if (!vivo) { $('filaInfo').innerHTML = '<span class="sub">⚠️ O overlay do OBS não está aberto (ou o OBS está fechado). Os alertas só tocam com ele aberto.</span>'; return; }
   const at = f.atual ? `▶️ <b>${esc(f.atual.nome)}</b> <span class="sub">${f.atual.quem ? 'por ' + esc(f.atual.quem) + ' • ' : ''}faltam ${f.atual.resta}s</span> <button class="lixo" data-parar-atual="1" title="tirar da tela agora">⏹ parar</button>` : '<span class="sub">Nada tocando agora.</span>';
   const lista = (f.fila || []).map((x, i) => `<div class="item"><span class="nome">${i + 1}. <b>${esc(x.nome)}</b> <span class="sub">${x.quem ? 'por ' + esc(x.quem) : ''} • ${x.seg}s</span></span><button class="lixo" data-cancelar="${x.id}" title="tirar da fila">✖</button></div>`).join('');
   $('filaInfo').innerHTML = at + (lista ? `<div style="margin-top:6px">${lista}</div>` : '<div class="sub" style="margin-top:4px">Fila vazia.</div>');
 }
 setInterval(renderFila, 3000);
+const elsMon = new Map();
+function renderMonitor(f) {
+  const mon = $('monitor'), m2 = $('mundo2');
+  m2.style.transform = `scale(${(mon.clientWidth || 1) / 1920})`;
+  const ids = new Set(f ? f.na_tela || [] : []);
+  for (const [id, e] of elsMon) { const it = itens.get(id); if (!ids.has(id) || !it || it.url !== e.url) { e.div.remove(); elsMon.delete(id); } }
+  for (const id of ids) {
+    const it = itens.get(id); if (!it) continue;
+    let e = elsMon.get(id);
+    if (!e) {
+      const div = document.createElement('div'); div.className = 'pi';
+      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = it.url;
+      if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
+      div.append(midia); m2.appendChild(div); e = { div, url: it.url }; elsMon.set(id, e);
+    }
+    const st = e.div.style;
+    st.width = it.largura + 'px'; st.left = it.x + 'px'; st.top = it.y + 'px';
+    st.transform = `translate(-50%,-50%) rotate(${it.rotacao}deg)`; st.opacity = it.opacidade ?? 1; st.zIndex = 10 + (it.camada || 0);
+  }
+}
+new ResizeObserver(() => renderMonitor(filaDados && Date.now() - filaVisto < 12000 ? filaDados : null)).observe($('monitor'));
+
+// ---------------- SOM NO PAINEL ----------------
+// ouvirLive: toca aqui o mesmo som que o overlay do OBS tocou. previa: ▶/⏸ dos arquivos.
+const ouvindo = new Map();   // id do som -> { a, quando }
+function ouvirLive(id) {
+  if (!$('ouvirAqui').checked) return;
+  const s = itens.get(id); if (!s) return;
+  const ja = ouvindo.get(id); if (ja && Date.now() - ja.quando < 1500) return;   // aviso repetido
+  if (ja) ja.a.pause();
+  const a = new Audio(s.url); a.volume = s.volume ?? 1;
+  ouvindo.set(id, { a, quando: Date.now() }); a.onended = () => ouvindo.delete(id);
+  a.play().catch(() => toast('Clique em qualquer lugar da página para liberar o som do painel.'));
+}
+function pararOuvir(id) {
+  for (const [k, v] of ouvindo) if (!id || k === id) { v.a.pause(); ouvindo.delete(k); }
+}
+canalFila.on('broadcast', { event: 'tocou' }, ({ payload }) => ouvirLive(payload.id))
+  .on('broadcast', { event: 'parou' }, ({ payload }) => pararOuvir(payload.tudo ? null : payload.id));
+$('ouvirAqui').onchange = () => { if (!$('ouvirAqui').checked) pararOuvir(); };
+const overlayAberto = () => filaDados && Date.now() - filaVisto < 12000;
+// ▶/⏸ de prévia (um por vez)
+let previa = null;
+function alternarPrevia(id, vol) {
+  const s = itens.get(id); if (!s) return;
+  if (previa && previa.id === id) { previa.a.pause(); previa = null; marcarPrevia(); return; }
+  if (previa) previa.a.pause();
+  const a = new Audio(s.url); a.volume = vol ?? s.volume ?? 1;
+  previa = { id, a }; a.onended = () => { if (previa && previa.a === a) previa = null; marcarPrevia(); };
+  a.play().catch(() => {}); marcarPrevia();
+}
+function marcarPrevia() {
+  document.querySelectorAll('[data-a="ouvir"]').forEach(b => { const id = b.closest('.arq')?.dataset.id; b.textContent = previa && previa.id === id ? '⏸' : '▶'; });
+  $('faOuvir').textContent = previa && previa.id === $('faSom').value ? '⏸ parar' : '▶ ouvir';
+}
+
 function renderMonSons(f) {
   const sons = (f?.sons || []).map(id => itens.get(id)?.nome).filter(Boolean);
   $('palcoRot').textContent = f ? '● NA LIVE AGORA' : '⚠️ OVERLAY DO OBS FECHADO • mostrando só os 📌 fixos';
@@ -718,7 +780,7 @@ function cardArq(it) {
   const usado = it.alerta ? '<span class="tag">em alerta</span>' : '';
   return `<div class="arq" data-id="${it.id}"><div class="th">${midiaHtml(it)}</div><div class="n" title="${esc(it.nome)}">${esc(it.nome)}</div>${usado}
     <div class="linha" style="justify-content:center;margin-top:6px">
-      ${it.tipo === 'som' ? `<button class="mini" data-a="ouvir">▶</button>` : ''}
+      ${it.tipo === 'som' ? `<button class="mini" data-a="ouvir" title="ouvir / parar">${previa && previa.id === it.id ? '⏸' : '▶'}</button>` : ''}
       ${it.tipo === 'imagem' && !ehGif(it) ? `<button class="mini" data-a="recortar" title="recortar fundo">✂️</button>` : ''}
       <button class="lixo" data-a="apagar" title="apagar arquivo">🗑 apagar</button>
     </div></div>`;
@@ -739,7 +801,7 @@ for (const g of ['galImg', 'galSom']) {
   $(g).addEventListener('click', async ev => {
     const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.arq')?.dataset.id; if (!a || !id) return;
     const it = itens.get(id); if (!it) return;
-    if (a === 'ouvir') { const au = new Audio(it.url); au.volume = it.volume ?? 1; au.play(); }
+    if (a === 'ouvir') alternarPrevia(it.id);
     if (a === 'apagar') apagarArquivo(it);
     if (a === 'recortar') recortarExistente(it);
   });
@@ -834,7 +896,7 @@ async function tempoAuto() {
 $('faAuto').onchange = tempoAuto;
 $('faSom').onchange = tempoAuto;
 $('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
-$('faOuvir').onclick = () => { const s = itens.get($('faSom').value); if (!s) return toast('Escolha um som.'); const a = new Audio(s.url); a.volume = Number($('faVol').value); a.play(); };
+$('faOuvir').onclick = () => { if (!itens.get($('faSom').value)) return toast('Escolha um som.'); alternarPrevia($('faSom').value, Number($('faVol').value)); };
 function limparForm() {
   editandoId = null; faImg = ''; $('faNome').value = ''; $('faSom').value = ''; $('faDur').value = 6; $('faBits').value = ''; $('faVol').value = 1; $('faVolV').textContent = '100%';
   $('faTitulo').textContent = '➕ Novo alerta'; $('faCancelar').classList.add('oculto'); $('faAuto').checked = true; renderFormAlerta(); tempoAuto();
@@ -864,8 +926,16 @@ $('faParar').onclick = () => { const it = itens.get(editandoId || faImg || $('fa
 $('faTestar').onclick = () => {
   const alvo = editandoId || faImg || $('faSom').value;
   if (!alvo || !itens.get(alvo)?.alerta) return toast('Salve o alerta primeiro, depois teste.');
-  cmd('agora', alvo, Number($('faDur').value) || 6);
+  testar(itens.get(alvo), Number($('faDur').value) || 6);
 };
+function testar(it, seg) {
+  cmd('agora', it.id, seg);
+  if (!overlayAberto()) {   // sem OBS aberto: pelo menos toca o som aqui para conferir
+    const som = it.tipo === 'som' ? it.id : it.som_id;
+    if (som) { const s = itens.get(som); const a = new Audio(s.url); a.volume = s.volume ?? 1; a.play().catch(() => {}); ouvindo.set(som, { a, quando: Date.now() }); }
+    toast('⚠️ O overlay do OBS está fechado: o som tocou só aqui no painel, na live não aparece nada.', 6000);
+  } else if (!$('ouvirAqui').checked) toast('Tocando na live. Marque 🎧 "ouvir aqui" na aba Ao vivo para escutar no painel.');
+}
 function renderAlertas() {
   $('listaAlertas').innerHTML = alertas().map(a => {
     const som = a.tipo === 'som' ? a : itens.get(a.som_id);
@@ -878,7 +948,7 @@ function renderAlertas() {
 $('listaAlertas').onclick = ev => {
   const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.al')?.dataset.id; if (!a || !id) return;
   const it = itens.get(id); if (!it) return;
-  if (a === 'disp') cmd('agora', id, it.duracao_seg || 6);
+  if (a === 'disp') testar(it, it.duracao_seg || 6);
   if (a === 'parar') pararAlerta(it);
   if (a === 'del') { if (!confirm(`Remover o alerta "${it.nome}"? (os arquivos continuam em 📁 Arquivos)`)) return; salvar(id, { alerta: false, bits: '', visivel: false }, false); it.bits = null; tudo(); }
   if (a === 'edit') {

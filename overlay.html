@@ -65,7 +65,7 @@ function criarElemento(it) {
   }
   div.appendChild(midia);
   document.body.appendChild(div);
-  if (!primeiraCarga && it.som_id && itens.get(it.som_id)) tocar(itens.get(it.som_id));   // som vinculado
+  if (!primeiraCarga && it.som_id && itens.get(it.som_id)) { tocar(itens.get(it.som_id)); avisar('tocou', { id: it.som_id, alerta: it.id }); }   // som vinculado
   return { div, midia, url: it.url, tipo: it.tipo, animSig: '', anim: null };
 }
 
@@ -118,13 +118,17 @@ function desenhar() {
   if (TESTE) setStatus(`ok • ${els.size} na tela • ${itens.size} memes • ${new Date().toLocaleTimeString()}`);
 }
 
+// avisa o painel (para o mod ouvir no fone o que está tocando na live)
+function avisar(evento, dados) { try { if (filaPronta) canalFila.send({ type: 'broadcast', event: evento, payload: dados }).catch(() => {}); } catch {} }
 function pararSom(id) {
   for (const a of audios.get(id) || []) { a.pause(); }
   audios.delete(id);
+  avisar('parou', { id });
 }
 function pararTudo() {
   for (const id of [...audios.keys()]) pararSom(id);
   pulsos.clear();
+  avisar('parou', { tudo: true });
   desenhar();
 }
 function tocar(it) {
@@ -142,6 +146,8 @@ function tocar(it) {
 }
 function pulso(it, seg) {
   seg = seg || it.duracao_seg || 6;
+  const somId = it.tipo === 'som' ? it.id : (it.som_id && itens.get(it.som_id) ? it.som_id : null);
+  if (somId) avisar('tocou', { id: somId, alerta: it.id });
   if (it.tipo === 'som') { tocar(it); return; }
   pulsos.set(it.id, Date.now() + seg * 1000);
   const e = els.get(it.id);
