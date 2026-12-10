@@ -77,6 +77,8 @@
   .pzItem { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
   .pzItem input[type=number] { width:70px; }
   body.mod .soDonoRol { display:none !important; }
+  body.mod #rolAlca { display:none; }
+  body.mod #rolPrev { cursor:default; }
   body.mod .rolItem { grid-template-columns: 1fr 30px; }
   body.mod .rolItem > :nth-child(2), body.mod .rolItem > :nth-child(3) { display:none; }
   #rolPalco { position:relative; width:100%; aspect-ratio:16/9; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
@@ -361,7 +363,7 @@
         <h3 style="margin:14px 0 6px">Itens <span class="sub">(cores automáticas; chance e limite por item)</span></h3>
         <div class="rolItem sub" style="margin-bottom:2px"><span>texto</span><span>chance</span><span>limite</span><span></span></div>
         <div id="rolLista"></div>
-        <div class="linha"><button class="mini" id="rolAdd">➕ item</button><span class="sub">Limite: se cair <b>N</b> vezes, descansa <b>R</b> rodadas (fica na roda, mas não cai). Vazio = sem limite.</span></div>
+        <div class="linha"><button class="mini" id="rolAdd">➕ item</button><span class="sub soDonoRol">Limite: se cair <b>N</b> vezes, descansa <b>R</b> rodadas (fica na roda, mas não cai). Vazio = sem limite.</span></div>
         <div class="soDonoRol">
         <h3 style="margin:14px 0 6px">O que faz girar sozinha</h3>
         <div class="gat" id="rolGat">
