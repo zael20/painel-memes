@@ -596,11 +596,10 @@ alter table public.meme_itens add column if not exists duracao_seg int not null 
 create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
-  prefixo text := 'https://orhuxmsrdnugpogvtnbg.supabase.co/storage/v1/object/public/memes/';
 begin
   select * into o from public.meme_itens where id = p_id;
   if o.id is null then return; end if;
-  if p ? 'url' and left(p->>'url', length(prefixo)) <> prefixo then raise exception 'URL de arquivo inválida'; end if;
+  if p ? 'url' and (p->>'url') !~ '^https://[^/]+/storage/v1/object/public/memes/' then raise exception 'URL de arquivo inválida'; end if;
   update public.meme_itens set
     nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
     url       = case when p ? 'url'       then p->>'url'                    else url end,
@@ -637,11 +636,10 @@ update public.meme_itens set alerta = true where som_id is not null or bits is n
 create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
-  prefixo text := 'https://orhuxmsrdnugpogvtnbg.supabase.co/storage/v1/object/public/memes/';
 begin
   select * into o from public.meme_itens where id = p_id;
   if o.id is null then return; end if;
-  if p ? 'url' and left(p->>'url', length(prefixo)) <> prefixo then raise exception 'URL de arquivo inválida'; end if;
+  if p ? 'url' and (p->>'url') !~ '^https://[^/]+/storage/v1/object/public/memes/' then raise exception 'URL de arquivo inválida'; end if;
   update public.meme_itens set
     nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
     url       = case when p ? 'url'       then p->>'url'                    else url end,
@@ -718,6 +716,120 @@ end $$;
 
 revoke all on function public.meme_trazer_de_volta(text), public.meme_fila_modo(text, text) from public;
 grant execute on function public.meme_trazer_de_volta(text), public.meme_fila_modo(text, text) to anon, authenticated;
+
+-- ===== TEXTO NA TELA + ROLETA (10/12) =====
+alter table public.meme_itens add column if not exists texto jsonb;   -- {t, cor, tam, pos}
+alter table public.meme_comandos add column if not exists extra jsonb;
+alter table public.meme_comandos drop constraint if exists meme_comandos_acao_check;
+alter table public.meme_comandos add constraint meme_comandos_acao_check
+  check (acao in ('tocar','parar','pulso','agora','parar_tudo','pular','limpar_fila','cancelar','roleta'));
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  if p ? 'url' and (p->>'url') !~ '^https://[^/]+/storage/v1/object/public/memes/' then raise exception 'URL de arquivo inválida'; end if;
+  if p ? 'texto' and length(coalesce(p->'texto'->>'t','')) > 300 then raise exception 'Texto muito longo (máx. 300)'; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    url       = case when p ? 'url'       then p->>'url'                    else url end,
+    caminho   = case when p ? 'caminho'   then p->>'caminho'                else caminho end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    bits      = case when p ? 'bits'      then nullif(nullif(p->>'bits',''),'0')::int else bits end,
+    som_id    = case when p ? 'som_id'    then nullif(p->>'som_id','')::uuid else som_id end,
+    alerta    = case when p ? 'alerta'    then (p->>'alerta')::boolean      else alerta end,
+    duracao_seg = case when p ? 'duracao_seg' then greatest(1, least(600, (p->>'duracao_seg')::int)) else duracao_seg end,
+    texto     = case when p ? 'texto'     then (case when coalesce(p->'texto'->>'t','') = '' then null else p->'texto' end) else texto end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+  if p ? 'bits' then perform public.meme__log(m.nome, 'preço em bits: ' || coalesce(nullif(p->>'bits',''),'nenhum'), o.nome); end if;
+  if p ? 'url' then perform public.meme__log(m.nome, 'recortou fundo', o.nome); end if;
+  if p ? 'alerta' and (p->>'alerta')::boolean is distinct from o.alerta then perform public.meme__log(m.nome, case when (p->>'alerta')::boolean then 'criou alerta' else 'removeu alerta' end, coalesce(p->>'nome', o.nome)); end if;
+end $$;
+
+create table if not exists public.meme_roletas (
+  id        uuid primary key default gen_random_uuid(),
+  nome      text not null,
+  itens     jsonb not null default '[]'::jsonb,   -- ["prêmio 1", "prêmio 2", ...]
+  x         real not null default 960,
+  y         real not null default 540,
+  tamanho   real not null default 600,
+  bits      int,                                  -- preço para o público girar (null = só mods)
+  criado_por text,
+  criado_em timestamptz not null default now()
+);
+alter table public.meme_roletas enable row level security;
+drop policy if exists "ler" on public.meme_roletas;
+create policy "ler" on public.meme_roletas for select to anon, authenticated using (true);
+revoke insert, update, delete, truncate on public.meme_roletas from anon, authenticated;
+grant select on public.meme_roletas to anon, authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'meme_roletas') then
+    alter publication supabase_realtime add table public.meme_roletas;
+  end if;
+end $$;
+
+create or replace function public.meme_roleta_salvar(p_token text, p_id uuid, p jsonb) returns public.meme_roletas
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_roletas; its jsonb;
+begin
+  its := coalesce(p->'itens', '[]'::jsonb);
+  if jsonb_typeof(its) <> 'array' or jsonb_array_length(its) < 2 then raise exception 'A roleta precisa de pelo menos 2 itens'; end if;
+  if jsonb_array_length(its) > 40 then raise exception 'Máximo de 40 itens'; end if;
+  if p_id is null then
+    insert into public.meme_roletas (nome, itens, x, y, tamanho, bits, criado_por)
+    values (left(coalesce(nullif(trim(p->>'nome'),''),'Roleta'),40), its, coalesce((p->>'x')::real,960), coalesce((p->>'y')::real,540),
+            greatest(200, least(1080, coalesce((p->>'tamanho')::real,600))), nullif(nullif(p->>'bits',''),'0')::int, m.nome)
+    returning * into r;
+    perform public.meme__log(m.nome, 'criou roleta', r.nome);
+  else
+    update public.meme_roletas set nome = left(coalesce(nullif(trim(p->>'nome'),''),nome),40), itens = its,
+      x = coalesce((p->>'x')::real, x), y = coalesce((p->>'y')::real, y),
+      tamanho = greatest(200, least(1080, coalesce((p->>'tamanho')::real, tamanho))),
+      bits = case when p ? 'bits' then nullif(nullif(p->>'bits',''),'0')::int else bits end
+    where id = p_id returning * into r;
+    perform public.meme__log(m.nome, 'editou roleta', r.nome);
+  end if;
+  return r;
+end $$;
+
+create or replace function public.meme_roleta_del(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); n text;
+begin
+  delete from public.meme_roletas where id = p_id returning nome into n;
+  if n is not null then perform public.meme__log(m.nome, 'apagou roleta', n); end if;
+end $$;
+
+create or replace function public.meme_roleta_girar(p_token text, p_id uuid, p_agora boolean default false) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_roletas;
+begin
+  select * into r from public.meme_roletas where id = p_id;
+  if r.id is null then raise exception 'Roleta não encontrada'; end if;
+  insert into public.meme_comandos (acao, quem, extra) values ('roleta', m.nome, jsonb_build_object('roleta', r.id, 'agora', coalesce(p_agora, false)));
+  perform public.meme__log(m.nome, 'girou roleta', r.nome);
+end $$;
+
+revoke all on function public.meme_item_set(text, uuid, jsonb), public.meme_roleta_salvar(text, uuid, jsonb),
+  public.meme_roleta_del(text, uuid), public.meme_roleta_girar(text, uuid, boolean) from public;
+grant execute on function public.meme_item_set(text, uuid, jsonb), public.meme_roleta_salvar(text, uuid, jsonb),
+  public.meme_roleta_del(text, uuid), public.meme_roleta_girar(text, uuid, boolean) to anon, authenticated;
 
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$

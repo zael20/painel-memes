@@ -57,6 +57,13 @@
   #drop.over { border-color:var(--cor); background:#2a1622; }
   #palco { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:1px solid var(--borda);
            background: repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px; touch-action:none; }
+  .pi .txt { position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:1400px; white-space:pre-wrap; text-align:center;
+             font-family:'Arial Black',Arial,sans-serif; font-weight:900; line-height:1.15; pointer-events:none;
+             text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000; }
+  .pi .txt.baixo { top:100%; margin-top:6px; } .pi .txt.cima { bottom:100%; margin-bottom:6px; } .pi .txt.meio { top:50%; transform:translate(-50%,-50%); }
+  .rol { background:#141720; border:1px solid var(--borda); border-radius:10px; padding:10px; display:flex; gap:12px; align-items:center; }
+  .rol canvas { width:110px; height:110px; flex:none; }
+  #rolPrev { width:260px; height:260px; }
   #monitor { position:relative; width:100%; max-width:480px; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:2px solid #3a3f52; background:#05060a; margin-top:8px; }
   #monitor .rot { position:absolute; left:8px; top:6px; font-size:11px; color:#ff4d4d; font-weight:700; z-index:9999; }
   #mundo2 { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; pointer-events:none; }
@@ -122,6 +129,7 @@
     <button data-aba="alertas">🎬 Alertas</button>
     <button data-aba="arquivos">📁 Arquivos</button>
     <button data-aba="dono" class="soDono">⚙️ Configurações</button>
+    <button data-aba="roleta">🎡 Roleta</button>
     <button data-aba="ajuda">❓ Como funciona</button>
   </nav>
 
@@ -196,6 +204,9 @@
         <span>Som</span><div><div class="linha"><select id="faSom" style="flex:1"></select><button class="mini" id="faOuvir">▶ ouvir</button></div></div>
         <span>Tempo na tela</span><div class="linha"><input id="faDur" type="number" min="1" max="600" value="6" style="width:90px"><span class="sub">segundos</span><label><input type="checkbox" id="faAuto" checked> automático (tempo do áudio + 1 s)</label><span class="sub" id="faDurInfo"></span></div>
         <span>Volume</span><div class="linha"><input id="faVol" type="range" min="0" max="1" step="0.05" value="1" style="width:200px"><span class="sub" id="faVolV">100%</span></div>
+        <span>💬 Texto na tela</span><div><textarea id="faTxt" maxlength="300" style="height:56px;font:14px system-ui" placeholder="opcional, ex.: TOMA SUSTO! 😱"></textarea>
+          <div class="linha" style="margin-top:4px"><span class="sub">cor</span><input id="faTxtCor" type="color" value="#ffffff" style="padding:0;width:44px;height:30px"><span class="sub">tamanho</span><input id="faTxtTam" type="number" min="16" max="200" value="56" style="width:70px">
+          <span class="sub">onde</span><select id="faTxtPos"><option value="baixo">embaixo da imagem</option><option value="cima">em cima da imagem</option><option value="meio">no meio da imagem</option></select></div></div>
         <span>💎 Público com bits</span><div class="linha"><input id="faBits" type="number" min="0" placeholder="vazio = só mods" style="width:140px"><span class="sub">bits (ex.: 100). Vazio = não aparece no cardápio.</span></div>
       </div>
       <div class="linha" style="margin-top:12px">
@@ -289,6 +300,29 @@
   </section>
 
   <!-- ===== AJUDA ===== -->
+  <section class="aba oculto" id="aba-roleta">
+    <div class="guia"><b>Roleta de prêmios:</b> escreva os itens (um por linha), as cores vêm sozinhas. <b>🎡 girar</b> faz a roleta aparecer na live, girar 2 a 3 s e parar num item sorteado. O resultado fica 4,5 s na tela e aparece aqui embaixo. Com preço em bits, o público gira mandando <code>Cheer100 nome-da-roleta</code>.</div>
+    <div class="duas">
+      <div class="card">
+        <h2 id="rolTitulo">➕ Nova roleta</h2>
+        <div class="form">
+          <span>Nome</span><input id="rolNome" maxlength="40" placeholder="ex.: premios">
+          <span>Itens (um por linha)</span><textarea id="rolItens" style="height:150px;font:14px system-ui" placeholder="Pix de R$5&#10;Música pedida&#10;Nada 😂&#10;Escolhe o jogo"></textarea>
+          <span>Tamanho</span><div class="linha"><input id="rolTam" type="number" min="200" max="1080" value="600" style="width:90px"><span class="sub">px (a tela tem 1920x1080)</span></div>
+          <span>Posição</span><div class="linha"><select id="rolPos"><option value="960,540">centro</option><option value="420,540">esquerda</option><option value="1500,540">direita</option><option value="960,420">centro alto</option></select></div>
+          <span>💎 Bits</span><div class="linha"><input id="rolBits" type="number" min="0" placeholder="vazio = só mods" style="width:140px"></div>
+        </div>
+        <div class="linha" style="margin-top:12px"><button class="pri" id="rolSalvar">💾 Salvar roleta</button><button id="rolCancelar" class="oculto">cancelar edição</button></div>
+      </div>
+      <div class="card" style="text-align:center">
+        <h2>Prévia</h2>
+        <canvas id="rolPrev" width="520" height="520"></canvas>
+        <p class="sub" id="rolRes">Último resultado: —</p>
+      </div>
+    </div>
+    <div class="card"><h2>Suas roletas</h2><div id="listaRoletas" style="display:grid;gap:10px"></div></div>
+  </section>
+
   <section class="aba oculto" id="aba-ajuda">
     <div class="duas">
       <div class="card"><h2>👑 Dono (e mods)</h2>
@@ -300,6 +334,8 @@
         <p>Aba <b>🎮 Ao vivo</b>: <b>▶ fila</b> põe o alerta na fila (se outro mod mandou antes, o dele toca primeiro e o seu logo depois). <b>⚡ agora</b> fura a fila. <b>📌</b> deixa fixo. A caixa <b>🎞️ Fila da live</b> mostra o que está tocando e quem está esperando (✖ tira da fila).</p>
         <p>Modo <b>🧍 um por vez</b> (padrão) ou <b>👯 todos juntos</b> (aparecem ao mesmo tempo). ⛔ esconde tudo e limpa a fila; ↩️ traz de volta o que estava fixo.</p>
         <p>Bits do público, automáticos e StreamElements também entram na mesma fila.</p>
+        <p><b>🎡 Roleta</b>: itens um por linha, cores automáticas. ▶ girar entra na fila, ⚡ gira na hora. O resultado aparece na live e no painel.</p>
+        <p><b>💬 Texto</b>: no alerta, escreva um texto para aparecer junto da imagem (cor, tamanho e posição).</p>
         <h2 style="margin-top:14px">👀 Público da live</h2>
         <p>Manda bits no chat com o nome do alerta: <code>Cheer100 susto1</code>. Se o valor for igual ou maior que o preço, aparece na hora. A lista com preços fica no cardápio.</p></div>
     </div>
@@ -418,7 +454,7 @@ async function iniciar() {
 
 // ---------------- estado ----------------
 const itens = new Map();
-let cenas = [], presets = [], gatilhos = [], regras = [], mods = [];
+let cenas = [], presets = [], gatilhos = [], regras = [], mods = [], roletas = [];
 let estado = { cena_ativa: null };
 let selId = null, arrastando = null, ultimoLog = 0, editandoId = null;
 const pendentes = new Map(), timers = new Map(), elsPalco = new Map();
@@ -441,9 +477,10 @@ async function carregarTudo() {
   itens.clear(); a.data.forEach(i => itens.set(i.id, i));
   cenas = b.data; estado = c.data || { cena_ativa: null }; presets = d.data; gatilhos = e.data; regras = f.data;
   if (ehDono()) { try { mods = await rpc('meme_mods_listar'); } catch { mods = []; } }
+  const rr = await sb.from('meme_roletas').select('*').order('criado_em'); roletas = rr.error ? [] : rr.data;
   tudo();
 }
-function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); }
+function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); renderRoletas(); }
 
 let canal;
 function ligarTempoReal() {
@@ -463,6 +500,7 @@ function ligarTempoReal() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_presets' }, () => recarregar('meme_presets'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => recarregar('meme_gatilhos'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_regras' }, () => recarregar('meme_regras'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_roletas' }, () => recarregar('meme_roletas'))
     .subscribe(st => { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') toast('Tempo real caiu, tentando de novo…'); });
 }
 async function recarregar(tab) {
@@ -472,6 +510,7 @@ async function recarregar(tab) {
   if (tab === 'meme_presets') { presets = data; renderPresets(); }
   if (tab === 'meme_gatilhos') { gatilhos = data; renderGatilhos(); }
   if (tab === 'meme_regras') { regras = data; renderRegras(); }
+  if (tab === 'meme_roletas') { roletas = data; renderRoletas(); }
 }
 async function lerLog() {
   if (!token || document.hidden) return;
@@ -596,6 +635,7 @@ function ouvirLive(id) {
 function pararOuvir(id) {
   for (const [k, v] of ouvindo) if (!id || k === id) { v.a.pause(); ouvindo.delete(k); }
 }
+canalFila.on('broadcast', { event: 'roleta_resultado' }, ({ payload }) => { const t = `🎉 ${payload.roleta}: ${payload.premio}${payload.quem ? ' (girada por ' + payload.quem + ')' : ''}`; $('rolRes').textContent = 'Último resultado: ' + t; toast(t, 8000); });
 canalFila.on('broadcast', { event: 'tocou' }, ({ payload }) => ouvirLive(payload.id))
   .on('broadcast', { event: 'parou' }, ({ payload }) => pararOuvir(payload.tudo ? null : payload.id));
 $('ouvirAqui').onchange = () => { if (!$('ouvirAqui').checked) pararOuvir(); };
@@ -658,6 +698,8 @@ function atualizarElPalco(it) {
   s.opacity = it.opacidade ?? 1; s.zIndex = 10 + (it.camada || 0);
   e.div.classList.toggle('escondido', !noAr(it));
   e.div.classList.toggle('sel', it.id === selId);
+  const t = it.texto || {};
+  if (e.txt) { e.txt.style.display = t.t ? '' : 'none'; e.txt.textContent = t.t || ''; e.txt.className = 'txt ' + (t.pos || 'baixo'); e.txt.style.color = t.cor || '#fff'; e.txt.style.fontSize = (t.tam || 56) + 'px'; }
 }
 function renderPalco() {
   ajustarEscala();
@@ -671,7 +713,8 @@ function renderPalco() {
       const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = it.url;
       if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
       const alca = document.createElement('div'); alca.className = 'alca';
-      div.append(midia, alca); mundo.appendChild(div); elsPalco.set(it.id, { div, midia, url: it.url });
+      const txt = document.createElement('div'); txt.className = 'txt';
+      div.append(midia, txt, alca); mundo.appendChild(div); elsPalco.set(it.id, { div, midia, txt, url: it.url });
     }
     atualizarElPalco(it);
   }
@@ -898,6 +941,7 @@ $('faSom').onchange = tempoAuto;
 $('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
 $('faOuvir').onclick = () => { if (!itens.get($('faSom').value)) return toast('Escolha um som.'); alternarPrevia($('faSom').value, Number($('faVol').value)); };
 function limparForm() {
+  $('faTxt').value = ''; $('faTxtCor').value = '#ffffff'; $('faTxtTam').value = 56; $('faTxtPos').value = 'baixo';
   editandoId = null; faImg = ''; $('faNome').value = ''; $('faSom').value = ''; $('faDur').value = 6; $('faBits').value = ''; $('faVol').value = 1; $('faVolV').textContent = '100%';
   $('faTitulo').textContent = '➕ Novo alerta'; $('faCancelar').classList.add('oculto'); $('faAuto').checked = true; renderFormAlerta(); tempoAuto();
 }
@@ -916,7 +960,8 @@ $('faSalvar').onclick = async () => {
   const f = lerForm(); if (!f) return;
   const alvo = faImg || f.somId;          // o alerta mora na imagem (ou no som, se for só som)
   if (editandoId && editandoId !== alvo) { salvar(editandoId, { alerta: false, bits: '', som_id: '' }, false); }
-  const campos = { alerta: true, nome: f.nome, duracao_seg: f.dur, bits: f.bits ? String(f.bits) : '', som_id: faImg ? (f.somId || '') : '', volume: f.vol };
+  const campos = { alerta: true, nome: f.nome, duracao_seg: f.dur, bits: f.bits ? String(f.bits) : '', som_id: faImg ? (f.somId || '') : '', volume: f.vol,
+    texto: { t: $('faTxt').value.trim(), cor: $('faTxtCor').value, tam: Number($('faTxtTam').value) || 56, pos: $('faTxtPos').value } };
   salvar(alvo, campos, false);
   const it = itens.get(alvo); it.som_id = campos.som_id || null; it.bits = f.bits || null;
   if (faImg && f.somId) salvar(f.somId, { volume: f.vol }, false);
@@ -941,7 +986,7 @@ function renderAlertas() {
     const som = a.tipo === 'som' ? a : itens.get(a.som_id);
     return `<div class="al" data-id="${a.id}">
       <div class="topo"><div class="th">${midiaHtml(a)}</div><div><div class="nome">${esc(a.nome)}</div>
-      <div class="info">🔊 ${som ? esc(som.nome) : '—'} • ⏱ ${a.duracao_seg || 6}s<br>${a.bits ? `💎 <b>${a.bits} bits</b> • público: <code>Cheer${a.bits} ${slugN(a.nome)}</code>` : 'só mods disparam'}</div></div></div>
+      <div class="info">🔊 ${som ? esc(som.nome) : '—'} • ⏱ ${a.duracao_seg || 6}s${a.texto?.t ? '<br>💬 ' + esc(a.texto.t.slice(0, 40)) : ''}<br>${a.bits ? `💎 <b>${a.bits} bits</b> • público: <code>Cheer${a.bits} ${slugN(a.nome)}</code>` : 'só mods disparam'}</div></div></div>
       <div class="linha"><button class="pri mini" data-a="disp">⚡ testar</button><button class="lixo" data-a="parar" title="tirar da tela agora">⏹ parar</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑 remover alerta</button></div></div>`;
   }).join('') || '<p class="sub">Nenhum alerta. Monte o primeiro no formulário acima.</p>';
 }
@@ -954,10 +999,66 @@ $('listaAlertas').onclick = ev => {
   if (a === 'edit') {
     editandoId = id; faImg = it.tipo === 'som' ? '' : id;
     $('faNome').value = it.nome; $('faDur').value = it.duracao_seg || 6; $('faBits').value = it.bits || '';
+    const tx = it.texto || {}; $('faTxt').value = tx.t || ''; $('faTxtCor').value = tx.cor || '#ffffff'; $('faTxtTam').value = tx.tam || 56; $('faTxtPos').value = tx.pos || 'baixo';
     $('faVol').value = (it.tipo === 'som' ? it.volume : itens.get(it.som_id)?.volume) ?? 1; $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
     renderFormAlerta(); $('faSom').value = it.tipo === 'som' ? id : (it.som_id || '');
     $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto'); tempoAuto();
     $('formAlerta').scrollIntoView({ behavior: 'smooth' });
+  }
+};
+
+// ================= ROLETA =================
+let rolEditando = null;
+const corRoleta = (i, n) => `hsl(${Math.round(i * 360 / n)}, 80%, 52%)`;
+function desenharRoda(canvas, itensR) {
+  const n = itensR.length, W = canvas.width, c = W / 2, raio = c - 6, g = canvas.getContext('2d');
+  g.clearRect(0, 0, W, W); if (n < 1) return;
+  const a = 2 * Math.PI / n;
+  for (let i = 0; i < n; i++) {
+    const ini = -Math.PI / 2 + i * a;
+    g.beginPath(); g.moveTo(c, c); g.arc(c, c, raio, ini, ini + a); g.closePath();
+    g.fillStyle = corRoleta(i, n); g.fill(); g.lineWidth = 2; g.strokeStyle = '#111'; g.stroke();
+    g.save(); g.translate(c, c); g.rotate(ini + a / 2);
+    const fs = Math.max(9, Math.min(W / 16, (raio * a) * 0.55));
+    g.font = `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.lineWidth = Math.max(2, fs / 6); g.strokeStyle = '#000'; g.fillStyle = '#fff';
+    const t = String(itensR[i]).slice(0, 18); g.strokeText(t, raio - 10, 0); g.fillText(t, raio - 10, 0); g.restore();
+  }
+  g.beginPath(); g.moveTo(c - 14, 2); g.lineTo(c + 14, 2); g.lineTo(c, 30); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.stroke();
+}
+const rolItensForm = () => $('rolItens').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 40);
+$('rolItens').oninput = () => desenharRoda($('rolPrev'), rolItensForm());
+function limparRoleta() { rolEditando = null; $('rolNome').value = ''; $('rolItens').value = ''; $('rolTam').value = 600; $('rolPos').value = '960,540'; $('rolBits').value = '';
+  $('rolTitulo').textContent = '➕ Nova roleta'; $('rolCancelar').classList.add('oculto'); desenharRoda($('rolPrev'), []); }
+$('rolCancelar').onclick = limparRoleta;
+$('rolSalvar').onclick = async () => {
+  const itensR = rolItensForm();
+  if (!$('rolNome').value.trim()) return toast('Dê um nome à roleta.');
+  if (itensR.length < 2) return toast('Coloque pelo menos 2 itens (um por linha).');
+  const [x, y] = $('rolPos').value.split(',').map(Number);
+  await rpc('meme_roleta_salvar', { p_id: rolEditando, p: { nome: $('rolNome').value.trim(), itens: itensR, tamanho: Number($('rolTam').value) || 600, x, y, bits: $('rolBits').value ? String(Math.round(Number($('rolBits').value))) : '' } });
+  toast('✅ Roleta salva'); limparRoleta(); await recarregar('meme_roletas');
+};
+function renderRoletas() {
+  $('listaRoletas').innerHTML = roletas.map(r => `<div class="rol" data-id="${r.id}"><canvas width="220" height="220"></canvas>
+    <div style="flex:1;min-width:0"><b style="font-size:15px">🎡 ${esc(r.nome)}</b><div class="sub">${(r.itens || []).length} itens • ${r.bits ? `💎 ${r.bits} bits: <code>Cheer${r.bits} ${slugN(r.nome)}</code>` : 'só mods giram'}</div>
+    <div class="linha" style="margin-top:8px"><button class="pri mini" data-a="fila">▶ girar (fila)</button><button class="mini" data-a="agora">⚡ girar agora</button><button class="mini" data-a="edit">✏️ editar</button><button class="lixo" data-a="del">🗑</button></div></div></div>`).join('')
+    || '<p class="sub">Nenhuma roleta ainda. Crie no formulário acima.</p>';
+  $('listaRoletas').querySelectorAll('.rol').forEach(el => { const r = roletas.find(x => x.id === el.dataset.id); if (r) desenharRoda(el.querySelector('canvas'), r.itens || []); });
+}
+$('listaRoletas').onclick = async ev => {
+  const a = ev.target.closest('[data-a]')?.dataset.a, id = ev.target.closest('.rol')?.dataset.id; if (!a || !id) return;
+  const r = roletas.find(x => x.id === id); if (!r) return;
+  if (a === 'fila' || a === 'agora') {
+    await rpc('meme_roleta_girar', { p_id: id, p_agora: a === 'agora' });
+    toast(overlayAberto() ? '🎡 ' + r.nome + (a === 'agora' ? ' girando!' : ' entrou na fila') : '⚠️ O overlay do OBS está fechado: a roleta não vai aparecer.');
+  }
+  if (a === 'del') { if (!confirm(`Apagar a roleta "${r.nome}"?`)) return; await rpc('meme_roleta_del', { p_id: id }); await recarregar('meme_roletas'); }
+  if (a === 'edit') {
+    rolEditando = id; $('rolNome').value = r.nome; $('rolItens').value = (r.itens || []).join('\n'); $('rolTam').value = r.tamanho || 600; $('rolBits').value = r.bits || '';
+    const pos = `${Math.round(r.x)},${Math.round(r.y)}`; $('rolPos').value = [...$('rolPos').options].some(o => o.value === pos) ? pos : '960,540';
+    $('rolTitulo').textContent = '✏️ Editando: ' + r.nome; $('rolCancelar').classList.remove('oculto'); desenharRoda($('rolPrev'), r.itens || []);
+    $('aba-roleta').scrollIntoView({ behavior: 'smooth' });
   }
 };
 

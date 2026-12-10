@@ -151,6 +151,16 @@ Um **alerta** é: imagem/GIF + som + tempo na tela + nome.
 - **⛔ ESCONDER TUDO** é a emergência. **↩️ TRAZER DE VOLTA** desfaz.
 - **Cenas, posições salvas e animação (keyframes)** ficam ao lado da tela.
 
+### 🎡 Roleta de prêmios (dono e mods)
+1. Na aba **🎡 Roleta**, dê um nome e escreva os itens, um por linha. As cores vêm sozinhas.
+2. Escolha o tamanho e a posição e, se quiser, um preço em bits.
+3. **▶ girar** entra na fila. **⚡ girar agora** gira na hora.
+- A roleta gira por 2 a 3 s e para num item sorteado. O resultado fica 4,5 s na live e aparece no painel.
+- Com preço, o público gira mandando `Cheer100 nome-da-roleta`.
+
+### 💬 Texto no alerta
+No formulário do alerta, preencha **Texto na tela** e escolha cor, tamanho e posição (embaixo, em cima ou no meio da imagem). Num alerta só de som, o texto aparece sozinho no meio.
+
 ### 💎 Bits do público (Twitch), só o dono configura
 1. Vá em **⚙️ Configurações → Twitch**. Em Canal, digite o seu canal na Twitch, marque **Ligado** e **Bits** e clique em **Salvar**.
 2. O público manda no chat `Cheer100 susto1`. Se o valor for **igual ou maior** que o preço, o alerta entra na fila.

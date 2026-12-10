@@ -14,6 +14,18 @@
   html, body { margin:0; padding:0; width:1920px; height:1080px; overflow:hidden; background:transparent; }
   .m { position:absolute; left:0; top:0; transform-origin:50% 50%; pointer-events:none; }
   .m img, .m video { display:block; width:100%; height:auto; }
+  .m .txt { position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:1400px; white-space:pre-wrap; text-align:center;
+            font-family:'Arial Black',Arial,sans-serif; font-weight:900; line-height:1.15; pointer-events:none;
+            text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000,0 4px 8px rgba(0,0,0,.6); }
+  .m .txt.baixo { top:100%; margin-top:6px; }
+  .m .txt.cima { bottom:100%; margin-bottom:6px; }
+  .m .txt.meio { top:50%; transform:translate(-50%,-50%); }
+  .roleta { position:absolute; transform:translate(-50%,-50%); pointer-events:none; z-index:5000; }
+  .roleta canvas { display:block; width:100%; height:100%; }
+  .roleta .seta { position:absolute; left:50%; top:-14px; transform:translateX(-50%); width:0; height:0;
+                  border-left:22px solid transparent; border-right:22px solid transparent; border-top:44px solid #fff; filter:drop-shadow(0 2px 3px #000); }
+  .roleta .res { position:absolute; left:50%; top:100%; margin-top:14px; transform:translateX(-50%); white-space:nowrap;
+                 font:900 54px 'Arial Black',Arial,sans-serif; color:#ffd400; text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000; }
   #status { display:none; position:absolute; left:10px; top:10px; font:20px Arial,sans-serif; color:#fff;
             background:rgba(0,0,0,.6); padding:6px 10px; border-radius:6px; z-index:99999; }
   body.teste { outline:4px dashed #0f0; outline-offset:-4px; }
@@ -44,7 +56,7 @@ let timersGatilho = [];
 let sigGatilhos = '';
 
 function deveMostrar(it) {
-  if (it.tipo === 'som') return false;
+  if (it.tipo === 'som') return !!(it.texto && it.texto.t) && (pulsos.get(it.id) || 0) > Date.now();   // alerta só de som com texto
   const naCena = !it.cena_id || it.cena_id === estado.cena_ativa;
   const pulso = (pulsos.get(it.id) || 0) > Date.now();
   return pulso || (it.visivel && naCena);
@@ -59,14 +71,26 @@ function criarElemento(it) {
     midia.src = it.url; midia.autoplay = true; midia.loop = true; midia.playsInline = true;
     midia.muted = !(it.volume > 0); midia.volume = Math.min(1, Math.max(0, it.volume ?? 1));
     midia.play().catch(() => { midia.muted = true; midia.play().catch(()=>{}); });
+  } else if (it.tipo === 'som') {
+    midia = document.createElement('div');   // só texto
   } else {
     midia = document.createElement('img');
     midia.src = it.url; midia.alt = '';
   }
   div.appendChild(midia);
+  const txt = document.createElement('div'); txt.className = 'txt'; div.appendChild(txt);
   document.body.appendChild(div);
   if (!primeiraCarga && it.som_id && itens.get(it.som_id)) { tocar(itens.get(it.som_id)); avisar('tocou', { id: it.som_id, alerta: it.id }); }   // som vinculado
-  return { div, midia, url: it.url, tipo: it.tipo, animSig: '', anim: null };
+  return { div, midia, txt, url: it.url, tipo: it.tipo, animSig: '', anim: null };
+}
+function aplicarTexto(e, it) {
+  const t = it.texto || {};
+  e.txt.style.display = t.t ? '' : 'none';
+  if (!t.t) return;
+  if (e.txt.textContent !== t.t) e.txt.textContent = t.t;
+  e.txt.className = 'txt ' + (it.tipo === 'som' ? 'meio' : (['baixo','cima','meio'].includes(t.pos) ? t.pos : 'baixo'));
+  e.txt.style.color = /^#[0-9a-f]{6}$/i.test(t.cor || '') ? t.cor : '#ffffff';
+  e.txt.style.fontSize = Math.max(16, Math.min(200, Number(t.tam) || 56)) + 'px';
 }
 
 function aplicarAnimacao(e, it) {
@@ -113,6 +137,7 @@ function desenhar() {
       if (v === 0) e.midia.muted = true;
     }
     aplicarAnimacao(e, it);
+    aplicarTexto(e, it);
   }
   try { publicarLogo(); } catch {}
   if (TESTE) setStatus(`ok • ${els.size} na tela • ${itens.size} memes • ${new Date().toLocaleTimeString()}`);
@@ -148,7 +173,11 @@ function pulso(it, seg) {
   seg = seg || it.duracao_seg || 6;
   const somId = it.tipo === 'som' ? it.id : (it.som_id && itens.get(it.som_id) ? it.som_id : null);
   if (somId) avisar('tocou', { id: somId, alerta: it.id });
-  if (it.tipo === 'som') { tocar(it); return; }
+  if (it.tipo === 'som') {
+    tocar(it);
+    if (it.texto && it.texto.t) { pulsos.set(it.id, Date.now() + seg * 1000); desenhar(); setTimeout(desenhar, seg * 1000 + 50); }
+    return;
+  }
   pulsos.set(it.id, Date.now() + seg * 1000);
   const e = els.get(it.id);
   if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; if (it.som_id && itens.get(it.som_id)) tocar(itens.get(it.som_id)); }
@@ -171,7 +200,15 @@ function proximo() {
   if (atual && atual.fim > Date.now()) { publicarFila(); return; }
   atual = null; clearTimeout(filaTimer);
   while (fila.length) {
-    const e = fila.shift(), it = itens.get(e.item);
+    const e = fila.shift();
+    if (e.roleta) {
+      const r = roletas.get(e.roleta); if (!r) continue;
+      const dur = girarRoleta(r, e.quem);
+      atual = { ...e, seg: dur, fim: Date.now() + dur * 1000 };
+      filaTimer = setTimeout(proximo, dur * 1000 + 600);
+      break;
+    }
+    const it = itens.get(e.item);
     if (!it) continue;
     atual = { ...e, fim: Date.now() + e.seg * 1000 };
     pulso(it, e.seg);
@@ -184,7 +221,7 @@ function pararItem(id) {
   const it = itens.get(id); if (!it) return;
   pararSom(id); if (it.som_id) pararSom(it.som_id); pulsos.delete(id);
 }
-function pularAtual() { if (atual) pararItem(atual.item); atual = null; desenhar(); proximo(); }
+function pularAtual() { if (atual) { if (atual.roleta) pararRoleta(); else pararItem(atual.item); } atual = null; desenhar(); proximo(); }
 function limparFila() { fila = []; publicarFila(); }
 
 // a fila é mostrada no painel por "broadcast" (não grava nada no banco)
@@ -208,7 +245,8 @@ setInterval(publicarFila, 3000);
 
 function comando(c) {
   const it = itens.get(c.item_id);
-  if (c.acao === 'parar_tudo') { fila = []; atual = null; clearTimeout(filaTimer); pararTudo(); publicarFila(); return; }
+  if (c.acao === 'parar_tudo') { fila = []; atual = null; clearTimeout(filaTimer); pararRoleta(); pararTudo(); publicarFila(); return; }
+  if (c.acao === 'roleta') { const r = roletas.get(c.extra && c.extra.roleta); if (r) enfileirarRoleta(r, c.quem, c.extra && c.extra.agora); return; }
   if (c.acao === 'limpar_fila') return limparFila();
   if (c.acao === 'pular') return pularAtual();
   if (c.acao === 'cancelar') { fila = fila.filter(f => f.id !== c.segundos); publicarFila(); return; }
@@ -220,6 +258,60 @@ function comando(c) {
   }
   else if (c.acao === 'pulso') enfileirar(it, c.segundos, c.quem);
   else if (c.acao === 'agora') enfileirar(it, c.segundos, c.quem, true);
+}
+
+// ---------------- ROLETA ----------------
+const roletas = new Map();
+let roletaEl = null, roletaTimer = null;
+const corRoleta = (i, n) => `hsl(${Math.round(i * 360 / n)}, 80%, 52%)`;
+function desenharRoda(canvas, itensR) {
+  const n = itensR.length, W = canvas.width, c = W / 2, raio = c - 6, a = 2 * Math.PI / n, g = canvas.getContext('2d');
+  g.clearRect(0, 0, W, W);
+  for (let i = 0; i < n; i++) {
+    const ini = -Math.PI / 2 + i * a;
+    g.beginPath(); g.moveTo(c, c); g.arc(c, c, raio, ini, ini + a); g.closePath();
+    g.fillStyle = corRoleta(i, n); g.fill(); g.lineWidth = 3; g.strokeStyle = '#111'; g.stroke();
+    g.save(); g.translate(c, c); g.rotate(ini + a / 2);
+    const fs = Math.max(14, Math.min(W / 16, (raio * a) * 0.55));
+    g.font = `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.lineWidth = Math.max(3, fs / 6); g.strokeStyle = '#000'; g.fillStyle = '#fff';
+    const t = String(itensR[i]).slice(0, 18);
+    g.strokeText(t, raio - 16, 0); g.fillText(t, raio - 16, 0); g.restore();
+  }
+  g.beginPath(); g.arc(c, c, raio * 0.09, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke();
+}
+function pararRoleta() { clearTimeout(roletaTimer); if (roletaEl) { roletaEl.remove(); roletaEl = null; } }
+function enfileirarRoleta(r, quem, agora = false) {
+  if (agora || modoFila() === 'juntos') { girarRoleta(r, quem); publicarFila(); return; }
+  fila.push({ id: ++filaSeq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: quem || '' });
+  proximo();
+}
+// gira 2 a 3 s e para num item sorteado; o resultado fica 4,5 s na tela. Devolve a duração total (s).
+function girarRoleta(r, quem) {
+  pararRoleta();
+  const itensR = (r.itens || []).map(String).filter(Boolean); if (itensR.length < 2) return 0;
+  const n = itensR.length, ganhador = Math.floor(Math.random() * n), passo = 360 / n;
+  const centro = (ganhador + 0.5) * passo, folga = (Math.random() - 0.5) * passo * 0.7;
+  const voltas = 4 + Math.floor(Math.random() * 3), giro = voltas * 360 + (360 - centro) + folga;
+  const durMs = 2000 + Math.random() * 1000, tam = Math.max(200, Math.min(1080, r.tamanho || 600));
+  const box = document.createElement('div'); box.className = 'roleta';
+  box.style.left = (r.x ?? 960) + 'px'; box.style.top = (r.y ?? 540) + 'px'; box.style.width = tam + 'px'; box.style.height = tam + 'px';
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(tam); desenharRoda(cv, itensR);
+  const seta = document.createElement('div'); seta.className = 'seta';
+  box.append(cv, seta); document.body.appendChild(box); roletaEl = box;
+  cv.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${giro}deg)` }],
+             { duration: durMs, easing: 'cubic-bezier(.15,.65,.12,1)', fill: 'forwards' });
+  roletaTimer = setTimeout(() => {
+    const res = document.createElement('div'); res.className = 'res'; res.textContent = '🎉 ' + itensR[ganhador]; box.appendChild(res);
+    avisar('roleta_resultado', { roleta: r.nome, premio: itensR[ganhador], quem: quem || '' });
+    if (TESTE) setStatus('roleta ' + r.nome + ' → ' + itensR[ganhador]);
+    roletaTimer = setTimeout(pararRoleta, 4500);
+  }, durMs + 50);
+  return Math.ceil((durMs + 4500) / 1000);
+}
+async function carregarRoletas() {
+  const r = await sb.from('meme_roletas').select('*');
+  if (!r.error) { roletas.clear(); r.data.forEach(x => roletas.set(x.id, x)); }
 }
 
 function montarGatilhos() {
@@ -248,6 +340,7 @@ async function recarregar() {
   estado = r2.data || { cena_ativa: null };
   gatilhos = r3.data;
   montarGatilhos();
+  carregarRoletas();
   desenhar();
   primeiraCarga = false;
 }
@@ -269,6 +362,7 @@ sb.channel('overlay')
     sb.from('meme_gatilhos').select('*').then(r => { if (!r.error) { gatilhos = r.data; montarGatilhos(); } });
   })
   .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => comando(p.new))
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_roletas' }, () => carregarRoletas())
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_twitch' }, () => twCarregar())
   .subscribe(st => {
     if (TESTE) setStatus('tempo real: ' + st);
@@ -312,6 +406,11 @@ function twMensagem(linha) {
     const limpo = texto.replace(/\b[A-Za-z]+\d+\b/g, ' ').trim();
     let it = null;
     const tentativas = [limpo, ...limpo.split(/\s+/)];
+    for (const t of tentativas) {   // roleta com preço: "Cheer100 roleta" / nome da roleta
+      const alvo = slug(t); if (!alvo) continue;
+      const r = [...roletas.values()].find(x => x.bits && x.bits <= n && (slug(x.nome) === alvo || (alvo.length >= 3 && slug(x.nome).startsWith(alvo))));
+      if (r) { console.log('bits roleta:', quem, n, r.nome); enfileirarRoleta(r, quem + ' (' + n + ' bits)'); return; }
+    }
     for (const t of tentativas) { const c = acharMeme(t); if (c && c.bits && c.bits <= n) { it = c; break; } }
     if (!it) {
       const r = regrasBits.filter(x => x.ativo && x.evento === 'bits' && Number(x.minimo) <= n).sort((a, b) => b.minimo - a.minimo)[0];
