@@ -195,6 +195,20 @@ No formulário do alerta, preencha **Texto na tela** e escolha cor, tamanho e po
 4. Divulgue o **cardápio** (link público com os preços) num painel da Twitch ou no bot.
 - O overlay lê o chat sozinho, sem bot e sem login, mas precisa estar aberto no OBS.
 
+### 🟣 Login e eventos direto da Twitch (opcional, recomendado)
+Com isso o dono e os mods entram com a conta da Twitch (sem código), e a Twitch manda **bits, subs, subs de presente, follows, raids e resgates de pontos** direto para o painel.
+1. Entre em **dev.twitch.tv/console** (com a sua conta da Twitch; precisa ter a verificação em duas etapas ligada) → **Register Your Application**.
+   - Name: qualquer nome único (ex.: `paineldememes-seunome`).
+   - OAuth Redirect URLs: o link do seu painel, exatamente: `https://SEU-USUARIO.github.io/painel-memes/painel.html`.
+   - Category: **Broadcaster Suite**. Client Type: **Confidential**. Clique em **Create**.
+2. Clique em **Manage**: copie o **Client ID** e clique em **New Secret** para gerar o **Client Secret**. Não mande o secret para ninguém.
+3. No Supabase: **Edge Functions → Secrets** → adicione `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET` com esses valores.
+4. **Edge Functions → Deploy a new function → Via Editor**: nome `meme-twitch`, cole o conteúdo de `edge-meme-twitch.ts`, **Deploy**. Depois, em **Details**, desligue **Verify JWT** (a Twitch chama essa função direto) e salve.
+5. No painel, **⚙️ Configurações → 🟣 Canal da Twitch → Conectar o canal** (logado na Twitch com a conta do canal). Pronto.
+6. Cada pessoa: entra uma vez com nome e código, clica em **🟣 ligar Twitch** no topo, e daí em diante usa **🟣 Entrar com a Twitch**. O dono também pode liberar o login da Twitch de um mod em **👥 Moderadores → 🟣 Twitch**.
+7. Com o canal conectado, copie de novo o widget do StreamElements (ele passa a mandar só Pix/tip, para não duplicar).
+8. Pontos do canal: crie a recompensa na Twitch com o **mesmo nome** de uma roleta (gira a roleta) ou de um alerta (dispara o alerta).
+
 ### Tip / sub / sub de presente / follow / raid / bits da roleta (StreamElements), opcional
 1. Em **⚙️ Configurações → Valor automático**, crie as regras (ex.: sub → "festa").
 2. Abra **Código do widget do StreamElements** e copie.
@@ -242,6 +256,7 @@ Depois, no painel, use **"Sou o dono e é a primeira vez"** de novo.
 | `config.js` | Endereço do **seu** Supabase + chave pública. |
 | `setup.sql` | Cria tudo no banco (rode uma vez). No fim tem como desinstalar. |
 | `edge-meme-arquivos.ts` | Função do servidor que libera o envio e a exclusão de arquivos. |
+| `edge-meme-twitch.ts` | Função do servidor do login pela Twitch e dos eventos do canal (opcional). |
 
 ## Segurança
 - Mods **não** têm conta no Supabase: entram com nome + código que o dono cria.

@@ -1582,6 +1582,92 @@ begin
   perform public.meme__log('automático', 'automático', n);
 end $$;
 
+
+-- ---------- patch12: login pela Twitch + eventos direto da Twitch (EventSub) ----------
+alter table public.meme_mods add column if not exists twitch_id text unique;
+alter table public.meme_mods add column if not exists twitch_login text;
+
+-- conexão do canal (só o servidor lê: RLS ligado e sem policy)
+create table if not exists public.meme_twitch_conta (
+  id int primary key default 1 check (id = 1),
+  broadcaster_id text, broadcaster_login text, conectado_por text, conectado_em timestamptz,
+  eventsub_segredo text, eventos_status jsonb
+);
+alter table public.meme_twitch_conta enable row level security;
+revoke all on public.meme_twitch_conta from anon, authenticated;
+-- ids de mensagens já recebidas (a Twitch pode reenviar)
+create table if not exists public.meme_twitch_msgs (id text primary key, quando timestamptz not null default now());
+alter table public.meme_twitch_msgs enable row level security;
+revoke all on public.meme_twitch_msgs from anon, authenticated;
+
+-- login pela Twitch: acha o mod pelo id da Twitch, ou pelo nome/login vinculado (1ª vez) e cria a sessão
+create or replace function public.meme__sessao_twitch(p_twitch_id text, p_login text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods; t text;
+begin
+  select * into m from public.meme_mods where twitch_id = p_twitch_id;
+  if m.id is null then
+    select * into m from public.meme_mods
+     where twitch_id is null and lower(coalesce(twitch_login,'')) = lower(p_login) limit 1;
+    if m.id is null then raise exception 'A conta da Twitch "%" ainda não está ligada a ninguém do painel. Entre com nome e código e clique em "Ligar minha Twitch" (ou peça ao dono para liberar esse login).', p_login; end if;
+    update public.meme_mods set twitch_id = p_twitch_id, twitch_login = lower(p_login) where id = m.id;
+  end if;
+  t := encode(extensions.gen_random_bytes(24), 'hex');
+  insert into public.meme_sessoes (token_hash, mod_id) values (public.meme__hash(t), m.id);
+  delete from public.meme_sessoes where expira_em < now();
+  perform public.meme__log(m.nome, 'entrou', 'pela Twitch');
+  return json_build_object('token', t, 'nome', m.nome, 'papel', m.papel);
+end $$;
+
+-- quem já entrou com nome+código liga a própria conta da Twitch (a Edge Function confirma a conta na Twitch)
+create or replace function public.meme__vincular_twitch(p_token text, p_twitch_id text, p_login text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  update public.meme_mods set twitch_id = null where twitch_id = p_twitch_id and id <> m.id;
+  update public.meme_mods set twitch_id = p_twitch_id, twitch_login = lower(p_login) where id = m.id;
+  perform public.meme__log(m.nome, 'ligou a Twitch', lower(p_login));
+  return json_build_object('nome', m.nome, 'papel', m.papel);
+end $$;
+
+-- dono vincula a conta da Twitch de um mod (ou de si mesmo)
+create or replace function public.meme_mod_twitch(p_token text, p_nome text, p_login text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono vincula contas'; end if;
+  update public.meme_mods set twitch_login = nullif(lower(trim(p_login)), ''), twitch_id = null where nome = p_nome;
+  perform public.meme__log(m.nome, 'vinculou Twitch', p_nome || ' → ' || coalesce(nullif(trim(p_login),''), 'nenhuma'));
+end $$;
+
+create or replace function public.meme_mods_listar(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  return coalesce((select json_agg(json_build_object('nome', nome, 'papel', papel, 'twitch', twitch_login, 'twitch_ok', twitch_id is not null) order by criado_em) from public.meme_mods), '[]');
+end $$;
+
+-- pontos do canal: recompensa com o nome de uma roleta gira ela; com o nome de um alerta (ou texto digitado) dispara o alerta
+create or replace function public.meme__pontos_twitch(p_usuario text, p_recompensa text, p_texto text, p_custo int) returns text
+language plpgsql security definer set search_path = '' as $$
+declare ro public.meme_roletas; it public.meme_itens; quem text := coalesce(left(p_usuario,40),'?');
+begin
+  select * into ro from public.meme_roletas where public.meme__slug(nome) = public.meme__slug(p_recompensa) limit 1;
+  if ro.id is not null then
+    perform public.meme__log(quem, 'pontos ' || coalesce(p_custo,0), '🎡 ' || ro.nome);
+    return public.meme__roleta_sortear(ro.id, quem || ' (pontos)', false, false, null, null);
+  end if;
+  select * into it from public.meme_itens where alerta and not privado
+     and public.meme__slug(nome) in (public.meme__slug(p_recompensa), public.meme__slug(coalesce(p_texto,''))) limit 1;
+  if it.id is null then perform public.meme__log(quem, 'pontos ' || coalesce(p_custo,0), coalesce(p_recompensa,'') || ' (sem alerta com esse nome)'); return 'nada'; end if;
+  insert into public.meme_comandos (item_id, acao, segundos, quem) values (it.id, 'pulso', it.duracao_seg, quem || ' (pontos)');
+  perform public.meme__log(quem, 'pontos ' || coalesce(p_custo,0), it.nome);
+  return 'alerta';
+end $$;
+
+create or replace function public.meme__log_srv(q text, a text, d text) returns void
+language sql security definer set search_path = '' as $$ insert into public.meme_log (quem, acao, detalhe) values (q, a, d); $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
@@ -1592,7 +1678,9 @@ begin
     if f not like 'meme\_\_%' then
       execute format('grant execute on function %s to anon, authenticated', f);
     end if;
+    execute format('grant execute on function %s to service_role', f);
   end loop;
 end $$;
+grant all on public.meme_twitch_conta, public.meme_twitch_msgs to service_role;
 
 select 'Painel de memes instalado. Agora publique a Edge Function meme-arquivos (veja o LEIA-ME).' as resultado;

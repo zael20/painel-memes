@@ -34,6 +34,8 @@
   code { background:#222737; padding:1px 6px; border-radius:4px; color:var(--cor2); }
   #telaLogin { max-width:400px; margin:8vh auto; }
   #telaLogin input { width:100%; margin-bottom:8px; }
+  button.twitch { background:#9146ff; border-color:#9146ff; color:#fff; font-weight:600; }
+  .ou { text-align:center; margin:10px 0; opacity:.6; font-size:13px; }
   header { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 14px; background:var(--card); border-bottom:1px solid var(--borda); position:sticky; top:0; z-index:50; }
   header .esp { flex:1; }
   nav.abas { display:flex; gap:6px; padding:10px 14px 0; flex-wrap:wrap; }
@@ -187,6 +189,8 @@
   <input id="lNome" placeholder="seu nome" autocomplete="username">
   <input id="lCodigo" type="password" placeholder="seu código" autocomplete="current-password">
   <button class="pri" id="btEntrar" style="width:100%">Entrar</button>
+  <div class="ou">ou</div>
+  <button class="twitch" id="btTwitchEntrar" style="width:100%">🟣 Entrar com a Twitch</button>
   <p id="lMsg" class="sub"></p>
   <details>
     <summary>Sou o dono e é a primeira vez</summary>
@@ -206,6 +210,7 @@
     <button class="on" id="btVolta" title="Mostra de novo o que estava fixo na tela antes do ESCONDER TUDO">↩️ TRAZER DE VOLTA</button>
     <span class="sub" id="eu"></span>
     <button class="mini" id="btTour" title="Ver o tour de novo">🧭 tour</button>
+    <button class="mini" id="btTwitchLigar" title="Ligar sua conta da Twitch: depois você entra só clicando em 'Entrar com a Twitch', sem código">🟣 ligar Twitch</button>
     <button class="mini" id="btSair">Sair</button>
   </header>
   <nav class="abas">
@@ -355,6 +360,13 @@
   <section class="aba oculto" id="aba-dono">
     <div class="duas">
       <div>
+        <div class="card" id="cardCanal">
+          <h2>🟣 Canal da Twitch (eventos direto)</h2>
+          <p class="sub">A streamer autoriza uma vez e a Twitch manda para o painel: <b>bits, subs, subs de presente, follows, raids e resgates de pontos</b>. Não precisa mais do StreamElements para isso (Pix continua pelo widget).</p>
+          <p id="canalStatus" class="sub">verificando…</p>
+          <div class="linha"><button class="twitch" id="btCanalConectar">🟣 Conectar o canal</button><button class="mini lixo oculto" id="btCanalDesligar">desconectar</button><button class="mini" id="btCanalAtualizar">↻</button></div>
+          <p class="sub">Importante: quem clica em Conectar tem que estar logado na Twitch <b>com a conta do canal</b> (a da streamer). Pontos do canal: crie a recompensa com o <b>mesmo nome</b> de uma roleta ou de um alerta.</p>
+        </div>
         <div class="card" id="cardTwitch">
           <h2>💎 Twitch: bits do público</h2>
           <p class="sub">O overlay lê o chat. Quem manda <code>Cheer100 susto1</code> dispara o alerta "susto1" se 100 ≥ preço dele. Cardápio público para divulgar: <a id="linkCardapio" target="_blank" style="color:var(--cor2)">abrir cardápio</a></p>
@@ -617,6 +629,70 @@ $('btDono').onclick = async () => {
 };
 $('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} guarda.del(); location.reload(); };
 
+// ---------------- TWITCH (login, ligar conta, conectar canal) ----------------
+const TW_FUNC = () => `${CFG.SUPABASE_URL}/functions/v1/meme-twitch`;
+const TW_VOLTA = () => location.origin + location.pathname;
+let canalConectado = false;
+async function funcTwitch(corpo) {
+  const r = await fetch(TW_FUNC(), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY }, body: JSON.stringify({ token, ...corpo }) });
+  const j = await r.json().catch(() => ({ erro: 'resposta inválida (' + r.status + ')' }));
+  if (!r.ok || j.erro) throw new Error(j.erro || r.status);
+  return j;
+}
+async function twitchIr(modo) {
+  let cfg; try { cfg = await funcTwitch({ acao: 'config' }); } catch (e) { return toast('Twitch: ' + e.message, 6000); }
+  if (!cfg.client_id) return toast('O login da Twitch ainda não foi configurado (falta o Client ID no Supabase).', 7000);
+  const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  try { sessionStorage.setItem('meme_tw', JSON.stringify({ st, modo })); } catch {}
+  const q = new URLSearchParams({ client_id: cfg.client_id, redirect_uri: TW_VOLTA(), response_type: 'code', state: st, scope: modo === 'canal' ? cfg.escopos_canal.join(' ') : '' });
+  if (modo !== 'entrar') q.set('force_verify', 'true');   // deixa escolher/confirmar a conta
+  location.href = 'https://id.twitch.tv/oauth2/authorize?' + q;
+}
+// volta da Twitch: ?code=…&state=… (ou ?error=…)
+async function twitchVolta() {
+  const u = new URL(location.href), code = u.searchParams.get('code'), st = u.searchParams.get('state'), erro = u.searchParams.get('error');
+  if (!code && !erro) return null;
+  let pend = null; try { pend = JSON.parse(sessionStorage.getItem('meme_tw') || 'null'); sessionStorage.removeItem('meme_tw'); } catch {}
+  history.replaceState(null, '', TW_VOLTA());
+  if (erro) return { msg: 'A Twitch não autorizou (' + (u.searchParams.get('error_description') || erro) + ').' };
+  if (!pend || pend.st !== st) return { msg: 'Login da Twitch expirou. Tente de novo.' };
+  try {
+    const r = await funcTwitch({ acao: 'login', modo: pend.modo, code, redirect: TW_VOLTA() });
+    if (pend.modo === 'entrar') { token = r.token; guarda.set(token); return { msg: '' }; }
+    if (pend.modo === 'vincular') return { ok: `🟣 Twitch "${r.twitch}" ligada! Da próxima vez é só clicar em "Entrar com a Twitch".` };
+    if (pend.modo === 'canal') {
+      const falhas = Object.entries(r.canal || {}).filter(([, v]) => v !== 'ok');
+      return { ok: falhas.length ? `Canal "${r.twitch}" conectado, mas faltou: ${falhas.map(([k, v]) => k + ' (' + v + ')').join(', ')}` : `🟣 Canal "${r.twitch}" conectado! Eventos da Twitch chegando direto.`, aba: 'dono' };
+    }
+  } catch (e) { return { msg: 'Twitch: ' + e.message }; }
+  return null;
+}
+$('btTwitchEntrar').onclick = () => twitchIr('entrar');
+$('btTwitchLigar').onclick = () => twitchIr('vincular');
+$('btCanalConectar').onclick = () => twitchIr('canal');
+$('btCanalAtualizar').onclick = () => canalStatus();
+$('btCanalDesligar').onclick = async () => {
+  if (!confirm('Desconectar o canal? Os eventos da Twitch param de chegar.')) return;
+  try { await funcTwitch({ acao: 'desconectar' }); toast('Canal desconectado.'); } catch (e) { toast('Erro: ' + e.message, 5000); }
+  canalStatus();
+};
+async function canalStatus() {
+  const el = $('canalStatus');
+  try {
+    const s = await funcTwitch({ acao: 'status' });
+    canalConectado = !!s.conectado;
+    $('btCanalDesligar').classList.toggle('oculto', !s.conectado);
+    $('btCanalConectar').textContent = s.conectado ? '🟣 Conectar de novo' : '🟣 Conectar o canal';
+    if (!s.conectado) el.innerHTML = '⚪ Não conectado.';
+    else {
+      const at = s.ativos || [], ok = at.filter(a => a.status === 'enabled').length;
+      el.innerHTML = `🟢 Conectado: <b>${esc(s.canal)}</b> (por ${esc(s.por || '?')}, ${s.em ? new Date(s.em).toLocaleString('pt-BR') : ''})<br>Eventos ativos: ${ok} de 7` +
+        (at.some(a => a.status !== 'enabled') ? ` • ${at.filter(a => a.status !== 'enabled').map(a => esc(a.tipo.replace('channel.', '')) + ': ' + esc(a.status)).join(', ')}` : '');
+    }
+  } catch (e) { canalConectado = false; el.textContent = '⚠️ ' + e.message; }
+  montarWidgetSE();
+}
+
 // ---------------- abas ----------------
 function abrirAba(nome) {
   document.querySelectorAll('nav.abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === nome));
@@ -627,7 +703,9 @@ function abrirAba(nome) {
 }
 document.querySelectorAll('nav.abas button').forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
 
+let twVolta = null;
 async function iniciar() {
+  if (twVolta === null) { twVolta = (await twitchVolta()) || {}; if (twVolta.msg) $('lMsg').textContent = twVolta.msg; }
   if (!token) { tela('telaLogin'); return; }
   let eu;
   try { eu = await comPrazo(rpc('meme_eu')); } catch (e) { tela('telaLogin'); $('lMsg').textContent = 'Erro: ' + (e.message || e); return; }
@@ -639,7 +717,9 @@ async function iniciar() {
   await carregarTudo();
   ligarTempoReal();
   lerLog(); setInterval(lerLog, 4000);
-  if (ehDono()) { carregarTwitch(); montarWidgetSE(); mostrarLinks(); }
+  if (ehDono()) { carregarTwitch(); canalStatus(); mostrarLinks(); }
+  if (twVolta.ok) { toast(twVolta.ok, 9000); if (twVolta.aba && ehDono()) abrirAba(twVolta.aba); }
+  if (twVolta.msg && token) toast(twVolta.msg, 9000);
   renderComo();
   let viu = !!eu.tour; try { viu = viu || localStorage.getItem('meme_tour2_' + meuNome) === '1'; } catch {}
   if (TOUR_SEMPRE || !viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
@@ -1586,6 +1666,8 @@ const COMO = [
   { q: 'Colocar preço em bits num alerta (cardápio)', p: ['🎬 Alertas → ✏️ editar.', 'Preencha 💎 Público com bits (ex.: 100).', 'Salvar. O público manda Cheer100 nome-do-alerta.'], aba: 'alertas', alvo: 'faBits' },
   { q: 'Ver relatório / histórico (quantos Pix, giros da roleta…) e baixar em Excel', dono: true, p: ['📊 Relatórios (só o dono).', 'Escolha o período (Hoje, 7 dias… ou as datas).', 'Clique num cartão (ex.: 💰 Pix) para filtrar; veja o gráfico por dia e os mais frequentes.', '⬇️ baixar Excel salva um arquivo que abre no Excel/Google Planilhas.'], aba: 'relatorios', alvo: 'relCards' },
   { q: 'Cortar o áudio (tocar só o começo)', p: ['🎬 Alertas → ✏️ editar.', 'Clique no Tempo na tela e digite os segundos (ex.: 6).', 'O áudio toca do começo e para quando o tempo acaba.', 'Salvar.'], aba: 'alertas', alvo: 'faDur' },
+  { q: 'Entrar com a Twitch (sem código)', p: ['Entre uma vez com nome e código.', 'Clique em 🟣 ligar Twitch (no topo) e autorize.', 'Pronto: da próxima vez, 🟣 Entrar com a Twitch.'], aba: 'vivo', alvo: 'btTwitchLigar' },
+  { q: 'Receber bits/subs/follows direto da Twitch', dono: true, p: ['⚙️ Configurações → 🟣 Canal da Twitch.', 'Logado na Twitch com a conta do canal, clique em Conectar.', 'Pontos do canal: recompensa com o mesmo nome da roleta ou do alerta.'], aba: 'dono', alvo: 'cardCanal' },
   { q: 'Liberar um moderador novo', dono: true, p: ['⚙️ Configurações → 👥 Moderadores.', 'Nome do mod → gerar código → Liberar.', 'Mande para ele: link do painel, nome e código.'], aba: 'dono', alvo: 'mNome' },
   { q: 'Ligar a Twitch (bits pelo chat)', dono: true, p: ['⚙️ Configurações → 💎 Twitch.', 'Canal, marque Ligado e Bits, Salvar Twitch.'], aba: 'dono', alvo: 'cardTwitch' },
   { q: 'Conectar o StreamElements (Pix/doação, sub, follow, raid)', dono: true, p: ['⚙️ Configurações → Valor automático → copie o Código do widget do StreamElements.', 'StreamElements → Overlays → seu overlay → + → Custom widget → Open editor.', 'Aba JS: cole o código. Aba Fields: cole {}. Done → Save.', 'Crie as regras (ex.: sub → festa).'], aba: 'dono', alvo: 'cardRegras' },
@@ -1997,6 +2079,19 @@ $('listaRegras').onclick = async ev => { const id = ev.target.dataset.r; if (!id
 async function montarWidgetSE() {
   let chave; try { chave = await rpc('meme_chave_eventos'); } catch { return; }
   $('seFields').value = '{}';
+  if (canalConectado) {
+    $('seJs').value = `// Widget "Painel de memes" - só tip/Pix (o resto já chega direto da Twitch)
+const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
+const KEY = '${CFG.SUPABASE_KEY}';
+const CHAVE = '${chave}'; // NÃO mostre esta chave na live
+window.addEventListener('onEventReceived', function (obj) {
+  const d = obj.detail || {}; const ev = d.event || {};
+  if (d.listener !== 'tip-latest') return;
+  fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
+    body: JSON.stringify({ p_chave: CHAVE, p_evento: 'tip', p_valor: ev.amount || 0, p_usuario: ev.name, p_texto: ev.message || null }) }).catch(() => {});
+});`;
+    return;
+  }
   $('seJs').value = `// Widget "Painel de memes" - tip/sub/sub de presente/follow/raid/bits
 // (alertas por bits continuam vindo do chat no overlay; aqui os bits só servem para as roletas)
 const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
@@ -2022,7 +2117,9 @@ window.addEventListener('onEventReceived', function (obj) {
 });`;
 }
 function renderMods() {
-  $('listaMods').innerHTML = (mods || []).map(m => `<div class="item"><span class="nome">${esc(m.nome)} <span class="tag">${m.papel}</span></span>
+  $('listaMods').innerHTML = (mods || []).map(m => `<div class="item"><span class="nome">${esc(m.nome)} <span class="tag">${m.papel}</span>
+      <span class="sub" title="${m.twitch_ok ? 'já entrou pela Twitch' : 'ainda não entrou pela Twitch'}">${m.twitch ? '🟣 ' + esc(m.twitch) + (m.twitch_ok ? ' ✅' : ' ⏳') : ''}</span></span>
+    <button class="mini" data-tw="${esc(m.nome)}" data-tl="${esc(m.twitch || '')}" title="Liberar a conta da Twitch deste mod">🟣 Twitch</button>
     ${m.papel === 'mod' ? `<button class="lixo" data-m="${esc(m.nome)}">🗑 remover</button>` : ''}</div>`).join('');
 }
 $('mGerar').onclick = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; $('mCodigo').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => c[b % c.length]).join(''); };
@@ -2034,6 +2131,14 @@ $('mAdd').onclick = async () => {
   toast(`Liberado! Mande para ${nome}: link do painel, nome "${nome}" e código "${codigo}"`, 12000);
 };
 $('listaMods').onclick = async ev => {
+  const tw = ev.target.dataset.tw;
+  if (tw) {
+    const l = prompt(`Login da Twitch de ${tw} (como aparece em twitch.tv/LOGIN). Vazio = tirar.`, ev.target.dataset.tl || '');
+    if (l === null) return;
+    await rpc('meme_mod_twitch', { p_nome: tw, p_login: l.trim().replace(/^@|^https?:\/\/(www\.)?twitch\.tv\//i, '').replace(/\/.*$/, '') });
+    mods = await rpc('meme_mods_listar'); renderMods(); toast(l.trim() ? `Pronto: ${tw} já pode clicar em "Entrar com a Twitch".` : 'Twitch tirada.', 7000);
+    return;
+  }
   const nome = ev.target.dataset.m; if (!nome || !confirm(`Remover ${nome}?`)) return;
   await rpc('meme_mod_remover', { p_nome: nome }); mods = await rpc('meme_mods_listar'); renderMods();
 };
