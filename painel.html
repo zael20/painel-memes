@@ -17,6 +17,16 @@
   button.mini { padding:3px 8px; font-size:12px; }
   button.lixo { padding:3px 8px; font-size:12px; color:var(--ruim); }
   input[type=range] { padding:0; width:100%; }
+  .relCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-bottom:12px; }
+  .relCard { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:12px; cursor:pointer; }
+  .relCard.on { border-color:var(--cor2); box-shadow:0 0 0 1px var(--cor2) inset; }
+  .relCard .n { font-size:26px; font-weight:800; } .relCard .t { color:var(--sub); font-size:13px; }
+  #relTabela table { width:100%; border-collapse:collapse; font-size:13px; } #relTabela td, #relTabela th { padding:5px 8px; border-bottom:1px solid var(--borda); text-align:left; } #relTabela th { position:sticky; top:0; background:var(--card); }
+  .barras { display:flex; align-items:flex-end; gap:3px; height:180px; border-bottom:1px solid var(--borda); padding-top:16px; }
+  .barras .b { flex:1; min-width:4px; background:var(--cor2); border-radius:3px 3px 0 0; position:relative; }
+  .barras .b span { position:absolute; top:-16px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--sub); white-space:nowrap; }
+  .barrasX { display:flex; gap:3px; font-size:10px; color:var(--sub); } .barrasX span { flex:1; text-align:center; overflow:hidden; white-space:nowrap; }
+  .topL { display:flex; align-items:center; gap:8px; margin:4px 0; font-size:13px; } .topL .bar { height:10px; background:var(--cor2); border-radius:5px; } .topL .nm { width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .card { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:14px; margin-bottom:12px; }
   .linha { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .sub { color:var(--sub); font-size:12px; }
@@ -204,6 +214,7 @@
     <button data-aba="arquivos">📁 Arquivos</button>
     <button data-aba="dono" class="soDono">⚙️ Configurações</button>
     <button data-aba="roleta">🎡 Roleta</button>
+    <button data-aba="relatorios" class="soDono">📊 Relatórios</button>
     <button data-aba="ajuda">❓ Como funciona</button>
   </nav>
 
@@ -282,7 +293,7 @@
         <span>Nome</span><input id="faNome" maxlength="30" placeholder="ex.: susto1">
         <span>Imagem / GIF / vídeo</span><div><div class="escolha" id="faImgs"></div><span class="sub">Nenhuma aparecendo? Envie na aba 📁 Arquivos.</span></div>
         <span>Som</span><div><div class="linha"><select id="faSom" style="flex:1"></select><button class="mini" id="faOuvir">▶ ouvir</button></div></div>
-        <span>Tempo na tela</span><div class="linha"><input id="faDur" type="number" min="1" max="600" value="6" style="width:90px"><span class="sub">segundos</span><label><input type="checkbox" id="faAuto" checked> automático (tempo do áudio + 1 s)</label><span class="sub" id="faDurInfo"></span></div>
+        <span>Tempo na tela</span><div class="linha"><span id="faDurBox"><input id="faDur" type="number" min="1" max="600" value="6" style="width:90px"></span><span class="sub">segundos</span><label><input type="checkbox" id="faAuto" checked> automático (áudio inteiro + 1 s)</label><span class="sub" id="faDurInfo"></span></div>
         <span>Volume</span><div class="linha"><input id="faVol" type="range" min="0" max="1" step="0.05" value="1" style="width:200px"><span class="sub" id="faVolV">100%</span></div>
         <span>💬 Texto na tela</span><div><textarea id="faTxt" maxlength="300" style="height:56px;font:14px system-ui" placeholder="opcional, ex.: TOMA SUSTO! 😱"></textarea>
           <div class="linha" style="margin-top:4px"><span class="sub">cor</span><input id="faTxtCor" type="color" value="#ffffff" style="padding:0;width:44px;height:30px"><span class="sub">tamanho</span><input id="faTxtTam" type="number" min="16" max="200" value="56" style="width:70px">
@@ -460,6 +471,27 @@
     <div class="card"><h2>Suas roletas</h2><div id="listaRoletas" style="display:grid;gap:10px"></div></div>
   </section>
 
+  <!-- ===== RELATÓRIOS (só dono) ===== -->
+  <section class="aba oculto" id="aba-relatorios">
+    <div class="card">
+      <h2>📊 Relatórios: quem fez o quê</h2>
+      <div class="linha" style="gap:6px;flex-wrap:wrap">
+        <button class="mini" data-per="hoje">Hoje</button><button class="mini" data-per="ontem">Ontem</button><button class="mini" data-per="7">7 dias</button><button class="mini" data-per="30">30 dias</button><button class="mini" data-per="365">1 ano</button>
+        <span class="sub" style="margin-left:8px">de</span><input type="date" id="relDe"><span class="sub">até</span><input type="date" id="relAte">
+        <select id="relCat"><option value="">tudo</option><option value="pix">💰 Pix / doação</option><option value="bits">💎 Bits</option><option value="sub">⭐ Subs</option><option value="follow">❤️ Follow</option><option value="raid">🚀 Raid</option><option value="roleta">🎡 Roleta (resultado)</option><option value="alerta">⚡ Alertas disparados</option><option value="acesso">🔑 Entradas</option><option value="config">⚙️ Mudanças no painel</option></select>
+        <input id="relBusca" type="search" placeholder="🔎 buscar (nome, alerta, prêmio…)" style="flex:1;min-width:180px">
+        <button class="pri" id="relBuscar">Buscar</button><button id="relCsv">⬇️ baixar Excel</button>
+      </div>
+      <div class="sub" id="relInfo" style="margin-top:6px"></div>
+    </div>
+    <div class="relCards" id="relCards"></div>
+    <div class="duas">
+      <div class="card"><h2>📈 Por dia</h2><div id="relGraf"></div></div>
+      <div class="card"><h2>🏆 Mais frequentes</h2><div id="relTop"></div></div>
+    </div>
+    <div class="card"><h2>📋 Registros</h2><div id="relTabela" style="max-height:480px;overflow:auto"></div></div>
+  </section>
+
   <section class="aba oculto" id="aba-ajuda">
     <div class="card">
       <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🔎 Como faço…?</h2><button class="pri" id="btTour2">🧭 ver o tour guiado</button></div>
@@ -590,6 +622,7 @@ function abrirAba(nome) {
   document.querySelectorAll('.aba').forEach(s => s.classList.toggle('oculto', s.id !== 'aba-' + nome));
   if (nome === 'vivo') renderPalco();
   if (nome === 'roleta') rolAtualizar();
+  if (nome === 'relatorios' && !REL.dados) relPeriodo('7');
 }
 document.querySelectorAll('nav.abas button').forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
 
@@ -838,7 +871,7 @@ function simPublicar() {
 setInterval(() => { if (SIM.usado && !overlayAberto()) simPublicar(); }, 1000);
 function simMostrar(it, seg) {
   if (it.tipo !== 'som') SIM.tela.set(it.id, Date.now() + seg * 1000);
-  const som = it.tipo === 'som' ? it.id : it.som_id; if (som) ouvirLive(som);
+  const som = it.tipo === 'som' ? it.id : it.som_id; if (som) { ouvirLive(som); setTimeout(() => pararOuvir(som), seg * 1000); }
 }
 function simProximo() {
   if (SIM.atual && SIM.atual.fim > Date.now()) return simPublicar();
@@ -1288,7 +1321,7 @@ function duracaoMidia(it) {
   });
 }
 async function tempoAuto() {
-  if (!$('faAuto').checked) { $('faDur').disabled = false; $('faDurInfo').textContent = ''; return; }
+  if (!$('faAuto').checked) { $('faDur').disabled = false; $('faDurInfo').textContent = 'o áudio para quando o tempo acaba'; return; }
   const som = itens.get($('faSom').value), img = itens.get(faImg);
   const fonte = som || (img && img.tipo === 'video' ? img : null);
   if (!fonte) { $('faDur').disabled = false; $('faDurInfo').textContent = '(sem som: escolha o tempo)'; return; }
@@ -1296,9 +1329,12 @@ async function tempoAuto() {
   const d = await duracaoMidia(fonte);
   if (!d) { $('faDur').disabled = false; $('faDurInfo').textContent = '(não deu para medir: escolha o tempo)'; return; }
   $('faDur').value = Math.min(600, Math.ceil(d) + 1);
-  $('faDurInfo').textContent = `(${fonte.tipo === 'som' ? 'áudio' : 'vídeo'} tem ${d.toFixed(1)} s)`;
+  $('faDurInfo').textContent = `(${fonte.tipo === 'som' ? 'áudio' : 'vídeo'} tem ${d.toFixed(1)} s)`; $('faDurInfo').dataset.audio = d.toFixed(1);
 }
 $('faAuto').onchange = tempoAuto;
+// clicou no tempo com "automático" marcado: desmarca e deixa digitar (ex.: só os 6 primeiros segundos de um áudio de 40 s)
+$('faDurBox').addEventListener('pointerdown', () => { if ($('faDur').disabled) { $('faAuto').checked = false; tempoAuto(); setTimeout(() => { $('faDur').focus(); $('faDur').select(); }, 0); } });
+$('faDur').addEventListener('input', () => { const t = $('faDurInfo').dataset.audio; if (t && Number($('faDur').value) < Number(t)) $('faDurInfo').textContent = `✂️ toca só os primeiros ${$('faDur').value} s do áudio (${t} s)`; });
 $('faSom').onchange = tempoAuto;
 $('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
 $('faOuvir').onclick = () => { if (!itens.get($('faSom').value)) return toast('Escolha um som.'); alternarPrevia($('faSom').value, Number($('faVol').value)); };
@@ -1366,7 +1402,7 @@ $('listaAlertas').onclick = ev => {
     $('faIma').checked = !!it.ima; imaCfg = it.ima ? { ox: +it.ima.ox || 0, oy: +it.ima.oy || 0, tam: +it.ima.tam || 1.4 } : { ox: 0, oy: -0.85, tam: 1.4 }; imaForm();
     $('faVol').value = (it.tipo === 'som' ? it.volume : itens.get(it.som_id)?.volume) ?? 1; $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
     renderFormAlerta(); $('faSom').value = it.tipo === 'som' ? id : (it.som_id || '');
-    $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto'); tempoAuto();
+    $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto'); $('faAuto').checked = false; tempoAuto();
     $('formAlerta').scrollIntoView({ behavior: 'smooth' });
   }
 };
@@ -1486,7 +1522,7 @@ const elId = id => () => $(id);
 const perto = (id, sel) => () => $(id)?.closest(sel || 'div');
 // dono:true = só aparece para o dono • mod:true = só para mod
 // Passos "capa" (capa:true) avisam que o tour vai entrar numa aba e o que tem nela.
-const ABA_NOME = { vivo: '🎮 Ao vivo', arquivos: '📁 Arquivos', alertas: '🎬 Alertas', roleta: '🎡 Roleta', dono: '⚙️ Configurações', ajuda: '❓ Como funciona' };
+const ABA_NOME = { relatorios: '📊 Relatórios', vivo: '🎮 Ao vivo', arquivos: '📁 Arquivos', alertas: '🎬 Alertas', roleta: '🎡 Roleta', dono: '⚙️ Configurações', ajuda: '❓ Como funciona' };
 const abaBt = n => () => document.querySelector(`nav.abas button[data-aba="${n}"]`);
 const TOUR = [
   { ic: '👋', titulo: 'Bem-vindo!', itens: ['Um passeio rápido pelo painel', 'Vamos passar <b>aba por aba</b>', 'Use <b>Próximo</b> e <b>Voltar</b>', 'Rever depois: botão <b>🧭 tour</b>'] },
@@ -1519,6 +1555,7 @@ const TOUR = [
   { ic: '👥', aba: 'dono', dono: true, alvo: cardDe('Moderadores'), titulo: 'Moderadores', itens: ['Nome → <b>gerar código</b> → <b>Liberar</b>', 'Mande o link, o nome e o código'] },
   { ic: '🔗', aba: 'dono', dono: true, alvo: cardDe('Links'), titulo: 'Links', itens: ['<b>Overlay</b> → OBS (Navegador 1920x1080)', '<b>Painel</b> → você e os mods', '<b>Cardápio</b> → público'] },
 
+  { capa: true, dono: true, ic: '📊', aba: 'relatorios', alvo: abaBt('relatorios'), titulo: 'Aba Relatórios', itens: ['<b>Só o dono</b> vê', 'Quantos Pix, bits, giros da roleta…', '📈 gráfico por dia • ⬇️ Excel'] },
   { capa: true, ic: '❓', aba: 'ajuda', alvo: abaBt('ajuda'), titulo: 'Aba Como funciona', itens: ['Sua <b>ajuda</b> quando esquecer algo', 'Tem busca e passo a passo'] },
   { ic: '🔎', aba: 'ajuda', alvo: elId('comoBusca'), titulo: 'Ficou com dúvida?', itens: ['Digite o que quer fazer', 'Clique em <b>👉 me mostra</b>', 'Pronto! 🎉'] }
 ];
@@ -1546,6 +1583,8 @@ const COMO = [
   { q: 'Pausar a roleta (Pix alto, meta em R$, item que caiu muito)', dono: true, p: ['🎡 Roleta → ✏️ editar → Pausas.', '"Se chegar Pix de R$80 ou mais → pausar 20 min".', '"Meta: quando somar R$100 → pausar 30 min".', 'Pausa por item: "se cair Dose 3 vezes em 20 min → pausar esse item 30 min".', 'No card da roleta: liberar agora, girar 1 guardado, ↺ zerar.'], aba: 'roleta', alvo: 'rolPzItens' },
   { q: 'Mudar a chance de um item da roleta', dono: true, p: ['🎡 Roleta → ✏️ editar.', 'Na coluna chance: alta, normal, baixa ou bem baixa.', 'Salvar.'], aba: 'roleta', alvo: 'rolLista' },
   { q: 'Colocar preço em bits num alerta (cardápio)', p: ['🎬 Alertas → ✏️ editar.', 'Preencha 💎 Público com bits (ex.: 100).', 'Salvar. O público manda Cheer100 nome-do-alerta.'], aba: 'alertas', alvo: 'faBits' },
+  { q: 'Ver relatório / histórico (quantos Pix, giros da roleta…) e baixar em Excel', dono: true, p: ['📊 Relatórios (só o dono).', 'Escolha o período (Hoje, 7 dias… ou as datas).', 'Clique num cartão (ex.: 💰 Pix) para filtrar; veja o gráfico por dia e os mais frequentes.', '⬇️ baixar Excel salva um arquivo que abre no Excel/Google Planilhas.'], aba: 'relatorios', alvo: 'relCards' },
+  { q: 'Cortar o áudio (tocar só o começo)', p: ['🎬 Alertas → ✏️ editar.', 'Clique no Tempo na tela e digite os segundos (ex.: 6).', 'O áudio toca do começo e para quando o tempo acaba.', 'Salvar.'], aba: 'alertas', alvo: 'faDur' },
   { q: 'Liberar um moderador novo', dono: true, p: ['⚙️ Configurações → 👥 Moderadores.', 'Nome do mod → gerar código → Liberar.', 'Mande para ele: link do painel, nome e código.'], aba: 'dono', alvo: 'mNome' },
   { q: 'Ligar a Twitch (bits pelo chat)', dono: true, p: ['⚙️ Configurações → 💎 Twitch.', 'Canal, marque Ligado e Bits, Salvar Twitch.'], aba: 'dono', alvo: 'cardTwitch' },
   { q: 'Conectar o StreamElements (Pix/doação, sub, follow, raid)', dono: true, p: ['⚙️ Configurações → Valor automático → copie o Código do widget do StreamElements.', 'StreamElements → Overlays → seu overlay → + → Custom widget → Open editor.', 'Aba JS: cole o código. Aba Fields: cole {}. Done → Save.', 'Crie as regras (ex.: sub → festa).'], aba: 'dono', alvo: 'cardRegras' },
@@ -1616,6 +1655,72 @@ $('comoLista').onclick = e => {
   alvo.classList.remove('piscar'); void alvo.offsetWidth; alvo.classList.add('piscar');
 };
 renderComo();
+
+
+// ================= 📊 RELATÓRIOS (só dono) =================
+const REL = { dados: null, cat: '' };
+const CATS = { pix: '💰 Pix / doação', bits: '💎 Bits', sub: '⭐ Subs', follow: '❤️ Follow', raid: '🚀 Raid', roleta: '🎡 Roleta', alerta: '⚡ Alertas disparados', acesso: '🔑 Entradas', config: '⚙️ Mudanças' };
+function catLog(l) {
+  const a = l.acao || '';
+  if (/^tip /.test(a)) return 'pix'; if (/^bits /.test(a)) return 'bits'; if (/^(sub|subgift) /.test(a)) return 'sub';
+  if (/^follow/.test(a)) return 'follow'; if (/^raid/.test(a)) return 'raid'; if (/^roleta .*→$/.test(a)) return 'roleta';
+  if (a === 'pulso' || a === 'agora') return 'alerta'; if (a === 'entrou') return 'acesso'; return 'config';
+}
+const valorLog = l => { const v = parseFloat(String(l.acao || '').split(' ')[1]); return isNaN(v) ? 0 : v; };
+const diaISO = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+function relPeriodo(p) {
+  const hoje = new Date(); let de = new Date(hoje), ate = new Date(hoje);
+  if (p === 'ontem') { de.setDate(de.getDate() - 1); ate = new Date(de); }
+  else if (p !== 'hoje') de.setDate(de.getDate() - (Number(p) - 1));
+  $('relDe').value = diaISO(de); $('relAte').value = diaISO(ate); relBuscar();
+}
+async function relBuscar() {
+  if (!ehDono()) return;
+  const de = new Date($('relDe').value + 'T00:00:00'), ate = new Date($('relAte').value + 'T00:00:00'); ate.setDate(ate.getDate() + 1);
+  if (isNaN(de) || isNaN(ate)) return toast('Escolha as datas.');
+  $('relInfo').textContent = 'buscando…';
+  try { REL.dados = await rpc('meme_log_busca', { p_de: de.toISOString(), p_ate: ate.toISOString(), p_texto: $('relBusca').value.trim() || null, p_limite: 20000 }); }
+  catch (e) { $('relInfo').textContent = 'Erro: ' + e.message; return; }
+  REL.dados.forEach(l => { l.cat = catLog(l); });
+  relDesenhar();
+}
+function relFiltrados() { const c = $('relCat').value; return (REL.dados || []).filter(l => !c || l.cat === c); }
+function relDesenhar() {
+  const todos = REL.dados || [], lista = relFiltrados(), c = $('relCat').value;
+  const fmt = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $('relInfo').textContent = `${lista.length} registro(s) de ${$('relDe').value.split('-').reverse().join('/')} até ${$('relAte').value.split('-').reverse().join('/')}` + (todos.length >= 20000 ? ' • mostrando os 20.000 mais recentes' : '');
+  // cartões
+  const cont = {}; todos.forEach(l => cont[l.cat] = (cont[l.cat] || 0) + 1);
+  const pixTotal = todos.filter(l => l.cat === 'pix').reduce((s, l) => s + valorLog(l), 0), bitsTotal = todos.filter(l => l.cat === 'bits').reduce((s, l) => s + valorLog(l), 0);
+  $('relCards').innerHTML = Object.entries(CATS).map(([k, t]) => `<div class="relCard ${c === k ? 'on' : ''}" data-cat="${k}"><div class="n">${cont[k] || 0}</div><div class="t">${t}${k === 'pix' && pixTotal ? `<br><b>R$ ${fmt(pixTotal)}</b>` : ''}${k === 'bits' && bitsTotal ? `<br><b>${bitsTotal} bits</b>` : ''}</div></div>`).join('');
+  // gráfico por dia
+  const dias = []; for (let d = new Date($('relDe').value + 'T00:00:00'); diaISO(d) <= $('relAte').value; d.setDate(d.getDate() + 1)) dias.push(diaISO(d));
+  const porDia = {}; lista.forEach(l => { const k = diaISO(l.quando); porDia[k] = (porDia[k] || 0) + (c === 'pix' ? valorLog(l) : 1); });
+  const max = Math.max(1, ...dias.map(d => porDia[d] || 0)), poucos = dias.length <= 31;
+  $('relGraf').innerHTML = dias.length > 400 ? '<p class="sub">Período grande demais para o gráfico.</p>' :
+    `<div class="barras">${dias.map(d => { const v = porDia[d] || 0; return `<div class="b" style="height:${v / max * 100}%" title="${d.split('-').reverse().join('/')}: ${c === 'pix' ? 'R$ ' + fmt(v) : v}">${poucos && v ? `<span>${c === 'pix' ? Math.round(v) : v}</span>` : ''}</div>`; }).join('')}</div>
+     <div class="barrasX">${dias.map((d, i) => `<span>${poucos || i % Math.ceil(dias.length / 12) === 0 ? d.slice(8) + '/' + d.slice(5, 7) : ''}</span>`).join('')}</div>
+     <p class="sub" style="margin-top:6px">${c === 'pix' ? 'Valor em R$ por dia' : 'Quantidade por dia'}${c ? ' • ' + CATS[c] : ' • tudo'}</p>`;
+  // mais frequentes
+  const chave = l => l.cat === 'roleta' ? '🎡 ' + (l.acao.replace(/^roleta | →$/g, '')) + ': ' + (l.detalhe || '') : l.cat === 'alerta' ? '⚡ ' + (l.detalhe || '') : l.cat === 'config' || l.cat === 'acesso' ? '👤 ' + (l.quem || '?') : (l.detalhe ? '→ ' + l.detalhe : '') + ' (' + (l.quem || '?') + ')';
+  const top = {}; lista.forEach(l => { const k = chave(l); top[k] = (top[k] || 0) + 1; });
+  const tl = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 12), tmax = tl[0]?.[1] || 1;
+  $('relTop').innerHTML = tl.map(([k, v]) => `<div class="topL"><span class="nm" title="${esc(k)}">${esc(k)}</span><div class="bar" style="width:${v / tmax * 45}%"></div><b>${v}</b></div>`).join('') || '<p class="sub">Nada no período.</p>';
+  // tabela
+  $('relTabela').innerHTML = lista.length ? `<table><tr><th>Quando</th><th>Quem</th><th>Tipo</th><th>O quê</th><th>Detalhe</th></tr>${lista.slice(0, 500).map(l => `<tr><td>${new Date(l.quando).toLocaleString('pt-BR')}</td><td>${esc(l.quem || '')}</td><td>${CATS[l.cat]}</td><td>${esc(l.acao)}</td><td>${esc(l.detalhe || '')}</td></tr>`).join('')}</table>${lista.length > 500 ? `<p class="sub">Mostrando 500 de ${lista.length}. O Excel leva todos.</p>` : ''}` : '<p class="sub">Nenhum registro.</p>';
+}
+function relCsv() {
+  const lista = relFiltrados(); if (!lista.length) return toast('Nada para baixar.');
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const linhas = [['Data', 'Hora', 'Quem', 'Tipo', 'Ação', 'Detalhe', 'Valor'].map(q).join(';')].concat(lista.map(l => { const d = new Date(l.quando);
+    return [d.toLocaleDateString('pt-BR'), d.toLocaleTimeString('pt-BR'), l.quem, CATS[l.cat].replace(/^\S+ /, ''), l.acao, l.detalhe, (l.cat === 'pix' || l.cat === 'bits') ? String(valorLog(l)).replace('.', ',') : ''].map(q).join(';'); }));
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `relatorio-memes_${$('relDe').value}_a_${$('relAte').value}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+document.querySelectorAll('[data-per]').forEach(b => b.onclick = () => relPeriodo(b.dataset.per));
+$('relBuscar').onclick = relBuscar; $('relBusca').onkeydown = e => { if (e.key === 'Enter') relBuscar(); };
+$('relDe').onchange = relBuscar; $('relAte').onchange = relBuscar; $('relCat').onchange = relDesenhar; $('relCsv').onclick = relCsv;
+$('relCards').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (!k) return; $('relCat').value = $('relCat').value === k ? '' : k; relDesenhar(); };
 
 // ================= ROLETA =================
 let rolEditando = null;

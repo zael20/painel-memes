@@ -1537,6 +1537,36 @@ begin
   delete from public.meme_log where quando < now() - interval '30 days';
 end $$;
 
+
+-- ---------- patch10: relatórios do dono + histórico guardado por 1 ano ----------
+create index if not exists meme_log_quando on public.meme_log (quando);
+
+create or replace function public.meme_log_busca(p_token text, p_de timestamptz, p_ate timestamptz, p_texto text default null, p_limite int default 5000) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono vê os relatórios'; end if;
+  return coalesce((select json_agg(l order by l.quando desc) from (
+    select id, quando, quem, acao, detalhe from public.meme_log
+     where quando >= p_de and quando < p_ate
+       and (coalesce(p_texto, '') = '' or (coalesce(quem,'') || ' ' || acao || ' ' || coalesce(detalhe,'')) ilike '%' || p_texto || '%')
+     order by quando desc limit least(greatest(coalesce(p_limite, 5000), 1), 20000)) l), '[]');
+end $$;
+
+create or replace function public.meme_cmd(p_token text, p_acao text, p_item uuid, p_seg int default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  if p_item is not null then
+    select * into o from public.meme_itens where id = p_item;
+    if o.id is not null and p_acao in ('pulso','agora') and not public.meme__pode_item(m, o) then raise exception 'Este alerta é privado'; end if;
+  end if;
+  insert into public.meme_comandos (item_id, acao, segundos, quem) values (p_item, p_acao, p_seg, m.nome);
+  perform public.meme__log(m.nome, p_acao, (select nome from public.meme_itens where id = p_item));
+  delete from public.meme_comandos where quando < now() - interval '1 day';
+  delete from public.meme_log where quando < now() - interval '365 days';
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

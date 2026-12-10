@@ -219,23 +219,35 @@ function tocar(it) {
     lista.push(a); audios.set(it.id, lista);
     a.onended = () => { audios.set(it.id, (audios.get(it.id) || []).filter(x => x !== a)); try { publicarLogo(); } catch {} };
     a.play().catch(err => console.warn('som bloqueado:', err));
+    return a;
   } else if (it.tipo === 'video') {
     const e = els.get(it.id);
     if (e) { e.midia.currentTime = 0; e.midia.muted = false; e.midia.play().catch(()=>{}); }
   }
+}
+// corta o áudio quando o tempo do alerta acaba (o áudio toca do começo e para no tempo escolhido)
+function cortarAudio(a, id, seg) {
+  if (!a) return;
+  setTimeout(() => {
+    if (a.paused || a.ended) return;
+    const v0 = a.volume, t0 = performance.now();
+    const passo = () => { const k = Math.min(1, (performance.now() - t0) / 300); a.volume = v0 * (1 - k); if (k < 1) requestAnimationFrame(passo); else { a.pause(); audios.set(id, (audios.get(id) || []).filter(x => x !== a)); avisar('parou', { id }); try { publicarLogo(); } catch {} } };
+    passo();
+  }, Math.max(300, seg * 1000 - 300));
 }
 function pulso(it, seg) {
   seg = seg || it.duracao_seg || 6;
   const somId = it.tipo === 'som' ? it.id : (it.som_id && itens.get(it.som_id) ? it.som_id : null);
   if (somId) avisar('tocou', { id: somId, alerta: it.id });
   if (it.tipo === 'som') {
-    tocar(it);
+    cortarAudio(tocar(it), it.id, seg);
     if (it.texto && it.texto.t) { pulsos.set(it.id, Date.now() + seg * 1000); desenhar(); setTimeout(desenhar, seg * 1000 + 50); }
     return;
   }
   pulsos.set(it.id, Date.now() + seg * 1000);
   const e = els.get(it.id);
-  if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; if (it.som_id && itens.get(it.som_id)) tocar(itens.get(it.som_id)); }
+  if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; if (it.som_id && itens.get(it.som_id)) cortarAudio(tocar(itens.get(it.som_id)), it.som_id, seg); }
+  if (e && e.tipo === 'video') setTimeout(() => { if (!pulsos.has(it.id) || pulsos.get(it.id) <= Date.now()) { e.midia.muted = true; } }, seg * 1000 + 30);
   desenhar();
   setTimeout(desenhar, seg * 1000 + 50);
 }
