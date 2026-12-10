@@ -1451,6 +1451,92 @@ grant execute on function public.meme_tour_ok(text) to anon, authenticated;
 revoke all on function public.meme_eu(text) from public, anon, authenticated;
 grant execute on function public.meme_eu(text) to anon, authenticated;
 
+
+-- ---------- patch9: alerta privado (só quem criou + dono) ----------
+alter table public.meme_itens add column if not exists privado boolean not null default false;
+alter table public.meme_itens add column if not exists alerta_por text;
+update public.meme_itens set alerta_por = coalesce(atualizado_por, criado_por) where alerta and alerta_por is null;
+
+create or replace function public.meme__pode_item(m public.meme_mods, o public.meme_itens) returns boolean
+language sql stable set search_path = '' as $$
+  select m.papel = 'dono' or not coalesce(o.privado, false) or m.nome = coalesce(o.alerta_por, o.criado_por)
+$$;
+
+create or replace function public.meme_item_set(p_token text, p_id uuid, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  select * into o from public.meme_itens where id = p_id;
+  if o.id is null then return; end if;
+  if not public.meme__pode_item(m, o) then raise exception 'Este alerta é privado de %', coalesce(o.alerta_por, o.criado_por); end if;
+  if p ? 'privado' and m.papel <> 'dono' and m.nome is distinct from coalesce(o.alerta_por, o.criado_por) and not (p ? 'alerta' and (p->>'alerta')::boolean and not o.alerta) then
+    raise exception 'Só quem criou o alerta (ou o dono) muda quem pode ver';
+  end if;
+  if p ? 'url' and (p->>'url') !~ '^https://[^/]+/storage/v1/object/public/memes/' then raise exception 'URL de arquivo inválida'; end if;
+  if p ? 'texto' and length(coalesce(p->'texto'->>'t','')) > 300 then raise exception 'Texto muito longo (máx. 300)'; end if;
+  update public.meme_itens set
+    nome      = case when p ? 'nome'      then left(p->>'nome',60)          else nome end,
+    url       = case when p ? 'url'       then p->>'url'                    else url end,
+    caminho   = case when p ? 'caminho'   then p->>'caminho'                else caminho end,
+    x         = case when p ? 'x'         then (p->>'x')::real              else x end,
+    y         = case when p ? 'y'         then (p->>'y')::real              else y end,
+    largura   = case when p ? 'largura'   then greatest(10,(p->>'largura')::real) else largura end,
+    rotacao   = case when p ? 'rotacao'   then (p->>'rotacao')::real        else rotacao end,
+    opacidade = case when p ? 'opacidade' then (p->>'opacidade')::real      else opacidade end,
+    visivel   = case when p ? 'visivel'   then (p->>'visivel')::boolean     else visivel end,
+    volume    = case when p ? 'volume'    then (p->>'volume')::real         else volume end,
+    camada    = case when p ? 'camada'    then (p->>'camada')::int          else camada end,
+    cena_id   = case when p ? 'cena_id'   then nullif(p->>'cena_id','')::uuid else cena_id end,
+    animacao  = case when p ? 'animacao'  then nullif(p->'animacao','null'::jsonb) else animacao end,
+    bits      = case when p ? 'bits'      then nullif(nullif(p->>'bits',''),'0')::int else bits end,
+    som_id    = case when p ? 'som_id'    then nullif(p->>'som_id','')::uuid else som_id end,
+    alerta    = case when p ? 'alerta'    then (p->>'alerta')::boolean      else alerta end,
+    duracao_seg = case when p ? 'duracao_seg' then greatest(1, least(600, (p->>'duracao_seg')::int)) else duracao_seg end,
+    texto     = case when p ? 'texto'     then (case when coalesce(p->'texto'->>'t','') = '' then null else p->'texto' end) else texto end,
+    ima       = case when p ? 'ima'       then (case when jsonb_typeof(p->'ima') = 'object' then jsonb_build_object(
+                    'ox', greatest(-20, least(20, coalesce((p->'ima'->>'ox')::numeric, 0))),
+                    'oy', greatest(-20, least(20, coalesce((p->'ima'->>'oy')::numeric, -0.9))),
+                    'tam', greatest(0.1, least(10, coalesce((p->'ima'->>'tam')::numeric, 1.2)))) else null end) else ima end,
+    privado   = case when p ? 'privado'   then coalesce((p->>'privado')::boolean, false) else privado end,
+    alerta_por = case when p ? 'alerta' and (p->>'alerta')::boolean and not coalesce(o.alerta, false) then m.nome
+                      when p ? 'alerta' and not (p->>'alerta')::boolean then null else alerta_por end,
+    atualizado_por = m.nome, atualizado_em = now()
+  where id = p_id;
+  if p ? 'alerta' and not (p->>'alerta')::boolean then update public.meme_itens set privado = false where id = p_id; end if;
+  if p ? 'visivel' and (p->>'visivel')::boolean is distinct from o.visivel then
+    perform public.meme__log(m.nome, case when (p->>'visivel')::boolean then 'mostrou' else 'escondeu' end, o.nome);
+  end if;
+  if p ? 'animacao' then perform public.meme__log(m.nome, 'editou animação', o.nome); end if;
+  if p ? 'bits' then perform public.meme__log(m.nome, 'preço em bits: ' || coalesce(nullif(p->>'bits',''),'nenhum'), o.nome); end if;
+  if p ? 'url' then perform public.meme__log(m.nome, 'recortou fundo', o.nome); end if;
+  if p ? 'alerta' and (p->>'alerta')::boolean is distinct from o.alerta then perform public.meme__log(m.nome, case when (p->>'alerta')::boolean then 'criou alerta' else 'removeu alerta' end, coalesce(p->>'nome', o.nome)); end if;
+end $$;
+
+create or replace function public.meme_item_del(p_token text, p_id uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); r public.meme_itens;
+begin
+  select * into r from public.meme_itens where id = p_id;
+  if r.id is not null and not public.meme__pode_item(m, r) then raise exception 'Este alerta é privado'; end if;
+  delete from public.meme_itens where id = p_id returning * into r;
+  if r.id is not null then perform public.meme__log(m.nome, 'apagou', r.nome); end if;
+  return r.caminho;
+end $$;
+
+create or replace function public.meme_cmd(p_token text, p_acao text, p_item uuid, p_seg int default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o public.meme_itens;
+begin
+  if p_item is not null then
+    select * into o from public.meme_itens where id = p_item;
+    if o.id is not null and p_acao in ('pulso','agora') and not public.meme__pode_item(m, o) then raise exception 'Este alerta é privado'; end if;
+  end if;
+  insert into public.meme_comandos (item_id, acao, segundos, quem) values (p_item, p_acao, p_seg, m.nome);
+  perform public.meme__log(m.nome, p_acao, (select nome from public.meme_itens where id = p_item));
+  delete from public.meme_comandos where quando < now() - interval '1 day';
+  delete from public.meme_log where quando < now() - interval '30 days';
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
