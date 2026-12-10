@@ -340,6 +340,29 @@ function desenharRoda(canvas, itensR, dormindo = new Set()) {
   }
   g.beginPath(); g.arc(c, c, raio * 0.09, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke();
 }
+// ---- som da roleta (gerado no navegador, sem arquivo) ----
+let actx = null;
+function ctxSom() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch {} return actx; }
+function bip(freq, dur, tipo = 'square', vol = 0.12, quando = 0) {
+  const c = ctxSom(); if (!c) return; const t = c.currentTime + quando;
+  const o = c.createOscillator(), g = c.createGain(); o.type = tipo; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const somTick = () => bip(1400, 0.03, 'square', 0.10);
+const somPremio = () => { [523, 659, 784, 1047].forEach((f, i) => bip(f, 0.22, 'triangle', 0.18, i * 0.11)); };
+// toca um "tic" cada vez que uma divisa passa pela seta
+function ticsRoleta(cv, n, durMs) {
+  let prev = null, acc = 0, ult = null; const t0 = performance.now(), passo = 360 / n;
+  const loop = () => {
+    const m = new DOMMatrix(getComputedStyle(cv).transform), a = Math.atan2(m.b, m.a) * 180 / Math.PI;
+    if (prev !== null) { let d = a - prev; if (d < -180) d += 360; if (d > 180) d -= 360; acc += d; }
+    prev = a; const seg = Math.floor(acc / passo);
+    if (ult !== null && seg !== ult) somTick(); ult = seg;
+    if (performance.now() - t0 < durMs + 80) requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
 function pararRoleta() { clearTimeout(roletaTimer); if (roletaEl) { roletaEl.remove(); roletaEl = null; publicarLogo(); } }
 function enfileirarRoleta(r, quem, agora = false, ganhador = null) {
   if (agora || modoFila() === 'juntos') { marcarTocou({ nome: '🎡 ' + r.nome, quem }, 'roleta'); girarRoleta(r, quem, ganhador); publicarFila(); return; }
@@ -367,8 +390,10 @@ function girarRoleta(r, quem, ganhadorServ = null) {
   box.append(cv, seta); document.body.appendChild(box); roletaEl = box; box.dataset.rid = r.id; publicarLogo();
   cv.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${giro}deg)` }],
              { duration: durMs, easing: 'cubic-bezier(.15,.65,.12,1)', fill: 'forwards' });
+  ticsRoleta(cv, n, durMs);
+  avisar('roleta_giro', { id: r.id, giro, dur: durMs, dormindo: [...dormindo] });
   roletaTimer = setTimeout(() => {
-    const res = document.createElement('div'); res.className = 'res'; res.textContent = '🎉 ' + itensR[ganhador]; box.appendChild(res); box.dataset.res = itensR[ganhador]; publicarLogo();
+    const res = document.createElement('div'); res.className = 'res'; res.textContent = '🎉 ' + itensR[ganhador]; box.appendChild(res); box.dataset.res = itensR[ganhador]; publicarLogo(); somPremio();
     avisar('roleta_resultado', { roleta: r.nome, premio: itensR[ganhador], quem: quem || '' });
     if (TESTE) setStatus('roleta ' + r.nome + ' → ' + itensR[ganhador]);
     roletaTimer = setTimeout(pararRoleta, 4500);
