@@ -1309,6 +1309,7 @@ function tourMostrar() {
   $('tourProx').textContent = tourI === tourPassos.length - 1 ? 'Terminar ✔' : 'Próximo →';
   const el = s.alvo && s.alvo();
   const foco = $('tourFoco'), bal = $('tourBalao');
+  $('tourBloq').style.background = el && el.offsetParent ? 'transparent' : 'rgba(0,0,0,.68)';
   if (!el || !el.offsetParent) { foco.style.display = 'none'; Object.assign(bal.style, { left: '50%', top: '50%', transform: 'translate(-50%,-50%)' }); return; }
   el.scrollIntoView({ block: 'center', behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
   setTimeout(() => {
