@@ -63,6 +63,45 @@ function deveMostrar(it) {
   return pulso || (it.visivel && naCena);
 }
 
+// GIF gravado para tocar só 1 vez (ou poucas): reinicia sozinho enquanto o alerta estiver na tela (até o áudio acabar)
+const gifCache = new Map();
+async function gifInfo(url) {
+  if (gifCache.has(url)) return gifCache.get(url);
+  const pr = (async () => {
+    try {
+      const b = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      if (b[0] !== 0x47 || b[1] !== 0x49 || b[2] !== 0x46) return null;   // não é GIF
+      let i = 13, dur = 0, loop = null, quadros = 0;
+      if (b[10] & 0x80) i += 3 * (1 << ((b[10] & 7) + 1));
+      const pular = () => { while (i < b.length && b[i]) i += b[i] + 1; i++; };
+      while (i < b.length) {
+        const t = b[i];
+        if (t === 0x3B) break;
+        if (t === 0x21) {
+          const lab = b[i + 1];
+          if (lab === 0xF9) { const d = b[i + 4] | (b[i + 5] << 8); dur += (d < 2 ? 10 : d) * 10; }
+          if (lab === 0xFF && String.fromCharCode(...b.subarray(i + 3, i + 14)) === 'NETSCAPE2.0') loop = b[i + 16] | (b[i + 17] << 8);
+          i += 2; pular();
+        } else if (t === 0x2C) {
+          quadros++; const f = b[i + 9]; i += 10;
+          if (f & 0x80) i += 3 * (1 << ((f & 7) + 1));
+          i++; pular();
+        } else break;
+      }
+      return quadros > 1 ? { dur, loop } : null;
+    } catch { return null; }
+  })();
+  gifCache.set(url, pr); return pr;
+}
+async function gifRepetir(img, url) {
+  const g = await gifInfo(url);
+  if (!g || g.loop === 0 || g.dur < 200) return;   // loop === 0 = já repete para sempre
+  const vezes = (g.loop || 0) + 1; let n = 0;
+  const tm = setInterval(() => {
+    if (!img.isConnected) return clearInterval(tm);
+    img.src = url + '#r' + (++n);   // URL diferente = o GIF começa de novo
+  }, g.dur * vezes);
+}
 function criarElemento(it) {
   const div = document.createElement('div');
   div.className = 'm';
@@ -77,6 +116,7 @@ function criarElemento(it) {
   } else {
     midia = document.createElement('img');
     midia.src = it.url; midia.alt = '';
+    gifRepetir(midia, it.url);
   }
   div.appendChild(midia);
   const txt = document.createElement('div'); txt.className = 'txt'; div.appendChild(txt);
