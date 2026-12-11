@@ -97,9 +97,10 @@
   #imaTela iframe.liveTw { z-index:0; pointer-events:auto; }   /* clicar no play / aviso de público */ #imaRosto, #imaImg, #imaAviso { z-index:2; }
   #imaRosto { position:absolute; border:2px dashed #3ddc84; border-radius:40% 40% 45% 45%; pointer-events:none; }
   #imaRosto.exemplo { background:rgba(255,220,180,.25); border-style:solid; }
-  #imaRosto.manual { pointer-events:auto; cursor:move; border-color:#ffb020; background:rgba(255,176,32,.15); }
+  #imaRosto.manual { z-index:3; cursor:move; border-color:#ffb020; background:rgba(255,176,32,.15); }
   #imaRosto .alca { display:none; position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#ffb020; cursor:nwse-resize; }
-  #imaRosto.manual .alca { display:block; }
+  #imaRosto.manual .alca, #imaRosto.manual .pega { display:block; pointer-events:auto; }
+  #imaRosto .pega { display:none; position:absolute; left:50%; bottom:-22px; transform:translateX(-50%); white-space:nowrap; font:600 11px system-ui; background:#ffb020; color:#000; border-radius:6px; padding:1px 6px; cursor:move; }
   #imaImg { position:absolute; transform:translate(-50%,-50%); cursor:move; }
   #imaImg img, #imaImg video { width:100%; display:block; pointer-events:none; }
   #imaAviso { position:absolute; left:8px; bottom:6px; font-size:12px; color:#ffb020; text-shadow:0 1px 2px #000; pointer-events:none; }
@@ -321,7 +322,7 @@
         <span>🧲 Seguir rosto</span><div>
           <label><input type="checkbox" id="faIma"> a imagem gruda no rosto de quem está na câmera (peruca, chapéu, óculos, balãozinho do lado…)</label>
           <div id="faImaBox" class="oculto" style="margin-top:8px">
-            <div id="imaTela"><video id="imaVid" muted playsinline autoplay></video><div id="imaRosto"><div class="alca"></div></div><div id="imaImg"></div><div id="imaAviso"></div></div>
+            <div id="imaTela"><video id="imaVid" muted playsinline autoplay></video><div id="imaRosto"><div class="pega">✋ rosto</div><div class="alca"></div></div><div id="imaImg"></div><div id="imaAviso"></div></div>
             <div class="linha" style="margin-top:6px">
               <button class="mini" data-ima="0,-0.85,1.4">🎩 na cabeça</button><button class="mini" data-ima="0,-0.05,1.1">🕶 no rosto</button><button class="mini" data-ima="0,0.8,1">👄 no queixo</button>
               <button class="mini" data-ima="1.5,-0.2,1">➡️ do lado direito</button><button class="mini" data-ima="-1.5,-0.2,1">⬅️ do lado esquerdo</button>
@@ -1608,7 +1609,7 @@ function imaDesenhar() {
   box.classList.toggle('exemplo', !imaCamOn && !imaLiveOn);
   box.classList.toggle('manual', manual);
   if (!r) { box.style.display = img.style.display = 'none'; $('imaAviso').textContent = 'procurando rosto…'; return; }
-  $('imaAviso').textContent = manual ? 'arraste o quadrado laranja para cima do rosto (bolinha = tamanho) e depois posicione a imagem. Fica salvo: a live usa esse lugar enquanto o OBS não acha o rosto'
+  $('imaAviso').textContent = manual ? 'arraste o quadrado laranja pela etiqueta ✋ rosto até o rosto (bolinha = tamanho) e depois posicione a imagem. Fica salvo: a live usa esse lugar enquanto o OBS não acha o rosto'
     : imaLiveOn ? 'quadrado verde = rosto achado pelo OBS (o vídeo da Twitch chega uns segundos atrasado)' : imaCamOn ? '' : 'rosto de exemplo (ligue a câmera para testar de verdade)';
   Object.assign(box.style, { display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   const p = posImagem(r, imaCfg);
