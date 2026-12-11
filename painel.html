@@ -149,6 +149,8 @@
   #mundo2 { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; pointer-events:none; }
   #palco .rot { position:absolute; left:10px; top:8px; font-size:13px; color:#ff4d4d; font-weight:700; z-index:9999; pointer-events:none; text-shadow:0 1px 2px #000; }
   #mundo { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
+  iframe.liveTw { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; z-index:0; }
+  #mundo, #mundo2 { z-index:1; }
   .pi { position:absolute; transform-origin:50% 50%; cursor:grab; user-select:none; touch-action:none; }
   .pi img, .pi video { display:block; width:100%; height:auto; pointer-events:none; }
   .pi.escondido { opacity:.35 !important; outline:3px dashed #888; }
@@ -231,7 +233,8 @@
         <div class="card" id="cardFila">
           <div class="linha" style="justify-content:space-between"><h2 style="margin:0">🎞️ Fila da live</h2>
             <div class="linha"><span class="sub">Modo:</span><button class="mini" id="modoFila">🧍 um por vez</button><button class="mini" id="modoJuntos">👯 todos juntos</button></div></div>
-          <div class="linha" style="margin-top:6px"><label title="toca no seu fone/caixa o mesmo som que está saindo na live (inclui testes)"><input type="checkbox" id="ouvirAqui" checked> 🎧 ouvir aqui no painel o que toca na live</label></div>
+          <div class="linha" style="margin-top:6px"><label title="toca no seu fone/caixa o mesmo som que está saindo na live (inclui testes)"><input type="checkbox" id="ouvirAqui" checked> 🎧 ouvir aqui no painel o que toca na live</label>
+            <label title="mostra a live da Twitch atrás dos memes (sem som, com o atraso normal da Twitch)"><input type="checkbox" id="verLive" checked> 📺 ver a live</label></div>
           <div class="filaGrade">
             <div id="monitor"><span class="rot">● NA LIVE AGORA</span><div id="mundo2"></div></div>
             <div id="filaInfo"></div>
@@ -747,6 +750,23 @@ async function iniciar() {
   if (TOUR_SEMPRE || !viu) setTimeout(tourIniciar, 900);   // primeira vez: tour automático
 }
 
+// ---------------- live da Twitch atrás da telinha ----------------
+let liveCanal = '';
+async function liveTwitch() {
+  try { const { data } = await sb.from('meme_twitch').select('canal').eq('id', 1).maybeSingle(); liveCanal = (data && data.canal || '').trim().toLowerCase(); } catch {}
+  let ligado = true; try { ligado = localStorage.getItem('meme_verLive') !== '0'; } catch {}
+  $('verLive').checked = ligado;
+  ['monitor', 'palco'].forEach(id => {
+    const box = $(id); let f = box.querySelector('iframe.liveTw');
+    if (!ligado || !liveCanal) { if (f) f.remove(); return; }
+    const src = `https://player.twitch.tv/?channel=${encodeURIComponent(liveCanal)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`;
+    if (f && f.dataset.src === src) return;
+    if (!f) { f = document.createElement('iframe'); f.className = 'liveTw'; f.allow = 'autoplay; fullscreen'; box.prepend(f); }
+    f.dataset.src = src; f.src = src;
+  });
+}
+$('verLive').onchange = () => { try { localStorage.setItem('meme_verLive', $('verLive').checked ? '1' : '0'); } catch {} liveTwitch(); };
+
 // ---------------- estado ----------------
 const itens = new Map();
 let cenas = [], presets = [], gatilhos = [], regras = [], mods = [], roletas = [];
@@ -777,6 +797,7 @@ async function carregarTudo() {
   if (ehDono()) { try { mods = await rpc('meme_mods_listar'); } catch { mods = []; } }
   const rr = await sb.from('meme_roletas').select('*').order('criado_em'); roletas = rr.error ? [] : rr.data;
   tudo();
+  liveTwitch();
 }
 function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); renderRoletas(); }
 
@@ -2185,7 +2206,7 @@ async function carregarTwitch() {
 $('twSalvar').onclick = async () => {
   await rpc('meme_twitch_set', { p: { canal: $('twCanal').value.trim(), ativo: $('twAtivo').checked, pontos: $('twPontos').checked, bits_ativo: $('twBits').checked,
     comando: $('twComando').value.trim() || '!meme', quem_comando: $('twQuem').value, espera_seg: Math.max(0, Number($('twEspera').value) || 0), duracao_seg: Math.max(1, Number($('twDur').value) || 8) } });
-  await carregarTwitch(); toast('Twitch salvo. O overlay conecta sozinho em até 30 s.');
+  await carregarTwitch(); liveTwitch(); toast('Twitch salvo. O overlay conecta sozinho em até 30 s.');
 };
 
 // ---------------- RECORTE DE FUNDO ----------------
