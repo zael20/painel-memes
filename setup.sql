@@ -1758,6 +1758,16 @@ begin
   where id = 1;
 end $$;
 
+-- ===== patch17 (11/12): avisos em fila (blocos separados por uma linha "===") =====
+create or replace function public.meme_aviso_ok(p_token text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); p int;
+begin
+  select position(E'\n===\n' in coalesce(aviso, '')) into p from public.meme_mods where id = m.id;
+  update public.meme_mods set aviso = case when p > 0 then nullif(btrim(substr(aviso, p + 5)), '') else null end where id = m.id;
+  perform public.meme__log(m.nome, 'leu o aviso', null);
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

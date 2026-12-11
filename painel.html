@@ -794,6 +794,7 @@ $('verLive').onchange = () => { try { localStorage.setItem('meme_verLive', $('ve
 // ---------------- aviso (o dono deixa um recado que aparece ao abrir o painel) ----------------
 // Passos separados por uma linha "---". Linha "COPIAR: texto" vira caixinha com botão 📋 copiar.
 function mostrarAviso(txt, depois) {
+  txt = txt.split(/\n={3,}\n/)[0];   // vários avisos em fila: mostra só o primeiro; o próximo vem depois do ✅
   const passos = txt.split(/\n-{3,}\n/).map(x => x.trim()).filter(Boolean);
   let i = 0;
   const pintar = () => {
