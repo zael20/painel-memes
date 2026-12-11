@@ -150,14 +150,14 @@ function desenhar() {
 const IMA = { stream: null, video: null, rast: null, rosto: null, abrindo: false, erro: '', cam: '', lista: [], usado: 0, ultimoRosto: null };
 function camCena() { return { x: 0, y: 0, w: 1920, h: 1080, espelho: false, nome: '', ...(estado.camera || {}) }; }
 function imaRostoPx() {
-  const r = IMA.rosto || IMA.ultimoRosto; if (!r) return null;
-  const c = camCena();
+  const r = IMA.rosto || IMA.ultimoRosto, c = camCena();
+  if (!r) return c.rosto && c.rosto.w ? { ...c.rosto } : null;   // OBS ainda não achou o rosto: usa o lugar marcado no painel
   return { x: c.x + r.x * c.w, y: c.y + r.y * c.h, w: r.w * c.w, h: r.h * c.h };
 }
 function imaPosicionar(e, it) {
   IMA.usado = Date.now();
   const r = imaRostoPx();
-  if (!r) { e.div.style.visibility = IMA.erro ? '' : 'hidden'; return; }   // sem rosto ainda: espera (com erro de câmera, fica na posição normal)
+  if (!r) { e.div.style.visibility = IMA.erro ? '' : 'hidden'; return; }   // sem rosto e sem lugar salvo: espera (com erro de câmera, fica na posição normal)
   const p = posImagem(r, it.ima);
   Object.assign(e.div.style, { visibility: '', left: p.cx + 'px', top: p.cy + 'px', width: p.w + 'px', transform: 'translate(-50%,-50%)' });
 }

@@ -1722,6 +1722,42 @@ begin
   update public.meme_mods set aviso = nullif(trim(p_texto), '') where nome = p_nome;
 end $$;
 
+-- ===== patch16 (11/12): lugar padrão do rosto do 🧲 (quadrado marcado no painel) =====
+create or replace function public.meme_camera_set(p_token text, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); w numeric; h numeric;
+begin
+  w := greatest(64, least(1920, coalesce((p->>'w')::numeric, 1920)));
+  h := greatest(36, least(1080, coalesce((p->>'h')::numeric, 1080)));
+  update public.meme_estado set camera = jsonb_build_object(
+    'x', greatest(0, least(1920 - w, coalesce((p->>'x')::numeric, 0))),
+    'y', greatest(0, least(1080 - h, coalesce((p->>'y')::numeric, 0))),
+    'w', w, 'h', h,
+    'espelho', coalesce((p->>'espelho')::boolean, false),
+    'nome', left(coalesce(p->>'nome', ''), 80))
+    || case when camera ? 'rosto' then jsonb_build_object('rosto', camera->'rosto') else '{}'::jsonb end,
+    atualizado_em = now()
+  where id = 1;
+  perform public.meme__log(m.nome, 'ajustou a câmera do ímã', null);
+end $$;
+
+create or replace function public.meme_rosto_padrao(p_token text, p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); w numeric; h numeric;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then
+    update public.meme_estado set camera = coalesce(camera, '{}'::jsonb) - 'rosto', atualizado_em = now() where id = 1;
+    return;
+  end if;
+  w := greatest(10, least(1920, coalesce((p->>'w')::numeric, 200)));
+  h := greatest(10, least(1080, coalesce((p->>'h')::numeric, 240)));
+  update public.meme_estado set camera = coalesce(camera, '{}'::jsonb) || jsonb_build_object('rosto', jsonb_build_object(
+    'x', greatest(0, least(1920 - w, coalesce((p->>'x')::numeric, 0))),
+    'y', greatest(0, least(1080 - h, coalesce((p->>'y')::numeric, 0))),
+    'w', w, 'h', h)), atualizado_em = now()
+  where id = 1;
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

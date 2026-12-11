@@ -104,7 +104,8 @@
   #imaImg img, #imaImg video { width:100%; display:block; pointer-events:none; }
   #imaAviso { position:absolute; left:8px; bottom:6px; font-size:12px; color:#ffb020; text-shadow:0 1px 2px #000; pointer-events:none; }
   #camPalco { position:relative; width:100%; max-width:560px; aspect-ratio:16/9; margin-top:6px; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
-  #camRet { position:absolute; outline:2px dashed #3ddc84; background:rgba(61,220,132,.15); cursor:move; }
+  #camPalco iframe.liveTw { pointer-events:none; }
+  #camRet { position:absolute; z-index:1; outline:2px dashed #3ddc84; background:rgba(61,220,132,.15); cursor:move; }
   #camRet span { position:absolute; left:4px; top:2px; font-size:11px; color:#3ddc84; }
   #camRet .alca { position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
   .pzItem { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
@@ -1023,7 +1024,9 @@ function renderMonitor(f) {
       div.append(midia); m2.appendChild(div); e = { div, url: it.url }; elsMon.set(id, e);
     }
     const st = e.div.style;
-    st.width = it.largura + 'px'; st.left = it.x + 'px'; st.top = it.y + 'px';
+    const rp = it.ima && estado.camera && estado.camera.rosto;   // 🧲: mesma conta do overlay (lugar salvo do rosto)
+    if (rp && rp.w) { const p = posImagem(rp, it.ima); st.width = p.w + 'px'; st.left = p.cx + 'px'; st.top = p.cy + 'px'; }
+    else { st.width = it.largura + 'px'; st.left = it.x + 'px'; st.top = it.y + 'px'; }
     st.transform = `translate(-50%,-50%) rotate(${it.rotacao}deg)`; st.opacity = it.opacidade ?? 1; st.zIndex = 10 + (it.camada || 0);
   }
   renderRolMon();
@@ -1605,7 +1608,7 @@ function imaDesenhar() {
   box.classList.toggle('exemplo', !imaCamOn && !imaLiveOn);
   box.classList.toggle('manual', manual);
   if (!r) { box.style.display = img.style.display = 'none'; $('imaAviso').textContent = 'procurando rosto…'; return; }
-  $('imaAviso').textContent = manual ? 'arraste o quadrado laranja para cima do rosto (bolinha = tamanho) e depois posicione a imagem'
+  $('imaAviso').textContent = manual ? 'arraste o quadrado laranja para cima do rosto (bolinha = tamanho) e depois posicione a imagem. Fica salvo: a live usa esse lugar enquanto o OBS não acha o rosto'
     : imaLiveOn ? 'quadrado verde = rosto achado pelo OBS (o vídeo da Twitch chega uns segundos atrasado)' : imaCamOn ? '' : 'rosto de exemplo (ligue a câmera para testar de verdade)';
   Object.assign(box.style, { display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   const p = posImagem(r, imaCfg);
@@ -1620,6 +1623,7 @@ function imaForm() {
     img.innerHTML = !it ? '<div style="font-size:40px;text-align:center">🎩</div>'
       : it.tipo === 'video' ? `<video src="${esc(url)}" autoplay loop muted playsinline></video>` : `<img src="${esc(url)}" alt="">`;
   }
+  camLive($('faIma').checked);
   if (!$('faIma').checked) { imaPararCam(); imaPararLive(); }
   else if (!imaCamOn && !imaLiveOn && liveCanal) imaLigarLive();   // já mostra a live (igual à telinha do Ao vivo)
   imaDesenhar(); camDesenhar();
@@ -1655,7 +1659,7 @@ function imaPararLive() {
 }
 function imaLigarLive() {
   if (!liveCanal) return toast('Falta o nome do canal (⚙️ Configurações → Twitch).');
-  imaPararCam();
+  imaPararCam(); imaManualDoBanco();
   const T = $('imaTela'); let f = T.querySelector('iframe.liveTw');
   if (!f) { f = document.createElement('iframe'); f.className = 'liveTw'; f.allow = 'autoplay; fullscreen'; T.prepend(f);
     f.src = `https://player.twitch.tv/?channel=${encodeURIComponent(liveCanal)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`; }
@@ -1691,8 +1695,21 @@ $('imaLive').onclick = () => imaLiveOn ? imaPararLive() : imaLigarLive();
     else imaRostoManual = { ...arr.r, x: Math.max(0, Math.min(1 - arr.r.w, arr.r.x + dx)), y: Math.max(0, Math.min(1 - arr.r.h, arr.r.y + dy)) };
     imaDesenhar();
   });
-  box.addEventListener('pointerup', () => arr = null);
+  box.addEventListener('pointerup', () => { if (arr) imaSalvarRosto(); arr = null; });
 })();
+// o quadrado laranja vira o "lugar padrão do rosto": a live usa ele enquanto o OBS não acha o rosto sozinho
+function imaManualDoBanco() {
+  const r = estado.camera && estado.camera.rosto;
+  if (r && r.w) imaRostoManual = { x: r.x / 1920, y: r.y / 1080, w: r.w / 1920, h: r.h / 1080 };
+}
+async function imaSalvarRosto() {
+  const m = imaRostoManual, r = { x: Math.round(m.x * 1920), y: Math.round(m.y * 1080), w: Math.round(m.w * 1920), h: Math.round(m.h * 1080) };
+  try {
+    await rpc('meme_rosto_padrao', { p: r });
+    estado.camera = { ...(estado.camera || {}), rosto: r };
+    toast('✅ Lugar do rosto salvo: na live o 🧲 fica aí enquanto o OBS não acha o rosto sozinho');
+  } catch (e) { toast('❌ não salvou o lugar do rosto: ' + (e.message || e)); }
+}
 $('imaCam').onclick = async () => {
   imaPararLive();
   if (imaCamOn) return imaPararCam();
@@ -1714,6 +1731,12 @@ addEventListener('resize', () => { imaDesenhar(); camDesenhar(); });
 // ---- onde a câmera aparece na cena (salvo no banco, o overlay usa) ----
 var camCfg = null;   // edição ainda não salva
 function camAtual() { return camCfg || { x: 0, y: 0, w: 1920, h: 1080, espelho: false, nome: '', ...(estado.camera || {}) }; }
+function camLive(on) {   // a live atrás do quadro da câmera, para ver onde a webcam está na cena
+  const P = $('camPalco'); let f = P.querySelector('iframe.liveTw');
+  if (!on || !liveCanal) { if (f) f.remove(); return; }
+  if (!f) { f = document.createElement('iframe'); f.className = 'liveTw'; f.allow = 'autoplay'; P.prepend(f);
+    f.src = `https://player.twitch.tv/?channel=${encodeURIComponent(liveCanal)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`; }
+}
 function camDesenhar() {
   if ($('faImaBox').classList.contains('oculto')) return;
   const c = camAtual(), k = $('camPalco').clientWidth / 1920;
