@@ -1,6 +1,6 @@
 // 🟩 Tirar fundo verde (ou de outra cor) de vídeo, direto no navegador.
 // Usa ffmpeg.wasm (@ffmpeg/ffmpeg 0.12.15 em vendor/ffmpeg, MIT; núcleo @ffmpeg/core 0.12.10 do jsdelivr, ~32 MB, fica no cache).
-// Lê MP4 (inclusive HEVC/H.265, que o Chrome muitas vezes não abre), WebM, MOV… e gera WebM VP8 com transparência e áudio Vorbis (VP9 e Opus do ffmpeg.wasm derrubam a aba).
+// Lê MP4 (inclusive HEVC/H.265, que o Chrome muitas vezes não abre), WebM, MOV… e gera WebM VP8 com transparência (VP9 e Opus do ffmpeg.wasm derrubam a aba); o áudio vira um MP3 separado em arquivo.som.
 import { FFmpeg } from './vendor/ffmpeg/index.js';
 
 const CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
@@ -141,7 +141,7 @@ export async function abrirVideoFundo(arquivo) {
     };
     $('vfOk').onclick = async () => {
       if (ocupado) return; ocupado = true; botoes(false);
-      const o = opcoes(), enc = ['-c:v', 'libvpx', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-crf', '10', '-deadline', 'realtime', '-cpu-used', '8', '-auto-alt-ref', '0', ...(temAudio ? ['-c:a', 'libvorbis', '-b:a', '128k', '-ar', '48000', '-ac', '2'] : ['-an'])];
+      const o = opcoes(), enc = ['-c:v', 'libvpx', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-crf', '10', '-deadline', 'realtime', '-cpu-used', '8', '-auto-alt-ref', '0', '-an'];   // o áudio sai num arquivo de som separado (mp3)
       try {
         const partes = o.volta ? 2 : 1; let parte = 0;
         const prog = ({ progress }) => bar((parte + Math.max(0, Math.min(1, progress))) / partes);
@@ -151,15 +151,23 @@ export async function abrirVideoFundo(arquivo) {
         let saida = 'a.webm';
         if (o.volta) {
           parte = 1; msg('⏳ montando a volta ao contrário…');
-          await rodar(f, ['-c:v', 'libvpx', '-i', 'a.webm', ...(temAudio ? ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v', '-map', '1:a', '-shortest'] : []), '-vf', `reverse${o.pausa ? `,tpad=start_mode=clone:start_duration=${o.pausa}` : ''},format=yuva420p`, ...enc, '-y', 'b.webm']);
+          await rodar(f, ['-c:v', 'libvpx', '-i', 'a.webm', '-vf', `reverse${o.pausa ? `,tpad=start_mode=clone:start_duration=${o.pausa}` : ''},format=yuva420p`, ...enc, '-y', 'b.webm']);
           await f.writeFile('l.txt', new TextEncoder().encode("file 'a.webm'\nfile 'b.webm'\n"));
           await rodar(f, ['-f', 'concat', '-safe', '0', '-i', 'l.txt', '-c', 'copy', '-y', 'ab.webm']);
           saida = 'ab.webm';
         }
         const d = await f.readFile(saida);
         if (!d || d.length < 1000) throw new Error('não saiu nada — veja se o vídeo abre normalmente');
+        const base = (arquivo.name || 'video').replace(/\.[^.]+$/, '');
+        const vid = new File([d], base + '.webm', { type: 'video/webm' });
+        if (temAudio) {
+          msg('⏳ separando o som do vídeo…');
+          await rodar(f, ['-i', 'in', '-vn', '-c:a', 'libmp3lame', '-b:a', '160k', '-y', 'som.mp3']);
+          const a = await f.readFile('som.mp3');
+          if (a && a.length > 1000) vid.som = new File([a], base + ' (som).mp3', { type: 'audio/mpeg' });
+        }
         bar(1); ocupado = false;
-        fim(new File([d], (arquivo.name || 'video').replace(/\.[^.]+$/, '') + '.webm', { type: 'video/webm' }));
+        fim(vid);
       } catch (e) {
         ocupado = false; botoes(true); bar(0);
         msg('❌ Não consegui: ' + (e.message || e) + (/memory|memória|OOM/i.test(String(e)) ? ' — vídeo grande demais: escolha tamanho pequeno ou corte o vídeo.' : ''));

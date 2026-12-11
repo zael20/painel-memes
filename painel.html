@@ -638,7 +638,7 @@
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
-import { abrirVideoFundo } from './video-fundo.js';
+import { abrirVideoFundo } from './video-fundo.js?v=3';
 
 const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
@@ -1489,7 +1489,7 @@ async function enviarArquivos(lista) {
     if (tipo === 'video') {
       const res = await abrirVideoFundo(f);
       if (!res) continue;
-      if (res !== 'original') { arq = res; tipoArq = 'video/webm'; ext = 'webm'; }
+      if (res !== 'original') { arq = res; tipoArq = 'video/webm'; ext = 'webm'; if (res.som) await subirSomDoVideo(res.som, f.name); }
       if (arq.size > 15 * 1024 * 1024) { toast(`${f.name}: ${res === 'original' ? 'maior que 15 MB' : 'ficou maior que 15 MB — tente o tamanho pequeno'}`, 7000); continue; }
     }
     if (/^image\/(png|jpeg|webp|gif)$/.test(f.type)) {
@@ -1510,12 +1510,20 @@ async function enviarArquivos(lista) {
   $('upMsg').textContent = '✅ Enviado! Agora vá em 🎬 Alertas para juntar imagem + som.';
   tudo();
 }
+async function subirSomDoVideo(som, nomeVideo) {
+  try {
+    const ass = await subir(som, 'audio/mpeg', 'mp3');
+    const novo = await rpc('meme_item_add', { p: { nome: (nomeVideo.replace(/\.[^.]+$/, '').slice(0, 40) + ' (som)').slice(0, 52), tipo: 'som', url: ass.url, caminho: ass.caminho, largura: 400, cena_id: '', volume: 1 } });
+    itens.set(novo.id, novo); toast('🔊 O som do vídeo virou um arquivo separado: "' + novo.nome + '". Escolha ele no som do alerta.', 8000);
+  } catch (e) { toast('Não consegui salvar o som do vídeo: ' + (e.message || e), 7000); }
+}
 async function fundoVideoExistente(it) {
   const blob = await fetch(it.url).then(r => r.blob());
   const res = await abrirVideoFundo(new File([blob], (it.nome || 'video') + '.' + ((it.caminho || '').split('.').pop() || 'mp4'), { type: blob.type || 'video/mp4' }));
   if (!res || res === 'original') return;
   if (res.size > 15 * 1024 * 1024) { toast('Ficou maior que 15 MB — tente o tamanho pequeno.', 7000); return; }
   try {
+    if (res.som) await subirSomDoVideo(res.som, it.nome || 'video');
     const ass = await subir(res, 'video/webm', 'webm');
     salvar(it.id, { url: ass.url, caminho: ass.caminho }, false); it.url = ass.url; it.caminho = ass.caminho; tudo(); toast('Fundo do vídeo tirado! 🟩');
   } catch (e) { toast('Erro: ' + e.message); }
@@ -1541,7 +1549,13 @@ function renderFormAlerta() {
   $('faSom').innerHTML = '<option value="">(sem som)</option>' + sons().map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
   $('faSom').value = itens.has(atual) ? atual : '';
 }
-$('faImgs').onclick = ev => { const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img; renderFormAlerta(); tempoAuto(); imaForm(); };
+$('faImgs').onclick = ev => {
+  const op = ev.target.closest('[data-img]'); if (!op) return; faImg = op.dataset.img;
+  // vídeo que teve o fundo tirado: o som dele foi salvo separado como "<nome> (som)" → já escolhe ele
+  const im = itens.get(faImg);
+  if (im && im.tipo === 'video' && !$('faSom').value) { const s = sons().find(x => x.nome === (im.nome + ' (som)').slice(0, 40) || x.nome === im.nome + ' (som)'); if (s) { renderFormAlerta(); $('faSom').value = s.id; $('faSom').dispatchEvent(new Event('change')); } }
+  renderFormAlerta(); tempoAuto(); imaForm();
+};
 // tempo automático: duração do som (ou do vídeo, se não tiver som) + 1 s para não cortar a última palavra
 const duracoes = new Map();
 function duracaoMidia(it) {
