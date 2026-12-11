@@ -546,6 +546,14 @@
     <div style="background:repeating-conic-gradient(#1b1e28 0 25%, #2a2f3d 0 50%) 0 0/24px 24px;border-radius:8px;text-align:center;padding:6px">
       <canvas id="rcCanvas" style="max-width:100%;max-height:55vh;touch-action:none;cursor:crosshair"></canvas>
     </div>
+    <div id="rcGifBar" class="linha oculto" style="margin-top:6px">
+      <button id="rcAnt" class="mini" title="quadro anterior">◀</button>
+      <input id="rcQuadro" type="range" min="0" max="0" value="0" style="flex:1">
+      <button id="rcProx" class="mini" title="próximo quadro">▶</button>
+      <span class="sub" id="rcQuadroTxt"></span>
+      <button id="rcPlay" class="mini">▶️ ver animação</button>
+      <label class="sub" title="Desligado: o que você faz vale só para o quadro que está na tela"><input type="checkbox" id="rcTodos" checked> aplicar em todos os quadros</label>
+    </div>
     <p id="rcMsg" class="sub"></p>
     <div class="linha">
       <button id="rcIA" class="pri">🤖 Tirar fundo automático</button>
@@ -559,6 +567,7 @@
       <span class="sub">pincel</span><input id="rcPin" type="range" min="4" max="120" value="30" style="width:110px">
       <button id="rcDesf">↶ desfazer</button>
       <button id="rcOrig">voltar ao original</button>
+      <button id="rcParar" class="lixo oculto">⏹ parar</button>
     </div>
     <div class="linha" style="margin-top:12px;justify-content:flex-end">
       <button id="rcCancelar">cancelar</button>
@@ -1300,7 +1309,7 @@ function cardArq(it) {
   return `<div class="arq" data-id="${it.id}"><div class="th">${midiaHtml(it)}</div><div class="n" title="${esc(it.nome)}">${esc(it.nome)}</div>${usado}
     <div class="linha" style="justify-content:center;margin-top:6px">
       ${it.tipo === 'som' ? `<button class="mini" data-a="ouvir" title="ouvir / parar">${previa && previa.id === it.id ? '⏸' : '▶'}</button>` : ''}
-      ${it.tipo === 'imagem' && !ehGif(it) ? `<button class="mini" data-a="recortar" title="recortar fundo">✂️</button>` : ''}
+      ${it.tipo === 'imagem' ? `<button class="mini" data-a="recortar" title="recortar fundo">✂️</button>` : ''}
       <button class="lixo" data-a="apagar" title="apagar arquivo">🗑 apagar</button>
     </div></div>`;
 }
@@ -1352,10 +1361,11 @@ async function enviarArquivos(lista) {
     if (!tipo) { toast(`${f.name}: tipo não suportado`); continue; }
     if (f.size > 15 * 1024 * 1024) { toast(`${f.name}: maior que 15 MB`); continue; }
     let arq = f, tipoArq = f.type, ext = (f.name.split('.').pop() || 'bin').toLowerCase();
-    if (/^image\/(png|jpeg|webp)$/.test(f.type)) {
-      const res = await abrirRecorte(f, true);
+    if (/^image\/(png|jpeg|webp|gif)$/.test(f.type)) {
+      const res = await abrirRecorte(f, f.type !== 'image/gif');
       if (!res) continue;
-      if (res !== 'original') { arq = res; tipoArq = 'image/png'; ext = 'png'; }
+      if (res !== 'original') { arq = res; tipoArq = res.type || 'image/png'; ext = tipoArq === 'image/gif' ? 'gif' : 'png'; }
+      if (arq.size > 15 * 1024 * 1024) { toast(`${f.name}: ficou maior que 15 MB depois do recorte`, 6000); continue; }
     }
     $('upMsg').textContent = `enviando ${f.name}…`;
     try {
@@ -1374,7 +1384,8 @@ async function recortarExistente(it) {
   const res = await abrirRecorte(blob, false);
   if (!res || res === 'original') return;
   try {
-    const ass = await subir(res, 'image/png', 'png');
+    const t = res.type || 'image/png';
+    const ass = await subir(res, t, t === 'image/gif' ? 'gif' : 'png');
     salvar(it.id, { url: ass.url, caminho: ass.caminho }, false); it.url = ass.url; it.caminho = ass.caminho; tudo(); toast('Fundo recortado!');
   } catch (e) { toast('Erro: ' + e.message); }
 }
@@ -1666,6 +1677,7 @@ const COMO = [
   { q: 'Colocar preço em bits num alerta (cardápio)', p: ['🎬 Alertas → ✏️ editar.', 'Preencha 💎 Público com bits (ex.: 100).', 'Salvar. O público manda Cheer100 nome-do-alerta.'], aba: 'alertas', alvo: 'faBits' },
   { q: 'Ver relatório / histórico (quantos Pix, giros da roleta…) e baixar em Excel', dono: true, p: ['📊 Relatórios (só o dono).', 'Escolha o período (Hoje, 7 dias… ou as datas).', 'Clique num cartão (ex.: 💰 Pix) para filtrar; veja o gráfico por dia e os mais frequentes.', '⬇️ baixar Excel salva um arquivo que abre no Excel/Google Planilhas.'], aba: 'relatorios', alvo: 'relCards' },
   { q: 'Cortar o áudio (tocar só o começo)', p: ['🎬 Alertas → ✏️ editar.', 'Clique no Tempo na tela e digite os segundos (ex.: 6).', 'O áudio toca do começo e para quando o tempo acaba.', 'Salvar.'], aba: 'alertas', alvo: 'faDur' },
+  { q: 'Tirar o fundo de um GIF', p: ['📁 Arquivos: envie o GIF (ou ✂️ num GIF já enviado).', 'Fundo liso: 🎨 Tirar cor. Pessoa: 🤖 automático.', 'Corrija com borracha/restaurar (todos os quadros ou só um).', '▶️ ver animação → ✅ usar este.'], aba: 'arquivos', alvo: 'drop' },
   { q: 'Entrar com a Twitch (sem código)', p: ['Entre uma vez com nome e código.', 'Clique em 🟣 ligar Twitch (no topo) e autorize.', 'Pronto: da próxima vez, 🟣 Entrar com a Twitch.'], aba: 'vivo', alvo: 'btTwitchLigar' },
   { q: 'Receber bits/subs/follows direto da Twitch', dono: true, p: ['⚙️ Configurações → 🟣 Canal da Twitch.', 'Logado na Twitch com a conta do canal, clique em Conectar.', 'Pontos do canal: recompensa com o mesmo nome da roleta ou do alerta.'], aba: 'dono', alvo: 'cardCanal' },
   { q: 'Liberar um moderador novo', dono: true, p: ['⚙️ Configurações → 👥 Moderadores.', 'Nome do mod → gerar código → Liberar.', 'Mande para ele: link do painel, nome e código.'], aba: 'dono', alvo: 'mNome' },
@@ -2167,49 +2179,146 @@ $('twSalvar').onclick = async () => {
 // IA: @imgly/background-removal (roda no seu navegador; baixa o modelo ~40 MB na 1ª vez).
 // Cor: apaga a cor do fundo a partir das bordas (bom para fundo liso). Ajuste manual: borracha/restaurar.
 let rc = null;
-const MAXL = 1280;
+const MAXL = 1280, MAXL_GIF = 480, MAX_QUADROS = 200;
+const ehGifBlob = async b => { try { const t = new Uint8Array(await b.slice(0, 4).arrayBuffer()); return t[0] === 71 && t[1] === 73 && t[2] === 70 && t[3] === 56; } catch { return false; } };
+async function lerGif(blob) {
+  if (!('ImageDecoder' in window)) throw new Error('este navegador não abre GIF quadro a quadro (use Chrome ou Edge)');
+  const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: 'image/gif' });
+  await dec.tracks.ready;
+  const total = dec.tracks.selectedTrack.frameCount, n = Math.min(total, MAX_QUADROS);
+  const quadros = []; let w = 0, h = 0;
+  for (let i = 0; i < n; i++) {
+    const { image } = await dec.decode({ frameIndex: i });
+    if (!w) { const k = Math.min(1, MAXL_GIF / Math.max(image.displayWidth, image.displayHeight)); w = Math.max(1, Math.round(image.displayWidth * k)); h = Math.max(1, Math.round(image.displayHeight * k)); }
+    const orig = document.createElement('canvas'); orig.width = w; orig.height = h; orig.getContext('2d').drawImage(image, 0, 0, w, h);
+    const ed = document.createElement('canvas'); ed.width = w; ed.height = h; ed.getContext('2d', { willReadFrequently: true }).drawImage(orig, 0, 0);
+    let dur = Math.round((image.duration || 0) / 1000); if (dur < 20) dur = 100;   // GIF sem tempo = 0,1 s (igual ao navegador)
+    quadros.push({ orig, ed, dur });
+    image.close();
+  }
+  dec.close();
+  return { quadros, w, h, i: 0, total };
+}
 function abrirRecorte(blob, auto) {
   return new Promise(async resolve => {
-    const bmp = await createImageBitmap(blob);
-    const k = Math.min(1, MAXL / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
-    const orig = document.createElement('canvas'); orig.width = w; orig.height = h; orig.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    let gif = null;
+    if (await ehGifBlob(blob)) {
+      try { gif = await lerGif(blob); } catch (e) { toast('GIF: ' + (e.message || e), 7000); return resolve('original'); }
+      if (gif.quadros.length < 2) gif = null;   // GIF parado: trata como imagem
+    }
+    let w, h, orig;
+    if (gif) { w = gif.w; h = gif.h; orig = gif.quadros[0].orig; }
+    else {
+      const bmp = await createImageBitmap(blob);
+      const k = Math.min(1, MAXL / Math.max(bmp.width, bmp.height));
+      w = Math.round(bmp.width * k); h = Math.round(bmp.height * k);
+      orig = document.createElement('canvas'); orig.width = w; orig.height = h; orig.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    }
     const cv = $('rcCanvas'); cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.clearRect(0, 0, w, h); ctx.drawImage(orig, 0, 0);
-    rc = { orig, cv, ctx, hist: [], modo: 'borr', resolve, blob };
-    $('rcMsg').textContent = 'Pinte com a borracha para apagar ou com restaurar para trazer de volta.';
+    rc = { orig, cv, ctx, hist: [], modo: 'borr', resolve, blob, gif, parar: false, tocando: null };
+    $('rcGifBar').classList.toggle('oculto', !gif);
+    $('rcParar').classList.add('oculto');
+    if (gif) {
+      $('rcQuadro').max = gif.quadros.length - 1; $('rcQuadro').value = 0; rcTextoQuadro();
+      $('rcMsg').textContent = `🎞️ GIF com ${gif.quadros.length} quadros${gif.total > gif.quadros.length ? ` (usei os ${gif.quadros.length} primeiros de ${gif.total})` : ''}. Fundo liso: 🎨 Tirar cor do fundo (rápido). Pessoa/fundo cheio: 🤖 automático (uns segundos por quadro). Depois corrija com a borracha/restaurar.`;
+    } else $('rcMsg').textContent = 'Pinte com a borracha para apagar ou com restaurar para trazer de volta.';
     $('recorte').classList.remove('oculto');
-    if (auto) rodarIA();
+    if (auto && !gif) rodarIA();
   });
 }
-function rcSalvarHist() { rc.hist.push(rc.ctx.getImageData(0, 0, rc.cv.width, rc.cv.height)); if (rc.hist.length > 20) rc.hist.shift(); }
-function fecharRecorte(valor) { $('recorte').classList.add('oculto'); const r = rc.resolve; rc = null; r(valor); }
+// ---- GIF: quadros ----
+const rcTodos = () => !!(rc && rc.gif && $('rcTodos').checked);
+function rcTextoQuadro() { const g = rc.gif; $('rcQuadroTxt').textContent = `quadro ${g.i + 1} de ${g.quadros.length}`; }
+function rcGuardarQuadro() { const g = rc && rc.gif; if (!g || rc.tocando) return; const e = g.quadros[g.i].ed.getContext('2d'); e.clearRect(0, 0, g.w, g.h); e.drawImage(rc.cv, 0, 0); }
+function rcMostrarQuadro() { const g = rc.gif; rc.ctx.clearRect(0, 0, g.w, g.h); rc.ctx.drawImage(g.quadros[g.i].ed, 0, 0); }
+function rcIrQuadro(j) {
+  const g = rc && rc.gif; if (!g) return;
+  rcPararAnim();
+  rcGuardarQuadro();
+  g.i = (j + g.quadros.length) % g.quadros.length; rc.orig = g.quadros[g.i].orig;
+  rcMostrarQuadro(); $('rcQuadro').value = g.i; rcTextoQuadro();
+}
+function rcPararAnim() { if (!rc || !rc.tocando) return; clearTimeout(rc.tocando); rc.tocando = null; rcMostrarQuadro(); $('rcPlay').textContent = '▶️ ver animação'; }
+function rcAnimar() {
+  const g = rc.gif; if (rc.tocando) return rcPararAnim();
+  rcGuardarQuadro(); let k = g.i;
+  $('rcPlay').textContent = '⏸ parar animação';
+  const passo = () => { if (!rc || !rc.gif) return; const q = g.quadros[k]; rc.ctx.clearRect(0, 0, g.w, g.h); rc.ctx.drawImage(q.ed, 0, 0); k = (k + 1) % g.quadros.length; rc.tocando = setTimeout(passo, q.dur); };
+  rc.tocando = 1; passo();
+}
+$('rcAnt').onclick = () => rcIrQuadro(rc.gif.i - 1);
+$('rcProx').onclick = () => rcIrQuadro(rc.gif.i + 1);
+$('rcQuadro').oninput = () => rcIrQuadro(Number($('rcQuadro').value));
+$('rcPlay').onclick = () => rcAnimar();
+$('rcParar').onclick = () => { if (rc) rc.parar = true; };
+// ---- histórico (desfazer) ----
+function rcSalvarHist() {
+  if (rcTodos()) {
+    rcGuardarQuadro();
+    rc.hist.push({ multi: rc.gif.quadros.map(q => q.ed.getContext('2d').getImageData(0, 0, rc.gif.w, rc.gif.h)) });
+    while (rc.hist.length > 3) rc.hist.shift();   // GIF inteiro ocupa muita memória
+    return;
+  }
+  rc.hist.push({ i: rc.gif ? rc.gif.i : 0, img: rc.ctx.getImageData(0, 0, rc.cv.width, rc.cv.height) });
+  if (rc.hist.length > 20) rc.hist.shift();
+}
+function rcDesfazer() {
+  rcPararAnim();
+  const h = rc.hist.pop(); if (!h) return;
+  if (h.multi) { h.multi.forEach((im, k) => rc.gif.quadros[k].ed.getContext('2d').putImageData(im, 0, 0)); rcMostrarQuadro(); return; }
+  if (rc.gif && h.i !== rc.gif.i) rcIrQuadro(h.i);
+  rc.ctx.putImageData(h.img, 0, 0);
+}
+function fecharRecorte(valor) { rcPararAnim(); $('recorte').classList.add('oculto'); const r = rc.resolve; rc = null; r(valor); }
+// ---- IA ----
 let removeBg = null;
+async function iaEm(origCanvas, ctxDestino, w, h) {
+  if (!removeBg) removeBg = (await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')).removeBackground;
+  const entrada = await new Promise(r => origCanvas.toBlob(r, 'image/png'));
+  const saida = await removeBg(entrada, { output: { format: 'image/png' } });
+  const bmp = await createImageBitmap(saida);
+  ctxDestino.clearRect(0, 0, w, h); ctxDestino.drawImage(bmp, 0, 0, w, h);
+}
 async function rodarIA() {
   const meu = rc; if (!meu) return;
+  rcPararAnim();
   $('rcMsg').textContent = '🤖 tirando o fundo… (a 1ª vez baixa o modelo e pode levar ~30 s)';
-  $('rcIA').disabled = true;
+  $('rcIA').disabled = true; $('rcCor').disabled = true;
   try {
-    if (!removeBg) removeBg = (await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')).removeBackground;
-    const entrada = await new Promise(r => meu.orig.toBlob(r, 'image/png'));
-    const saida = await removeBg(entrada, { output: { format: 'image/png' } });
-    if (rc !== meu) return;
-    const bmp = await createImageBitmap(saida);
-    rcSalvarHist(); meu.ctx.clearRect(0, 0, meu.cv.width, meu.cv.height); meu.ctx.drawImage(bmp, 0, 0, meu.cv.width, meu.cv.height);
-    $('rcMsg').textContent = '✅ Fundo removido. Se sobrou algo, use a borracha; se apagou demais, use restaurar.';
+    if (rcTodos()) {
+      rcSalvarHist(); meu.parar = false; $('rcParar').classList.remove('oculto');
+      const g = meu.gif, t0 = Date.now(); let feitos = 0;
+      for (let k = 0; k < g.quadros.length; k++) {
+        if (rc !== meu || meu.parar) break;
+        const q = g.quadros[k];
+        await iaEm(q.orig, q.ed.getContext('2d'), g.w, g.h); feitos++;
+        if (k === g.i) rcMostrarQuadro();
+        const resta = Math.round((Date.now() - t0) / feitos * (g.quadros.length - feitos) / 1000);
+        $('rcMsg').textContent = `🤖 quadro ${feitos} de ${g.quadros.length}… falta ~${resta} s (pode clicar ⏹ parar)`;
+      }
+      if (rc !== meu) return;
+      rcMostrarQuadro();
+      $('rcMsg').textContent = meu.parar ? `⏹ Parado em ${feitos} de ${g.quadros.length} quadros. Os outros continuam com fundo.` : '✅ Fundo removido em todos os quadros. Veja a animação e corrija com a borracha/restaurar.';
+    } else {
+      rcSalvarHist();
+      await iaEm(meu.orig, meu.ctx, meu.cv.width, meu.cv.height);
+      if (rc !== meu) return;
+      $('rcMsg').textContent = '✅ Fundo removido. Se sobrou algo, use a borracha; se apagou demais, use restaurar.';
+    }
   } catch (e) {
     console.error(e);
     if (rc === meu) $('rcMsg').textContent = 'A IA não funcionou neste navegador (' + (e.message || e) + '). Use "Tirar cor do fundo" + borracha.';
-  } finally { $('rcIA').disabled = false; }
+  } finally { $('rcIA').disabled = false; $('rcCor').disabled = false; $('rcParar').classList.add('oculto'); }
 }
-function tirarCor() {
-  const { ctx, cv } = rc; const w = cv.width, h = cv.height;
-  rcSalvarHist();
-  const img = ctx.getImageData(0, 0, w, h), d = img.data, tol = Number($('rcTol').value);
+// ---- cor do fundo (compara com o original, apaga no editado) ----
+function corFundoEm(origCanvas, ctx, w, h, tol) {
+  const o = origCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
   const px = (x, y) => (y * w + x) * 4;
   const cantos = [px(0,0), px(w-1,0), px(0,h-1), px(w-1,h-1)];
-  const bg = [0,1,2].map(c => cantos.reduce((s, i) => s + d[i + c], 0) / 4);
-  const perto = i => d[i + 3] > 0 && Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]) <= tol * 3;
+  const bg = [0,1,2].map(c => cantos.reduce((s, i) => s + o[i + c], 0) / 4);
+  const perto = i => o[i + 3] < 20 || Math.abs(o[i] - bg[0]) + Math.abs(o[i+1] - bg[1]) + Math.abs(o[i+2] - bg[2]) <= tol * 3;
   const visto = new Uint8Array(w * h), fila = [];
   for (let x = 0; x < w; x++) { fila.push(x, 0, x, h - 1); }
   for (let y = 0; y < h; y++) { fila.push(0, y, w - 1, y); }
@@ -2222,30 +2331,80 @@ function tirarCor() {
     fila.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
   }
   ctx.putImageData(img, 0, 0);
+}
+function tirarCor() {
+  rcPararAnim();
+  const tol = Number($('rcTol').value);
+  rcSalvarHist();
+  if (rcTodos()) {
+    const g = rc.gif;
+    g.quadros.forEach(q => corFundoEm(q.orig, q.ed.getContext('2d', { willReadFrequently: true }), g.w, g.h, tol));
+    rcMostrarQuadro();
+    $('rcMsg').textContent = `Cor do fundo removida nos ${g.quadros.length} quadros. Veja a animação; ajuste a tolerância e clique de novo, ou use a borracha.`;
+    return;
+  }
+  corFundoEm(rc.orig, rc.ctx, rc.cv.width, rc.cv.height, tol);
   $('rcMsg').textContent = 'Cor do fundo removida. Ajuste a tolerância e clique de novo, ou use a borracha.';
 }
+// ---- pincel ----
 let pintando = false;
+function pincelEm(c, orig, x, y, raio) {
+  c.save(); c.beginPath(); c.arc(x, y, raio, 0, Math.PI * 2);
+  if (rc.modo === 'borr') { c.globalCompositeOperation = 'destination-out'; c.fill(); }
+  else { c.clip(); c.drawImage(orig, 0, 0); }
+  c.restore();
+}
 function pincel(ev) {
   const r = rc.cv.getBoundingClientRect();
   const x = (ev.clientX - r.left) * rc.cv.width / r.width, y = (ev.clientY - r.top) * rc.cv.height / r.height;
   const raio = Number($('rcPin').value) * rc.cv.width / r.width / 2;
-  const c = rc.ctx; c.save(); c.beginPath(); c.arc(x, y, raio, 0, Math.PI * 2);
-  if (rc.modo === 'borr') { c.globalCompositeOperation = 'destination-out'; c.fill(); }
-  else { c.clip(); c.drawImage(rc.orig, 0, 0); }
-  c.restore();
+  pincelEm(rc.ctx, rc.orig, x, y, raio);
+  if (rcTodos()) rc.gif.quadros.forEach((q, k) => { if (k !== rc.gif.i) pincelEm(q.ed.getContext('2d'), q.orig, x, y, raio); });
 }
-$('rcCanvas').addEventListener('pointerdown', ev => { if (!rc) return; rcSalvarHist(); pintando = true; $('rcCanvas').setPointerCapture(ev.pointerId); pincel(ev); });
+$('rcCanvas').addEventListener('pointerdown', ev => { if (!rc) return; rcPararAnim(); rcSalvarHist(); pintando = true; $('rcCanvas').setPointerCapture(ev.pointerId); pincel(ev); });
 $('rcCanvas').addEventListener('pointermove', ev => { if (pintando && rc) pincel(ev); });
-$('rcCanvas').addEventListener('pointerup', () => pintando = false);
+$('rcCanvas').addEventListener('pointerup', () => { pintando = false; rcGuardarQuadro(); });
 $('rcIA').onclick = () => rodarIA();
 $('rcCor').onclick = () => tirarCor();
 $('rcBorr').onclick = () => { rc.modo = 'borr'; $('rcBorr').className = 'on'; $('rcRest').className = ''; };
 $('rcRest').onclick = () => { rc.modo = 'rest'; $('rcRest').className = 'on'; $('rcBorr').className = ''; };
-$('rcDesf').onclick = () => { const h = rc.hist.pop(); if (h) rc.ctx.putImageData(h, 0, 0); };
-$('rcOrig').onclick = () => { rcSalvarHist(); rc.ctx.clearRect(0, 0, rc.cv.width, rc.cv.height); rc.ctx.drawImage(rc.orig, 0, 0); };
+$('rcDesf').onclick = () => rcDesfazer();
+$('rcOrig').onclick = () => {
+  rcPararAnim(); rcSalvarHist();
+  if (rcTodos()) { const g = rc.gif; g.quadros.forEach(q => { const c = q.ed.getContext('2d'); c.clearRect(0, 0, g.w, g.h); c.drawImage(q.orig, 0, 0); }); rcMostrarQuadro(); return; }
+  rc.ctx.clearRect(0, 0, rc.cv.width, rc.cv.height); rc.ctx.drawImage(rc.orig, 0, 0);
+};
 $('rcCancelar').onclick = () => fecharRecorte(null);
 $('rcSemRecorte').onclick = () => fecharRecorte('original');
-$('rcUsar').onclick = () => { const cv = rc.cv; cv.toBlob(b => fecharRecorte(b), 'image/png'); };
+// ---- salvar: GIF animado transparente (gifenc) ----
+let gifenc = null;
+async function gerarGif() {
+  if (!gifenc) gifenc = await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm');
+  const { GIFEncoder, quantize, applyPalette } = gifenc;
+  const g = rc.gif, enc = GIFEncoder();
+  for (let k = 0; k < g.quadros.length; k++) {
+    const q = g.quadros[k];
+    const d = q.ed.getContext('2d').getImageData(0, 0, g.w, g.h).data;
+    const pal = quantize(d, 256, { format: 'rgba4444', oneBitAlpha: true });
+    const idx = applyPalette(d, pal, 'rgba4444');
+    const ti = pal.findIndex(c => c[3] === 0);
+    enc.writeFrame(idx, g.w, g.h, { palette: pal, delay: q.dur, transparent: ti >= 0, transparentIndex: Math.max(0, ti), dispose: 2 });
+    if (k % 5 === 4) { $('rcMsg').textContent = `💾 montando o GIF… ${k + 1} de ${g.quadros.length}`; await new Promise(r => setTimeout(r, 0)); }
+  }
+  enc.finish();
+  return new Blob([enc.bytes()], { type: 'image/gif' });
+}
+$('rcUsar').onclick = async () => {
+  if (rc.gif) {
+    rcPararAnim(); rcGuardarQuadro();
+    $('rcUsar').disabled = true;
+    try { const b = await gerarGif(); fecharRecorte(b); }
+    catch (e) { $('rcMsg').textContent = 'Não deu para montar o GIF: ' + (e.message || e); }
+    finally { $('rcUsar').disabled = false; }
+    return;
+  }
+  const cv = rc.cv; cv.toBlob(b => fecharRecorte(b), 'image/png');
+};
 
 
 iniciar();
