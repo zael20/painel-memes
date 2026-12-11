@@ -92,6 +92,8 @@
   .rol canvas { width:110px; height:110px; flex:none; }
   #imaTela { position:relative; width:100%; max-width:560px; aspect-ratio:16/9; background:#0b0d12; border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
   #imaTela video { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+  #imaTela #imaVid { pointer-events:none; z-index:1; }   /* vídeo da câmera não pode tampar o play da live */
+  #imaTela.live #imaVid { display:none; }
   #imaTela iframe.liveTw { z-index:0; pointer-events:auto; }   /* clicar no play / aviso de público */ #imaRosto, #imaImg, #imaAviso { z-index:2; }
   #imaRosto { position:absolute; border:2px dashed #3ddc84; border-radius:40% 40% 45% 45%; pointer-events:none; }
   #imaRosto.exemplo { background:rgba(255,220,180,.25); border-style:solid; }
@@ -1648,7 +1650,7 @@ function imaPararCam() {
 function imaPararLive() {
   if (!imaLiveOn) return;
   clearInterval(imaLiveOn.timer); imaLiveOn = null; imaRostoLive = null;
-  const f = $('imaTela').querySelector('iframe.liveTw'); if (f) f.remove();
+  const f = $('imaTela').querySelector('iframe.liveTw'); if (f) f.remove(); $('imaTela').classList.remove('live');
   $('imaLive').textContent = '📺 usar a live (rosto pelo OBS)'; $('imaSt').textContent = 'sem câmera: usando um rosto de exemplo'; imaDesenhar();
 }
 function imaLigarLive() {
@@ -1659,6 +1661,7 @@ function imaLigarLive() {
     f.src = `https://player.twitch.tv/?channel=${encodeURIComponent(liveCanal)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`; }
   const pedir = () => canalFila.send({ type: 'broadcast', event: 'ima_ver', payload: {} }).catch(() => {});
   imaLiveOn = { timer: setInterval(() => { pedir(); imaStatusLive(); }, 1500), visto: 0, pedidoEm: Date.now() }; pedir();
+  T.classList.add('live');
   $('imaLive').textContent = '⏹ parar a live'; $('imaSt').textContent = 'pedindo ao OBS para achar o rosto…'; imaDesenhar();
 }
 function imaStatusLive() {
