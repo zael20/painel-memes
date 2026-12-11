@@ -1802,6 +1802,18 @@ begin
   perform public.meme__log(m.nome, 'ajustou a câmera do vertical', null);
 end $$;
 
+-- ---------- patch19: quando o item virou alerta (para listar os alertas mais recentes primeiro) ----------
+alter table public.meme_itens add column if not exists alerta_em timestamptz;
+update public.meme_itens set alerta_em = coalesce(atualizado_em, criado_em) where alerta and alerta_em is null;
+create or replace function public.meme__alerta_em() returns trigger language plpgsql as $$
+begin
+  if new.alerta and (tg_op = 'INSERT' or not coalesce(old.alerta, false)) then new.alerta_em := now(); end if;
+  if not new.alerta then new.alerta_em := null; end if;
+  return new;
+end $$;
+drop trigger if exists meme_itens_alerta_em on public.meme_itens;
+create trigger meme_itens_alerta_em before insert or update of alerta on public.meme_itens for each row execute function public.meme__alerta_em();
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

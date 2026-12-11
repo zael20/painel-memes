@@ -851,7 +851,7 @@ const sons = () => [...itens.values()].filter(i => i.tipo === 'som').sort(maisNo
 const donoAlerta = it => it.alerta_por || it.criado_por || '';
 const possoVer = it => !it.privado || ehDono() || donoAlerta(it) === meuNome;
 const possoMudarVer = it => !it || !it.alerta || ehDono() || donoAlerta(it) === meuNome;
-const alertas = () => [...itens.values()].filter(i => i.alerta && possoVer(i)).sort(maisNovo);
+const alertas = () => [...itens.values()].filter(i => i.alerta && possoVer(i)).sort((a, b) => String(b.alerta_em || b.criado_em || '').localeCompare(String(a.alerta_em || a.criado_em || '')));   // alerta criado por último vem primeiro
 const ehGif = it => /\.gif($|\?)/i.test(it.url);
 
 async function carregarTudo() {
