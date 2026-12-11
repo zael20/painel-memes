@@ -1122,13 +1122,14 @@ function simComando(c) {
 
 // ---------------- SOM NO PAINEL ----------------
 // ouvirLive: toca aqui o mesmo som que o overlay do OBS tocou. previa: ▶/⏸ dos arquivos.
+const ganho = v => { v = Math.min(1, Math.max(0, Number(v ?? 1))); return v * v; };   // igual ao overlay
 const ouvindo = new Map();   // id do som -> { a, quando }
 function ouvirLive(id) {
   if (!$('ouvirAqui').checked) return;
   const s = itens.get(id); if (!s) return;
   const ja = ouvindo.get(id); if (ja && Date.now() - ja.quando < 1500) return;   // aviso repetido
   if (ja) ja.a.pause();
-  const a = new Audio(s.url); a.volume = s.volume ?? 1;
+  const a = new Audio(s.url); a.volume = ganho(s.volume);
   ouvindo.set(id, { a, quando: Date.now() }); a.onended = () => ouvindo.delete(id);
   a.play().catch(() => toast('Clique em qualquer lugar da página para liberar o som do painel.'));
 }
@@ -1146,7 +1147,7 @@ function alternarPrevia(id, vol) {
   const s = itens.get(id); if (!s) return;
   if (previa && previa.id === id) { previa.a.pause(); previa = null; marcarPrevia(); return; }
   if (previa) previa.a.pause();
-  const a = new Audio(s.url); a.volume = vol ?? s.volume ?? 1;
+  const a = new Audio(s.url); a.volume = ganho(vol ?? s.volume);
   previa = { id, a }; a.onended = () => { if (previa && previa.a === a) previa = null; marcarPrevia(); };
   a.play().catch(() => {}); marcarPrevia();
 }
@@ -1567,7 +1568,7 @@ $('faAuto').onchange = tempoAuto;
 $('faDurBox').addEventListener('pointerdown', () => { if ($('faDur').disabled) { $('faAuto').checked = false; tempoAuto(); setTimeout(() => { $('faDur').focus(); $('faDur').select(); }, 0); } });
 $('faDur').addEventListener('input', () => { const t = $('faDurInfo').dataset.audio; if (t && Number($('faDur').value) < Number(t)) $('faDurInfo').textContent = `✂️ toca só os primeiros ${$('faDur').value} s do áudio (${t} s)`; });
 $('faSom').onchange = tempoAuto;
-$('faVol').oninput = () => $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
+$('faVol').oninput = () => { $('faVolV').textContent = Math.round($('faVol').value * 100) + '%'; if (previa && previa.id === $('faSom').value) previa.a.volume = ganho($('faVol').value); };
 $('faOuvir').onclick = () => { if (!itens.get($('faSom').value)) return toast('Escolha um som.'); alternarPrevia($('faSom').value, Number($('faVol').value)); };
 function limparForm() {
   $('faTxt').value = ''; $('faTxtCor').value = '#ffffff'; $('faTxtTam').value = 56; $('faTxtPos').value = 'baixo';
