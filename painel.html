@@ -106,6 +106,10 @@
   #imaAviso { position:absolute; left:8px; bottom:6px; font-size:12px; color:#ffb020; text-shadow:0 1px 2px #000; pointer-events:none; }
   #camPalco { position:relative; width:100%; max-width:560px; aspect-ratio:16/9; margin-top:6px; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
   #camPalco iframe.liveTw { pointer-events:none; }
+  #camPalcoV { position:relative; width:150px; aspect-ratio:9/16; flex:none; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
+  #camRetV { position:absolute; outline:2px dashed #3ddc84; background:rgba(61,220,132,.15); cursor:move; }
+  #camRetV span { position:absolute; left:4px; top:2px; font-size:11px; color:#3ddc84; }
+  #camRetV .alca { position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
   #camRet { position:absolute; z-index:1; outline:2px dashed #3ddc84; background:rgba(61,220,132,.15); cursor:move; }
   #camRet span { position:absolute; left:4px; top:2px; font-size:11px; color:#3ddc84; }
   #camRet .alca { position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
@@ -339,6 +343,18 @@
               </div>
               <div class="linha"><span class="sub">câmera usada no OBS</span><input id="camNome" maxlength="80" placeholder="vazio = padrão (ex.: OBS Virtual Camera)" style="width:280px"><button class="pri mini" id="camSalvar">💾 salvar câmera</button></div>
               <p class="sub" id="camObs" style="margin:4px 0">No OBS: com o overlay aberto, dispare um alerta com 🧲 e o status aparece aqui.</p>
+            </div>
+            <div style="border-top:1px solid var(--borda);margin-top:8px;padding-top:8px">
+              <b>📱 Onde a câmera aparece no VERTICAL (celular)</b> <span class="sub">(só se a live também sai em pé; precisa do overlay vertical no OBS)</span>
+              <div class="linha" style="align-items:flex-start;gap:12px">
+                <div id="camPalcoV"><div id="camRetV"><span>câmera</span><div class="alca"></div></div></div>
+                <div style="flex:1;min-width:200px">
+                  <div class="linha"><button class="mini" data-camv="0,0,1080,608">em cima (largura toda)</button><button class="mini" data-camv="0,1312,1080,608">embaixo (largura toda)</button><button class="mini" data-camv="0,0,1080,1920">tela inteira</button></div>
+                  <p class="sub">Arraste o quadro verde para onde a webcam fica na tela vertical do OBS (bolinha = tamanho). O 🧲 vai para o rosto dentro dele.</p>
+                  <button class="pri mini" id="camVSalvar">💾 salvar câmera do vertical</button>
+                  <p class="sub">Link do overlay vertical (Fonte de Navegador <b>1080 x 1920</b> na tela vertical do OBS):<br><code id="lnkOverlayV"></code></p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1754,7 +1770,37 @@ function camLive(on) {   // a live atrás do quadro da câmera, para ver onde a 
   if (!f) { f = document.createElement('iframe'); f.className = 'liveTw'; f.allow = 'autoplay'; P.prepend(f);
     f.src = `https://player.twitch.tv/?channel=${encodeURIComponent(liveCanal)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`; }
 }
+// ---- 📱 câmera no vertical (overlay-vertical.html) ----
+var camVCfg = null;
+function camVAtual() { return camVCfg || { x: 0, y: 0, w: 1080, h: 608, ...((estado.camera || {}).vertical || {}) }; }
+function camVDesenhar() {
+  const c = camVAtual(), k = $('camPalcoV').clientWidth / 1080;
+  Object.assign($('camRetV').style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
+}
+function camVMudar(m) {
+  const c = { ...camVAtual(), ...m };
+  c.w = Math.max(64, Math.min(1080, c.w)); c.h = Math.max(36, Math.min(1920, c.h));
+  c.x = Math.max(0, Math.min(1080 - c.w, c.x)); c.y = Math.max(0, Math.min(1920 - c.h, c.y));
+  camVCfg = c; camVDesenhar(); $('camVSalvar').textContent = '💾 salvar câmera do vertical (não salvo)';
+}
+document.querySelectorAll('[data-camv]').forEach(b => b.onclick = () => { const [x, y, w, h] = b.dataset.camv.split(',').map(Number); camVMudar({ x, y, w, h }); });
+(() => {
+  let arr = null;
+  $('camRetV').addEventListener('pointerdown', e => { arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, c: camVAtual() }; $('camRetV').setPointerCapture(e.pointerId); e.preventDefault(); });
+  $('camRetV').addEventListener('pointermove', e => {
+    if (!arr) return; const k = $('camPalcoV').clientWidth / 1080, dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
+    const ch = camAtual(), prop = ch.h / ch.w;   // mesma proporção da webcam no horizontal
+    if (arr.tam) { const w = arr.c.w + dx; camVMudar({ w, h: w * prop }); } else camVMudar({ x: arr.c.x + dx, y: arr.c.y + dy });
+  });
+  $('camRetV').addEventListener('pointerup', () => arr = null);
+})();
+$('camVSalvar').onclick = async () => {
+  const c = camVAtual(), v = { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) };
+  await rpc('meme_camera_vertical', { p: v });
+  estado.camera = { ...(estado.camera || {}), vertical: v }; camVCfg = null; $('camVSalvar').textContent = '💾 salvar câmera do vertical'; toast('✅ Câmera do vertical salva');
+};
 function camDesenhar() {
+  try { camVDesenhar(); } catch {}
   if ($('faImaBox').classList.contains('oculto')) return;
   const c = camAtual(), k = $('camPalco').clientWidth / 1920;
   Object.assign($('camRet').style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
@@ -2342,7 +2388,7 @@ function renderTwitchNomes() {
 }
 function mostrarLinks() {
   const base = new URL('.', location.href).href;
-  $('lnkOverlay').textContent = base + 'overlay.html'; $('lnkPainel').textContent = base + 'painel.html'; $('lnkCard').textContent = base + 'cardapio.html';
+  $('lnkOverlay').textContent = base + 'overlay.html'; if ($('lnkOverlayV')) $('lnkOverlayV').textContent = base + 'overlay-vertical.html'; $('lnkPainel').textContent = base + 'painel.html'; $('lnkCard').textContent = base + 'cardapio.html';
   $('linkCardapio').href = base + 'cardapio.html';
 }
 async function carregarTwitch() {

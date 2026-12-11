@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Overlay de memes (vertical)</title>
+<!--
+  OVERLAY VERTICAL (celular / Twitch Dual Format) — Fonte de Navegador na tela VERTICAL do OBS.
+  - Largura 1080, Altura 1920.
+  - NÃO toca som e NÃO tem fila própria: só copia o que o overlay normal (horizontal) está mostrando.
+    Por isso o overlay normal precisa estar aberto também.
+  - Posição: os alertas vão para o mesmo lugar proporcional da tela; os com 🧲 vão para o rosto,
+    usando "📱 Onde a câmera aparece no vertical" (painel → editar alerta com 🧲).
+  - Adicione ?teste=1 no fim do link para ver uma borda e o status.
+-->
+<style>
+  html, body { margin:0; padding:0; width:1080px; height:1920px; overflow:hidden; background:transparent; }
+  .m { position:absolute; left:0; top:0; transform-origin:50% 50%; pointer-events:none; }
+  .m img, .m video { display:block; width:100%; height:auto; }
+  .m .txt { position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:1000px; white-space:pre-wrap; text-align:center;
+            font-family:'Arial Black',Arial,sans-serif; font-weight:900; line-height:1.15; pointer-events:none;
+            text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000,0 4px 8px rgba(0,0,0,.6); }
+  .m .txt.baixo { top:100%; margin-top:6px; }
+  .m .txt.cima { bottom:100%; margin-bottom:6px; }
+  .m .txt.meio { top:50%; transform:translate(-50%,-50%); }
+  #status { display:none; position:absolute; left:10px; top:10px; font:24px Arial,sans-serif; color:#fff;
+            background:rgba(0,0,0,.6); padding:6px 10px; border-radius:6px; z-index:99999; max-width:1000px; }
+  body.teste { outline:4px dashed #0f0; outline-offset:-4px; }
+  body.teste #status { display:block; }
+  #camTeste { display:none; position:absolute; outline:4px dashed #3ddc84; z-index:99998; }
+  body.teste #camTeste { display:block; }
+</style>
+</head>
+<body>
+<div id="status">conectando…</div>
+<div id="camTeste"></div>
+<script src="config.js"></script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { posImagem } from './rosto.js';
+
+const CFG = window.MEMES_CFG;
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
+const TESTE = new URLSearchParams(location.search).has('teste');
+if (TESTE) document.body.classList.add('teste');
+const setStatus = t => { document.getElementById('status').textContent = t; };
+
+const W = 1080, H = 1920, SX = W / 1920, SY = H / 1080;
+const itens = new Map(), els = new Map();
+let estado = {}, naTela = new Set(), filaVista = 0;
+let rostoN = null, rostoNEm = 0;   // rosto achado pelo overlay normal (0..1 dentro da webcam)
+
+// ---- onde a webcam está: no horizontal (camera) e no vertical (camera.vertical) ----
+const camH = () => ({ x: 0, y: 0, w: 1920, h: 1080, ...(estado.camera || {}) });
+const camV = () => ({ x: 0, y: 0, w: 1080, h: 608, ...((estado.camera || {}).vertical || {}) });
+function rostoV() {
+  let n = Date.now() - rostoNEm < 1500 ? rostoN : null;
+  if (!n) {   // sem rosto ao vivo: usa o lugar salvo no painel (em px do horizontal) convertido para dentro da webcam
+    const r = (estado.camera || {}).rosto, c = camH();
+    if (r && r.w) n = { x: (r.x - c.x) / c.w, y: (r.y - c.y) / c.h, w: r.w / c.w, h: r.h / c.h };
+  }
+  if (!n) return null;
+  const v = camV();
+  return { x: v.x + n.x * v.w, y: v.y + n.y * v.h, w: n.w * v.w, h: n.h * v.h };
+}
+
+// ---- GIF que toca só 1 vez: reinicia enquanto estiver na tela ----
+const gifCache = new Map();
+async function gifInfo(url) {
+  if (gifCache.has(url)) return gifCache.get(url);
+  const pr = (async () => {
+    try {
+      const b = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      if (b[0] !== 0x47 || b[1] !== 0x49 || b[2] !== 0x46) return null;
+      let i = 13, dur = 0, loop = null, quadros = 0;
+      if (b[10] & 0x80) i += 3 * (1 << ((b[10] & 7) + 1));
+      const pular = () => { while (i < b.length && b[i]) i += b[i] + 1; i++; };
+      while (i < b.length) {
+        const t = b[i];
+        if (t === 0x3B) break;
+        if (t === 0x21) {
+          const lab = b[i + 1];
+          if (lab === 0xF9) { const d = b[i + 4] | (b[i + 5] << 8); dur += (d < 2 ? 10 : d) * 10; }
+          if (lab === 0xFF && String.fromCharCode(...b.subarray(i + 3, i + 14)) === 'NETSCAPE2.0') loop = b[i + 16] | (b[i + 17] << 8);
+          i += 2; pular();
+        } else if (t === 0x2C) { quadros++; const f = b[i + 9]; i += 10; if (f & 0x80) i += 3 * (1 << ((f & 7) + 1)); i++; pular(); }
+        else break;
+      }
+      return quadros > 1 ? { dur, loop } : null;
+    } catch { return null; }
+  })();
+  gifCache.set(url, pr); return pr;
+}
+async function gifRepetir(img, url) {
+  const g = await gifInfo(url);
+  if (!g || g.loop === 0 || g.dur < 200) return;
+  const vezes = (g.loop || 0) + 1; let n = 0;
+  const tm = setInterval(() => { if (!img.isConnected) return clearInterval(tm); img.src = url + '#r' + (++n); }, g.dur * vezes);
+}
+
+function criar(it) {
+  const div = document.createElement('div'); div.className = 'm';
+  let midia;
+  if (it.tipo === 'video') { midia = document.createElement('video'); Object.assign(midia, { src: it.url, autoplay: true, loop: true, playsInline: true, muted: true }); midia.play().catch(() => {}); }
+  else if (it.tipo === 'som') midia = document.createElement('div');
+  else { midia = document.createElement('img'); midia.src = it.url; midia.alt = ''; gifRepetir(midia, it.url); }
+  const txt = document.createElement('div'); txt.className = 'txt';
+  div.append(midia, txt); document.body.appendChild(div);
+  return { div, midia, txt, url: it.url, tipo: it.tipo, animSig: '', anim: null };
+}
+function texto(e, it) {
+  const t = it.texto || {};
+  e.txt.style.display = t.t ? '' : 'none'; if (!t.t) return;
+  if (e.txt.textContent !== t.t) e.txt.textContent = t.t;
+  e.txt.className = 'txt ' + (it.tipo === 'som' ? 'meio' : (['baixo','cima','meio'].includes(t.pos) ? t.pos : 'baixo'));
+  e.txt.style.color = /^#[0-9a-f]{6}$/i.test(t.cor || '') ? t.cor : '#ffffff';
+  e.txt.style.fontSize = Math.max(16, Math.min(200, Number(t.tam) || 56)) + 'px';
+}
+function animar(e, it) {
+  const a = it.animacao, sig = JSON.stringify([a, it.x, it.y, it.largura, it.rotacao, it.opacidade]);
+  if (sig === e.animSig) return; e.animSig = sig;
+  if (e.anim) { e.anim.cancel(); e.anim = null; }
+  if (!a || !Array.isArray(a.kf) || a.kf.length < 2) return;
+  const dur = Math.max(0.1, Number(a.dur) || 3), kfs = [...a.kf].sort((p, q) => p.t - q.t);
+  const frames = kfs.map(k => ({ offset: Math.min(1, Math.max(0, k.t / dur)),
+    transform: `translate(${(k.x - it.x) * SX}px, ${(k.y - it.y) * SY}px) translate(-50%,-50%) rotate(${k.rotacao}deg) scale(${k.largura / it.largura})`, opacity: k.opacidade ?? 1 }));
+  if (frames[0].offset !== 0) frames.unshift({ ...frames[0], offset: 0 });
+  if (frames[frames.length - 1].offset !== 1) frames.push({ ...frames[frames.length - 1], offset: 1 });
+  e.anim = e.div.animate(frames, { duration: dur * 1000, iterations: a.loop === false ? 1 : Infinity, fill: 'forwards', easing: 'linear' });
+}
+function posicionar(e, it) {
+  const s = e.div.style;
+  if (it.ima) {
+    const r = rostoV();
+    if (r) { const p = posImagem(r, it.ima); Object.assign(s, { visibility: '', left: p.cx + 'px', top: p.cy + 'px', width: p.w + 'px', transform: 'translate(-50%,-50%)' }); return; }
+  }
+  Object.assign(s, { visibility: '', left: it.x * SX + 'px', top: it.y * SY + 'px', width: it.largura * SX + 'px', transform: `translate(-50%,-50%) rotate(${it.rotacao}deg)` });
+}
+function desenhar() {
+  const vivo = Date.now() - filaVista < 10000;   // sem notícia do overlay normal há 10 s: limpa a tela
+  for (const [id, e] of els) {
+    const it = itens.get(id);
+    if (!vivo || !it || !naTela.has(id) || it.url !== e.url) { if (e.midia.tagName === 'VIDEO') { e.midia.pause(); e.midia.removeAttribute('src'); e.midia.load(); } e.div.remove(); els.delete(id); }
+  }
+  if (vivo) for (const id of naTela) {
+    const it = itens.get(id); if (!it) continue;
+    let e = els.get(id); if (!e) { e = criar(it); els.set(id, e); }
+    e.div.style.opacity = it.opacidade ?? 1; e.div.style.zIndex = 10 + (it.camada || 0);
+    posicionar(e, it);
+    if (it.ima) { if (e.anim) { e.anim.cancel(); e.anim = null; e.animSig = ''; } } else animar(e, it);
+    texto(e, it);
+  }
+  if (TESTE) {
+    const v = camV(); Object.assign(document.getElementById('camTeste').style, { left: v.x + 'px', top: v.y + 'px', width: v.w + 'px', height: v.h + 'px' });
+    setStatus(`vertical • ${vivo ? 'overlay normal OK' : '⚠️ overlay normal fechado'} • ${els.size} na tela`);
+  }
+}
+const atualizarIma = () => { for (const [id, e] of els) { const it = itens.get(id); if (it && it.ima) posicionar(e, it); } };
+
+async function recarregar() {
+  const [r1, r2] = await Promise.all([sb.from('meme_itens').select('*'), sb.from('meme_estado').select('*').eq('id', 1).maybeSingle()]);
+  if (r1.error || r2.error) return setStatus('erro ao ler: ' + (r1.error || r2.error).message);
+  itens.clear(); r1.data.forEach(it => itens.set(it.id, it));
+  estado = r2.data || {}; desenhar();
+}
+sb.channel('overlay-vertical')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_itens' }, p => { if (p.eventType === 'DELETE') itens.delete(p.old.id); else itens.set(p.new.id, p.new); desenhar(); })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; desenhar(); } })
+  .subscribe(st => { if (st === 'SUBSCRIBED') recarregar(); });
+
+// só escuta (não manda nada): o overlay normal diz o que está na tela e onde está o rosto
+const canal = sb.channel('memes-fila');
+canal.on('broadcast', { event: 'fila' }, ({ payload: f }) => { filaVista = Date.now(); naTela = new Set(f.na_tela || []); desenhar(); })
+  .on('broadcast', { event: 'rosto_n' }, ({ payload: p }) => { rostoN = p.r || null; rostoNEm = Date.now(); atualizarIma(); })
+  .subscribe();
+setInterval(desenhar, 2000);
+setInterval(recarregar, 30000);
+
+// recarrega sozinho quando sai versão nova (com a tela vazia)
+let versao = null;
+async function checarVersao() {
+  try {
+    const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+    let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+    if (versao === null) versao = h; else if (h !== versao && !els.size) location.reload();
+  } catch {}
+}
+checarVersao(); setInterval(checarVersao, 60000);
+</script>
+</body>
+</html>

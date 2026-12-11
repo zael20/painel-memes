@@ -221,7 +221,7 @@ async function imaLigar() {
     const v = IMA.video || (IMA.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true }));
     v.srcObject = c.stream; await v.play().catch(() => {});
     const det = await carregarIA();
-    IMA.rast = rastrear(v, det, r => { IMA.rosto = r; if (r) IMA.ultimoRosto = r; imaAtualizarTodos(); imaMandarRosto(); }, () => !!camCena().espelho);
+    IMA.rast = rastrear(v, det, r => { IMA.rosto = r; if (r) IMA.ultimoRosto = r; imaAtualizarTodos(); imaMandarRosto(); imaMandarVertical(); }, () => !!camCena().espelho);
   } catch (err) {
     IMA.erro = err.name === 'NotReadableError' ? 'câmera em uso pelo OBS: use a "OBS Virtual Camera" ou outra câmera'
       : err.name === 'NotAllowedError' ? 'sem permissão de câmera: abra o OBS com --enable-media-stream'
@@ -237,6 +237,13 @@ function imaMandarRosto() {
   imaUltEnvio = Date.now();
   const r = IMA.rosto ? imaRostoPx() : null;
   avisar('ima_rosto', { r: r && { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) } });
+}
+// o overlay vertical (celular) usa o mesmo rosto: manda o rosto (0..1 dentro da webcam) enquanto tiver 🧲 na tela
+let imaUltV = 0;
+function imaMandarVertical() {
+  if (!IMA.rosto || Date.now() - imaUltV < 120 || ![...els.keys()].some(id => itens.get(id)?.ima)) return;
+  imaUltV = Date.now(); const r = IMA.rosto;
+  avisar('rosto_n', { r: { x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4) } });
 }
 function imaDesligar(manterErro = false) {
   if (IMA.rast) IMA.rast.parar(); IMA.rast = null;
