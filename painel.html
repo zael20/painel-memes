@@ -820,7 +820,7 @@ function mostrarAviso(txt, depois) {
       const m = l.match(/^\s*COPIAR:\s*(.+)$/);
       if (m) {
         const d = document.createElement('div'); d.className = 'linha'; d.style.margin = '6px 0';
-        const c = document.createElement('code'); c.textContent = m[1]; c.style.cssText = 'font-size:16px;padding:6px 10px;background:#0b0d12;border:1px solid var(--borda);border-radius:6px;user-select:all';
+        const c = document.createElement('code'); c.textContent = m[1]; c.style.cssText = 'font-size:16px;padding:6px 10px;word-break:break-all;background:#0b0d12;border:1px solid var(--borda);border-radius:6px;user-select:all';
         const b = document.createElement('button'); b.className = 'mini pri'; b.textContent = '📋 copiar';
         b.onclick = async () => { try { await navigator.clipboard.writeText(m[1]); b.textContent = '✅ copiado'; } catch { toast('Selecione o texto e aperte Ctrl+C'); } };
         d.append(c, b); box.append(d);
