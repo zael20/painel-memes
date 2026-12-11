@@ -551,9 +551,12 @@
 </div>
 <div id="avisoBox" class="oculto" style="position:fixed;inset:0;background:#000c;z-index:30000;display:flex;align-items:center;justify-content:center;padding:16px">
   <div class="card" style="max-width:640px;width:100%;max-height:92vh;overflow:auto;border:2px solid #ffb020">
-    <h2>📣 Aviso para você</h2>
-    <div id="avisoTxt" style="white-space:pre-wrap;font-size:17px;line-height:1.5"></div>
-    <div class="linha" style="justify-content:flex-end;margin-top:14px"><button class="mini" id="avisoDepois">ver depois</button><button class="pri" id="avisoOk">✅ Entendi, já fiz</button></div>
+    <h2>📣 Aviso para você <span class="sub" id="avisoPasso"></span></h2>
+    <div id="avisoTxt" style="white-space:pre-wrap;font-size:20px;line-height:1.5;min-height:120px"></div>
+    <div class="linha" style="justify-content:space-between;margin-top:14px">
+      <button class="mini" id="avisoDepois">ver depois</button>
+      <span class="linha"><button id="avisoVoltar">← Voltar</button><button class="pri" id="avisoProx">Próximo →</button><button class="pri oculto" id="avisoOk">✅ Entendi, já fiz</button></span>
+    </div>
   </div>
 </div>
 <div id="recorte" class="oculto" style="position:fixed;inset:0;background:#000b;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px">
@@ -782,9 +785,31 @@ async function liveTwitch() {
 $('verLive').onchange = () => { try { localStorage.setItem('meme_verLive', $('verLive').checked ? '1' : '0'); } catch {} liveTwitch(); };
 
 // ---------------- aviso (o dono deixa um recado que aparece ao abrir o painel) ----------------
+// Passos separados por uma linha "---". Linha "COPIAR: texto" vira caixinha com botão 📋 copiar.
 function mostrarAviso(txt, depois) {
-  $('avisoTxt').textContent = txt; $('avisoBox').classList.remove('oculto');
+  const passos = txt.split(/\n-{3,}\n/).map(x => x.trim()).filter(Boolean);
+  let i = 0;
+  const pintar = () => {
+    const box = $('avisoTxt'); box.innerHTML = '';
+    passos[i].split('\n').forEach(l => {
+      const m = l.match(/^\s*COPIAR:\s*(.+)$/);
+      if (m) {
+        const d = document.createElement('div'); d.className = 'linha'; d.style.margin = '6px 0';
+        const c = document.createElement('code'); c.textContent = m[1]; c.style.cssText = 'font-size:16px;padding:6px 10px;background:#0b0d12;border:1px solid var(--borda);border-radius:6px;user-select:all';
+        const b = document.createElement('button'); b.className = 'mini pri'; b.textContent = '📋 copiar';
+        b.onclick = async () => { try { await navigator.clipboard.writeText(m[1]); b.textContent = '✅ copiado'; } catch { toast('Selecione o texto e aperte Ctrl+C'); } };
+        d.append(c, b); box.append(d);
+      } else box.append(document.createTextNode(l + '\n'));
+    });
+    $('avisoPasso').textContent = passos.length > 1 ? `• passo ${i + 1} de ${passos.length}` : '';
+    $('avisoVoltar').classList.toggle('oculto', i === 0);
+    $('avisoProx').classList.toggle('oculto', i === passos.length - 1);
+    $('avisoOk').classList.toggle('oculto', i !== passos.length - 1);
+  };
+  $('avisoBox').classList.remove('oculto'); pintar();
   const fechar = () => { $('avisoBox').classList.add('oculto'); if (depois) depois(); };
+  $('avisoProx').onclick = () => { i = Math.min(passos.length - 1, i + 1); pintar(); };
+  $('avisoVoltar').onclick = () => { i = Math.max(0, i - 1); pintar(); };
   $('avisoDepois').onclick = fechar;
   $('avisoOk').onclick = async () => { try { await rpc('meme_aviso_ok'); } catch {} fechar(); };
 }
