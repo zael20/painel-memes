@@ -955,7 +955,7 @@ function renderVivo() {
       <span>${esc(a.nome)}</span>
       <div class="linha" style="justify-content:center">
         <button class="pri mini" data-d="${a.id}" data-a="disp" title="entra na fila">▶ fila</button>
-        <button class="mini" data-d="${a.id}" data-a="agora" title="toca na hora, por cima de tudo">⚡ agora</button>
+        <button class="mini" data-d="${a.id}" data-a="agora" title="um por vez: passa na frente da fila (toca logo depois do que está na tela). Tudo junto: toca na hora">⚡ agora</button>
         ${a.tipo !== 'som' ? `<button class="mini ${a.visivel ? 'on' : ''}" data-d="${a.id}" data-a="fixo" title="deixar fixo na tela">📌</button>` : ''}
         <button class="lixo" data-d="${a.id}" data-a="parar" title="tirar da tela agora (e da fila)">⏹</button>
       </div></div>`).join('')
@@ -1079,7 +1079,7 @@ function simProximo() {
     const e = SIM.fila.shift();
     if (e.roleta) { const r = roletas.find(x => x.id === e.roleta); if (!r) continue; const d = simRoleta(r, e.ganhador, e.quem); SIM.atual = { ...e, fim: Date.now() + d * 1000 }; SIM.timer = setTimeout(simProximo, d * 1000 + 600); simTocou(e.nome, null, e.quem, 'roleta'); break; }
     const it = itens.get(e.item); if (!it) continue;
-    SIM.atual = { ...e, fim: Date.now() + e.seg * 1000 }; simMostrar(it, e.seg); simTocou(e.nome, e.item, e.quem);
+    SIM.atual = { ...e, fim: Date.now() + e.seg * 1000 }; simMostrar(it, e.seg); simTocou(e.nome, e.item, e.quem, e.agora ? 'agora' : '');
     SIM.timer = setTimeout(simProximo, e.seg * 1000 + 600); break;
   }
   simPublicar();
@@ -1111,13 +1111,15 @@ function simComando(c) {
   if (c.acao === 'roleta') {
     const r = roletas.find(x => x.id === (c.extra && c.extra.roleta)); if (!r) return;
     const gan = c.extra && c.extra.ganhador;
-    if ((c.extra && c.extra.agora) || juntos) { simTocou('🎡 ' + r.nome, null, c.quem, 'roleta'); simRoleta(r, gan, c.quem); return simPublicar(); }
-    SIM.fila.push({ id: ++SIM.seq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: c.quem || '', ganhador: gan }); return simProximo();
+    if (juntos) { simTocou('🎡 ' + r.nome, null, c.quem, 'roleta'); simRoleta(r, gan, c.quem); return simPublicar(); }
+    const e = { id: ++SIM.seq, roleta: r.id, nome: '🎡 ' + r.nome, seg: 8, quem: c.quem || '', ganhador: gan };
+    if (c.extra && c.extra.agora) SIM.fila.unshift(e); else SIM.fila.push(e); return simProximo();
   }
   const it = itens.get(c.item_id); if (!it) return;
   if (c.acao === 'parar') { SIM.tela.delete(it.id); SIM.fila = SIM.fila.filter(f => f.item !== it.id); if (SIM.atual && SIM.atual.item === it.id) { SIM.atual = null; simProximo(); } return simPublicar(); }
   const seg = Math.max(1, Number(c.segundos) || it.duracao_seg || 6);
-  if (c.acao === 'agora' || (c.acao === 'pulso' && juntos)) { simMostrar(it, seg); simTocou(it.nome, it.id, c.quem, c.acao === 'agora' ? 'agora' : ''); return simPublicar(); }
+  if ((c.acao === 'agora' || c.acao === 'pulso') && juntos) { simMostrar(it, seg); simTocou(it.nome, it.id, c.quem, c.acao === 'agora' ? 'agora' : ''); return simPublicar(); }
+  if (c.acao === 'agora') { SIM.fila.unshift({ id: ++SIM.seq, item: it.id, nome: it.nome, seg, quem: c.quem || '', agora: true }); return simProximo(); }   // um por vez: ⚡ vai para o começo da fila
   if (c.acao === 'pulso') { SIM.fila.push({ id: ++SIM.seq, item: it.id, nome: it.nome, seg, quem: c.quem || '' }); return simProximo(); }
 }
 
