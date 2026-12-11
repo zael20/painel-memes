@@ -565,6 +565,11 @@
     <p id="rcMsg" class="sub"></p>
     <div class="linha">
       <button id="rcIA" class="pri">🤖 Tirar fundo automático</button>
+      <select id="rcIAModo" class="oculto" title="Qual IA usar no GIF">
+        <option value="pessoa">⚡ rápido: pessoa/personagem</option>
+        <option value="objeto">⚡ rápido: bicho, carro, objeto</option>
+        <option value="detalhe">🐢 detalhado: qualquer coisa (lento)</option>
+      </select>
       <button id="rcCor">🎨 Tirar cor do fundo</button>
       <span class="sub">tolerância</span><input id="rcTol" type="range" min="5" max="120" value="40" style="width:110px">
     </div>
@@ -2225,7 +2230,7 @@ function abrirRecorte(blob, auto) {
     const cv = $('rcCanvas'); cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.clearRect(0, 0, w, h); ctx.drawImage(orig, 0, 0);
     rc = { orig, cv, ctx, hist: [], modo: 'borr', resolve, blob, gif, parar: false, tocando: null };
-    $('rcGifBar').classList.toggle('oculto', !gif); $('rcCorteBar').classList.toggle('oculto', !gif);
+    $('rcGifBar').classList.toggle('oculto', !gif); $('rcCorteBar').classList.toggle('oculto', !gif); $('rcIAModo').classList.toggle('oculto', !gif);
     $('rcParar').classList.add('oculto');
     if (gif) {
       gif.base = gif.quadros.slice(); gif.quadros.forEach(q => q.dur0 = q.dur);
@@ -2314,7 +2319,40 @@ function rcDesfazer() {
 function fecharRecorte(valor) { rcPararAnim(); $('recorte').classList.add('oculto'); const r = rc.resolve; rc = null; r(valor); }
 // ---- IA ----
 let removeBg = null;
-// GIF: modelo pequeno + placa de vídeo (WebGPU) quando tiver; se a placa falhar, volta para o processador
+// GIF rápido: MediaPipe Image Segmenter (modelo de 256 px, milissegundos por quadro, roda no navegador)
+const MP_V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MP_MODELOS = {
+  pessoa: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+  objeto: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/latest/deeplab_v3.tflite'
+};
+const mpSeg = {};
+async function segmentador(tipo) {
+  if (mpSeg[tipo]) return mpSeg[tipo];
+  const { FilesetResolver, ImageSegmenter } = await import(MP_V + '/vision_bundle.mjs');
+  const fs = await FilesetResolver.forVisionTasks(MP_V + '/wasm');
+  const op = d => ({ baseOptions: { modelAssetPath: MP_MODELOS[tipo], delegate: d }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false });
+  // processador (CPU): testado ~3 s para 150 quadros (pessoa) e ~15 s (objeto); a placa de vídeo copia a máscara de volta e fica mais lenta
+  mpSeg[tipo] = await ImageSegmenter.createFromOptions(fs, op('CPU'));
+  return mpSeg[tipo];
+}
+// pessoa: máscara 0 = chance de ser pessoa. objeto (DeepLab): máscara 0 = fundo → usa 1 - fundo
+function segEm(seg, tipo, origCanvas, ctxDestino, w, h) {
+  const r = seg.segment(origCanvas);
+  try {
+    const m = r.confidenceMasks[0], conf = m.getAsFloat32Array(), mw = m.width, mh = m.height;
+    const o = origCanvas.getContext('2d').getImageData(0, 0, w, h), d = o.data;
+    for (let y = 0; y < h; y++) {
+      const my = Math.min(mh - 1, Math.floor(y * mh / h));
+      for (let x = 0; x < w; x++) {
+        let c = conf[my * mw + Math.min(mw - 1, Math.floor(x * mw / w))];
+        if (tipo === 'objeto') c = 1 - c;
+        d[(y * w + x) * 4 + 3] = Math.round(d[(y * w + x) * 4 + 3] * Math.max(0, Math.min(1, c)));
+      }
+    }
+    ctxDestino.clearRect(0, 0, w, h); ctxDestino.putImageData(o, 0, 0);
+  } finally { (r.confidenceMasks || []).forEach(m => m.close()); }
+}
+// GIF detalhado: modelo pequeno + placa de vídeo (WebGPU) quando tiver; se a placa falhar, volta para o processador
 let iaGpuFalhou = false;
 async function iaEm(origCanvas, ctxDestino, w, h, rapido) {
   if (!removeBg) removeBg = (await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')).removeBackground;
@@ -2339,21 +2377,30 @@ async function rodarIA() {
   try {
     if (rcTodos()) {
       rcSalvarHist(); meu.parar = false; $('rcParar').classList.remove('oculto');
-      const g = meu.gif, t0 = Date.now(); let feitos = 0;
+      const g = meu.gif; let feitos = 0;
+      const modo = $('rcIAModo').value, rapido = modo !== 'detalhe';
+      let seg = null;
+      if (rapido) { $('rcMsg').textContent = '⚡ carregando a IA rápida… (só na 1ª vez)'; seg = await segmentador(modo); }
+      const t0 = Date.now();
       for (let k = 0; k < g.quadros.length; k++) {
         if (rc !== meu || meu.parar) break;
         const q = g.quadros[k];
-        await iaEm(q.orig, q.ed.getContext('2d'), g.w, g.h, true); feitos++;
+        if (rapido) { segEm(seg, modo, q.orig, q.ed.getContext('2d', { willReadFrequently: true }), g.w, g.h); if (k % 4 === 3) await new Promise(r => setTimeout(r, 0)); }
+        else await iaEm(q.orig, q.ed.getContext('2d'), g.w, g.h, true);
+        feitos++;
         if (k === g.i) rcMostrarQuadro();
         const resta = Math.round((Date.now() - t0) / feitos * (g.quadros.length - feitos) / 1000);
         $('rcMsg').textContent = `🤖 quadro ${feitos} de ${g.quadros.length}… falta ~${resta} s (pode clicar ⏹ parar)`;
       }
       if (rc !== meu) return;
       rcMostrarQuadro();
-      $('rcMsg').textContent = meu.parar ? `⏹ Parado em ${feitos} de ${g.quadros.length} quadros. Os outros continuam com fundo.` : '✅ Fundo removido em todos os quadros. Veja a animação e corrija com a borracha/restaurar.';
+      const seg2 = ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',');
+      $('rcMsg').textContent = meu.parar ? `⏹ Parado em ${feitos} de ${g.quadros.length} quadros. Os outros continuam com fundo.` : `✅ Fundo removido em ${g.quadros.length} quadros (${seg2} s). Veja a animação e corrija com a borracha/restaurar. Não ficou bom? Troque o tipo da IA ao lado do botão.`;
     } else {
       rcSalvarHist();
-      await iaEm(meu.orig, meu.ctx, meu.cv.width, meu.cv.height);
+      const modo = meu.gif ? $('rcIAModo').value : 'detalhe';
+      if (modo !== 'detalhe') segEm(await segmentador(modo), modo, meu.orig, meu.ctx, meu.cv.width, meu.cv.height);
+      else await iaEm(meu.orig, meu.ctx, meu.cv.width, meu.cv.height, !!meu.gif);
       if (rc !== meu) return;
       $('rcMsg').textContent = '✅ Fundo removido. Se sobrou algo, use a borracha; se apagou demais, use restaurar.';
     }
