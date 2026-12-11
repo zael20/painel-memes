@@ -379,7 +379,7 @@
     <div class="guia">Aqui ficam os arquivos soltos. Envie as imagens e os sons; depois junte na aba <b>🎬 Alertas</b>. Imagens PNG/JPG/WebP têm o fundo tirado automaticamente (você ajusta antes de salvar).</div>
     <div class="card">
       <div id="drop">📤 Arraste aqui imagens, GIFs, vídeos (WebM/MP4) e sons (MP3/OGG/WAV)<br><span class="sub">ou clique para escolher • até 15 MB cada</span></div>
-      <input id="arquivo" type="file" multiple accept="image/*,video/webm,video/mp4,audio/*" class="oculto">
+      <input id="arquivo" type="file" multiple accept="image/*,video/*,audio/*" class="oculto">
       <p id="upMsg" class="sub"></p>
     </div>
     <div class="duas">
@@ -638,6 +638,7 @@
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
+import { abrirVideoFundo } from './video-fundo.js';
 
 const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
@@ -1430,6 +1431,7 @@ function cardArq(it) {
     <div class="linha" style="justify-content:center;margin-top:6px">
       ${it.tipo === 'som' ? `<button class="mini" data-a="ouvir" title="ouvir / parar">${previa && previa.id === it.id ? '⏸' : '▶'}</button>` : ''}
       ${it.tipo === 'imagem' ? `<button class="mini" data-a="recortar" title="recortar fundo">✂️</button>` : ''}
+      ${it.tipo === 'video' ? `<button class="mini" data-a="fundovideo" title="tirar o fundo verde do vídeo">🟩</button>` : ''}
       <button class="lixo" data-a="apagar" title="apagar arquivo">🗑 apagar</button>
     </div></div>`;
 }
@@ -1452,6 +1454,7 @@ for (const g of ['galImg', 'galSom']) {
     if (a === 'ouvir') alternarPrevia(it.id);
     if (a === 'apagar') apagarArquivo(it);
     if (a === 'recortar') recortarExistente(it);
+    if (a === 'fundovideo') fundoVideoExistente(it);
   });
 }
 const drop = $('drop');
@@ -1479,8 +1482,14 @@ async function enviarArquivos(lista) {
   for (const f of lista) {
     const tipo = f.type.startsWith('image/') ? 'imagem' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'som' : null;
     if (!tipo) { toast(`${f.name}: tipo não suportado`); continue; }
-    if (f.size > 15 * 1024 * 1024) { toast(`${f.name}: maior que 15 MB`); continue; }
+    if (f.size > (tipo === 'video' ? 150 : 15) * 1024 * 1024) { toast(`${f.name}: maior que ${tipo === 'video' ? 150 : 15} MB`); continue; }
     let arq = f, tipoArq = f.type, ext = (f.name.split('.').pop() || 'bin').toLowerCase();
+    if (tipo === 'video') {
+      const res = await abrirVideoFundo(f);
+      if (!res) continue;
+      if (res !== 'original') { arq = res; tipoArq = 'video/webm'; ext = 'webm'; }
+      if (arq.size > 15 * 1024 * 1024) { toast(`${f.name}: ${res === 'original' ? 'maior que 15 MB' : 'ficou maior que 15 MB — tente o tamanho pequeno'}`, 7000); continue; }
+    }
     if (/^image\/(png|jpeg|webp|gif)$/.test(f.type)) {
       const res = await abrirRecorte(f, f.type !== 'image/gif');
       if (!res) continue;
@@ -1498,6 +1507,16 @@ async function enviarArquivos(lista) {
   }
   $('upMsg').textContent = '✅ Enviado! Agora vá em 🎬 Alertas para juntar imagem + som.';
   tudo();
+}
+async function fundoVideoExistente(it) {
+  const blob = await fetch(it.url).then(r => r.blob());
+  const res = await abrirVideoFundo(new File([blob], (it.nome || 'video') + '.' + ((it.caminho || '').split('.').pop() || 'mp4'), { type: blob.type || 'video/mp4' }));
+  if (!res || res === 'original') return;
+  if (res.size > 15 * 1024 * 1024) { toast('Ficou maior que 15 MB — tente o tamanho pequeno.', 7000); return; }
+  try {
+    const ass = await subir(res, 'video/webm', 'webm');
+    salvar(it.id, { url: ass.url, caminho: ass.caminho }, false); it.url = ass.url; it.caminho = ass.caminho; tudo(); toast('Fundo do vídeo tirado! 🟩');
+  } catch (e) { toast('Erro: ' + e.message); }
 }
 async function recortarExistente(it) {
   const blob = await fetch(it.url).then(r => r.blob());
@@ -1881,7 +1900,7 @@ const TOUR = [
 ];
 const COMO = [
   { q: 'Enviar imagem, GIF, vídeo ou som', p: ['Abra 📁 Arquivos.', 'Arraste os arquivos para a caixa (ou clique nela e escolha).', 'Até 15 MB cada. Imagem PNG/JPG passa pelo recorte de fundo antes de salvar.'], aba: 'arquivos', alvo: 'drop' },
-  { q: 'Recortar / tirar o fundo de uma imagem', p: ['Ao enviar PNG/JPG, a IA já tira o fundo sozinha.', 'Ajuste com a borracha (apaga) ou restaurar (traz de volta) e clique em usar.', 'Para refazer depois: 📁 Arquivos → ✂️ na imagem.', 'GIF e vídeo não são recortados.'], aba: 'arquivos', alvo: 'galImg' },
+  { q: 'Recortar / tirar o fundo de uma imagem', p: ['Ao enviar PNG/JPG, a IA já tira o fundo sozinha.', 'Ajuste com a borracha (apaga) ou restaurar (traz de volta) e clique em usar.', 'Para refazer depois: 📁 Arquivos → ✂️ na imagem.', 'Vídeo com fundo verde: ao enviar abre o 🟩 tirar fundo (ou 🟩 no vídeo já enviado).'], aba: 'arquivos', alvo: 'galImg' },
   { q: 'Criar um alerta (imagem + som + tempo)', p: ['Abra 🎬 Alertas.', 'Nome curto (ex.: susto1).', 'Clique na imagem/GIF e escolha o som.', 'Deixe "automático" para usar o tempo do áudio + 1 s.', '💾 Salvar alerta. ⚡ testar na live mostra na hora.'], aba: 'alertas', alvo: 'faNome' },
   { q: 'Deixar um alerta só para mim (privado) ou para todos', p: ['🎬 Alertas → no formulário, 👀 Quem vê.', '🔒 só eu e o dono: os outros mods não veem nem disparam.', '👥 todos: qualquer mod vê e dispara (bom para usar no Pix).', 'Só quem criou o alerta (ou o dono) muda isso.'], aba: 'alertas', alvo: 'faVer' },
   { q: 'Vincular/trocar o áudio de um alerta', p: ['🎬 Alertas → ✏️ editar no alerta.', 'Troque o Som na lista (▶ ouvir para conferir).', '💾 Salvar alerta.'], aba: 'alertas', alvo: 'faSom' },
