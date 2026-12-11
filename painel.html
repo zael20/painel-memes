@@ -607,7 +607,7 @@
     <p id="rcMsg" class="sub"></p>
     <div class="linha">
       <button id="rcIA" class="pri">🤖 Tirar fundo automático</button>
-      <select id="rcIAModo" class="oculto" title="Qual IA usar no GIF">
+      <select id="rcIAModo" title="Qual IA usar (se uma não ficar boa, troque e clique de novo)">
         <option value="pessoa">⚡ rápido: pessoa/personagem</option>
         <option value="objeto">⚡ rápido: bicho, carro, objeto</option>
         <option value="detalhe">🐢 detalhado: qualquer coisa (lento)</option>
@@ -2445,7 +2445,7 @@ function abrirRecorte(blob, auto) {
     const cv = $('rcCanvas'); cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.clearRect(0, 0, w, h); ctx.drawImage(orig, 0, 0);
     rc = { orig, cv, ctx, hist: [], modo: 'borr', resolve, blob, gif, parar: false, tocando: null };
-    $('rcGifBar').classList.toggle('oculto', !gif); $('rcCorteBar').classList.toggle('oculto', !gif); $('rcIAModo').classList.toggle('oculto', !gif);
+    $('rcGifBar').classList.toggle('oculto', !gif); $('rcCorteBar').classList.toggle('oculto', !gif); $('rcIAModo').value = gif ? 'pessoa' : 'detalhe';
     $('rcParar').classList.add('oculto');
     if (gif) {
       gif.base = gif.quadros.slice(); gif.quadros.forEach(q => q.dur0 = q.dur);
@@ -2613,11 +2613,16 @@ async function rodarIA() {
       $('rcMsg').textContent = meu.parar ? `⏹ Parado em ${feitos} de ${g.quadros.length} quadros. Os outros continuam com fundo.` : `✅ Fundo removido em ${g.quadros.length} quadros (${seg2} s). Veja a animação e corrija com a borracha/restaurar. Não ficou bom? Troque o tipo da IA ao lado do botão.`;
     } else {
       rcSalvarHist();
-      const modo = meu.gif ? $('rcIAModo').value : 'detalhe';
+      const modo = $('rcIAModo').value;
       if (modo !== 'detalhe') segEm(await segmentador(modo), modo, meu.orig, meu.ctx, meu.cv.width, meu.cv.height);
       else await iaEm(meu.orig, meu.ctx, meu.cv.width, meu.cv.height, !!meu.gif);
       if (rc !== meu) return;
-      $('rcMsg').textContent = '✅ Fundo removido. Se sobrou algo, use a borracha; se apagou demais, use restaurar.';
+      const d = meu.ctx.getImageData(0, 0, meu.cv.width, meu.cv.height).data; let vis = 0;
+      for (let j = 3; j < d.length; j += 4) if (d[j] > 20) vis++;
+      if (vis < d.length / 4 * 0.01) {   // a IA apagou tudo: desfaz e manda trocar o tipo
+        rcDesfazer();
+        $('rcMsg').textContent = '⚠️ Essa IA não achou nada na imagem e apagaria tudo (desfiz). Troque o tipo ao lado do botão 🤖 e tente de novo, ou use 🎨 Tirar cor do fundo.';
+      } else $('rcMsg').textContent = '✅ Fundo removido. Se sobrou algo, use a borracha; se apagou demais, use restaurar. Não ficou bom? Troque o tipo ao lado do botão 🤖.';
     }
   } catch (e) {
     console.error(e);
