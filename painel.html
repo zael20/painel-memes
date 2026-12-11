@@ -554,6 +554,14 @@
       <button id="rcPlay" class="mini">▶️ ver animação</button>
       <label class="sub" title="Desligado: o que você faz vale só para o quadro que está na tela"><input type="checkbox" id="rcTodos" checked> aplicar em todos os quadros</label>
     </div>
+    <div id="rcCorteBar" class="linha oculto" style="margin-top:6px">
+      <span class="sub">✂️ cortar a animação: do quadro</span><input id="rcDe" type="number" min="1" value="1" style="width:64px">
+      <span class="sub">até</span><input id="rcAte" type="number" min="1" value="1" style="width:64px">
+      <span class="sub">usar</span><select id="rcPulo"><option value="1">todos os quadros</option><option value="2">1 a cada 2 (metade)</option><option value="3">1 a cada 3</option><option value="4">1 a cada 4</option></select>
+      <button id="rcCortar" class="mini">aplicar corte</button>
+      <button id="rcDescortar" class="mini">desfazer corte</button>
+      <span class="sub" id="rcCorteInfo"></span>
+    </div>
     <p id="rcMsg" class="sub"></p>
     <div class="linha">
       <button id="rcIA" class="pri">🤖 Tirar fundo automático</button>
@@ -2217,11 +2225,12 @@ function abrirRecorte(blob, auto) {
     const cv = $('rcCanvas'); cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.clearRect(0, 0, w, h); ctx.drawImage(orig, 0, 0);
     rc = { orig, cv, ctx, hist: [], modo: 'borr', resolve, blob, gif, parar: false, tocando: null };
-    $('rcGifBar').classList.toggle('oculto', !gif);
+    $('rcGifBar').classList.toggle('oculto', !gif); $('rcCorteBar').classList.toggle('oculto', !gif);
     $('rcParar').classList.add('oculto');
     if (gif) {
-      $('rcQuadro').max = gif.quadros.length - 1; $('rcQuadro').value = 0; rcTextoQuadro();
-      $('rcMsg').textContent = `🎞️ GIF com ${gif.quadros.length} quadros${gif.total > gif.quadros.length ? ` (usei os ${gif.quadros.length} primeiros de ${gif.total})` : ''}. Fundo liso: 🎨 Tirar cor do fundo (rápido). Pessoa/fundo cheio: 🤖 automático (uns segundos por quadro). Depois corrija com a borracha/restaurar.`;
+      gif.base = gif.quadros.slice(); gif.quadros.forEach(q => q.dur0 = q.dur);
+      $('rcQuadro').max = gif.quadros.length - 1; $('rcQuadro').value = 0; rcTextoQuadro(); rcCorteCampos();
+      $('rcMsg').textContent = `🎞️ GIF com ${gif.quadros.length} quadros${gif.total > gif.quadros.length ? ` (usei os ${gif.quadros.length} primeiros de ${gif.total})` : ''}. Dica: corte antes (✂️ abaixo) — menos quadros = mais rápido. Fundo liso: 🎨 Tirar cor do fundo. Pessoa/fundo cheio: 🤖 automático. Depois corrija com a borracha/restaurar.`;
     } else $('rcMsg').textContent = 'Pinte com a borracha para apagar ou com restaurar para trazer de volta.';
     $('recorte').classList.remove('oculto');
     if (auto && !gif) rodarIA();
@@ -2239,14 +2248,46 @@ function rcIrQuadro(j) {
   g.i = (j + g.quadros.length) % g.quadros.length; rc.orig = g.quadros[g.i].orig;
   rcMostrarQuadro(); $('rcQuadro').value = g.i; rcTextoQuadro();
 }
-function rcPararAnim() { if (!rc || !rc.tocando) return; clearTimeout(rc.tocando); rc.tocando = null; rcMostrarQuadro(); $('rcPlay').textContent = '▶️ ver animação'; }
+function rcPararAnim() { if (!rc || !rc.tocando) return; if (rc.tocando !== 'previa') clearTimeout(rc.tocando); rc.tocando = null; rcMostrarQuadro(); rcTextoQuadro(); $('rcPlay').textContent = '▶️ ver animação'; }
 function rcAnimar() {
   const g = rc.gif; if (rc.tocando) return rcPararAnim();
   rcGuardarQuadro(); let k = g.i;
   $('rcPlay').textContent = '⏸ parar animação';
   const passo = () => { if (!rc || !rc.gif) return; const q = g.quadros[k]; rc.ctx.clearRect(0, 0, g.w, g.h); rc.ctx.drawImage(q.ed, 0, 0); k = (k + 1) % g.quadros.length; rc.tocando = setTimeout(passo, q.dur); };
-  rc.tocando = 1; passo();
+  rc.tocando = 'previa'; passo();
 }
+// ---- GIF: cortar (início/fim) e pular quadros. Os quadros cortados ficam guardados até fechar. ----
+function rcSeg(lista) { return (lista.reduce((s, q) => s + q.dur, 0) / 1000).toFixed(1).replace('.', ','); }
+function rcCorteCampos() {
+  const g = rc.gif, n = g.base.length;
+  $('rcDe').max = n; $('rcAte').max = n;
+  if (!g.corte) { $('rcDe').value = 1; $('rcAte').value = n; $('rcPulo').value = '1'; }
+  $('rcCorteInfo').textContent = `usando ${g.quadros.length} de ${n} quadros • ${rcSeg(g.quadros)} s`;
+}
+function rcCortar(de, ate, pulo) {
+  const g = rc.gif; rcPararAnim(); rcGuardarQuadro();
+  const n = g.base.length; de = Math.max(1, Math.min(n, de | 0)); ate = Math.max(de, Math.min(n, ate | 0)); pulo = Math.max(1, pulo | 0);
+  g.base.forEach(q => q.dur = q.dur0);
+  const nova = [];
+  for (let k = de - 1; k < ate; k += pulo) {
+    const q = g.base[k]; let d = 0;
+    for (let j = k; j < Math.min(k + pulo, ate); j++) d += g.base[j].dur0;   // soma o tempo dos pulados: a animação dura o mesmo
+    q.dur = d; nova.push(q);
+  }
+  g.quadros = nova; g.corte = (de > 1 || ate < n || pulo > 1) ? { de, ate, pulo } : null; g.i = 0;
+  rc.hist = []; rc.orig = nova[0].orig; rcMostrarQuadro();
+  $('rcQuadro').max = nova.length - 1; $('rcQuadro').value = 0; rcTextoQuadro(); rcCorteCampos();
+  $('rcMsg').textContent = g.corte ? `✂️ Agora são ${nova.length} quadros (${rcSeg(nova)} s). Veja a animação.` : 'Animação inteira de volta.';
+}
+$('rcCortar').onclick = () => rcCortar(Number($('rcDe').value), Number($('rcAte').value), Number($('rcPulo').value));
+$('rcDescortar').onclick = () => rcCortar(1, rc.gif.base.length, 1);
+// "do quadro" / "até": ao digitar, mostra esse quadro para achar o ponto do corte
+['rcDe', 'rcAte'].forEach(id => $(id).addEventListener('input', () => {
+  const g = rc && rc.gif; if (!g) return; const k = Number($(id).value) - 1, q = g.base[k]; if (!q) return;
+  rcPararAnim(); rcGuardarQuadro(); rc.ctx.clearRect(0, 0, g.w, g.h); rc.ctx.drawImage(q.ed, 0, 0);
+  rc.tocando = 'previa';   // tela mostrando um quadro de prévia: não salva por cima
+  $('rcQuadroTxt').textContent = `prévia: quadro ${k + 1} de ${g.base.length}`;
+}));
 $('rcAnt').onclick = () => rcIrQuadro(rc.gif.i - 1);
 $('rcProx').onclick = () => rcIrQuadro(rc.gif.i + 1);
 $('rcQuadro').oninput = () => rcIrQuadro(Number($('rcQuadro').value));
@@ -2273,10 +2314,20 @@ function rcDesfazer() {
 function fecharRecorte(valor) { rcPararAnim(); $('recorte').classList.add('oculto'); const r = rc.resolve; rc = null; r(valor); }
 // ---- IA ----
 let removeBg = null;
-async function iaEm(origCanvas, ctxDestino, w, h) {
+// GIF: modelo pequeno + placa de vídeo (WebGPU) quando tiver; se a placa falhar, volta para o processador
+let iaGpuFalhou = false;
+async function iaEm(origCanvas, ctxDestino, w, h, rapido) {
   if (!removeBg) removeBg = (await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')).removeBackground;
   const entrada = await new Promise(r => origCanvas.toBlob(r, 'image/png'));
-  const saida = await removeBg(entrada, { output: { format: 'image/png' } });
+  const base = { output: { format: 'image/png' } };
+  let saida;
+  if (rapido) {
+    const cfg = { ...base, model: 'isnet_quint8' };
+    if (!iaGpuFalhou && 'gpu' in navigator) {
+      try { saida = await removeBg(entrada, { ...cfg, device: 'gpu' }); } catch (e) { console.warn('IA na placa falhou, usando o processador', e); iaGpuFalhou = true; }
+    }
+    if (!saida) saida = await removeBg(entrada, cfg);
+  } else saida = await removeBg(entrada, base);
   const bmp = await createImageBitmap(saida);
   ctxDestino.clearRect(0, 0, w, h); ctxDestino.drawImage(bmp, 0, 0, w, h);
 }
@@ -2292,7 +2343,7 @@ async function rodarIA() {
       for (let k = 0; k < g.quadros.length; k++) {
         if (rc !== meu || meu.parar) break;
         const q = g.quadros[k];
-        await iaEm(q.orig, q.ed.getContext('2d'), g.w, g.h); feitos++;
+        await iaEm(q.orig, q.ed.getContext('2d'), g.w, g.h, true); feitos++;
         if (k === g.i) rcMostrarQuadro();
         const resta = Math.round((Date.now() - t0) / feitos * (g.quadros.length - feitos) / 1000);
         $('rcMsg').textContent = `🤖 quadro ${feitos} de ${g.quadros.length}… falta ~${resta} s (pode clicar ⏹ parar)`;
