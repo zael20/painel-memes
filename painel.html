@@ -1172,10 +1172,14 @@ const palco = $('palco'), mundo = $('mundo');
 let escala = 1;
 function ajustarEscala() { escala = palco.clientWidth / 1920 || escala; mundo.style.transform = `scale(${escala})`; }
 new ResizeObserver(ajustarEscala).observe(palco);
+// 🧲: na live o item fica preso ao rosto (lugar salvo no editor do alerta), não no x/y normal
+function rostoSalvo() { const r = estado.camera && estado.camera.rosto; return r && r.w ? r : null; }
+function posIma(it) { const r = it.ima && rostoSalvo(); return r ? posImagem(r, it.ima) : null; }
 function atualizarElPalco(it) {
   const e = elsPalco.get(it.id); if (!e) return;
-  const s = e.div.style;
-  s.width = it.largura + 'px'; s.left = it.x + 'px'; s.top = it.y + 'px';
+  const s = e.div.style, pi = posIma(it);
+  if (pi) { s.width = pi.w + 'px'; s.left = pi.cx + 'px'; s.top = pi.cy + 'px'; }
+  else { s.width = it.largura + 'px'; s.left = it.x + 'px'; s.top = it.y + 'px'; }
   s.transform = `translate(-50%,-50%) rotate(${it.rotacao}deg)`;
   s.opacity = it.opacidade ?? 1; s.zIndex = 10 + (it.camada || 0);
   e.div.classList.toggle('escondido', !noAr(it));
@@ -1289,7 +1293,7 @@ mundo.addEventListener('pointerdown', ev => {
   const div = ev.target.closest('.pi'); if (!div) { selecionar(null); return; }
   const it = itens.get(div.dataset.id); if (!it) return;
   selecionar(it.id); div.setPointerCapture(ev.pointerId);
-  drag = { id: it.id, modo: ev.target.classList.contains('alca') ? 'tam' : 'mover', sx: ev.clientX, sy: ev.clientY, x: it.x, y: it.y, l: it.largura };
+  drag = { id: it.id, modo: ev.target.classList.contains('alca') ? 'tam' : 'mover', sx: ev.clientX, sy: ev.clientY, x: it.x, y: it.y, l: it.largura, ima: posIma(it) };
   arrastando = it.id; ev.preventDefault();
 });
 mundo.addEventListener('pointermove', ev => {
@@ -1300,6 +1304,13 @@ mundo.addEventListener('pointermove', ev => {
     if (drag.modo === 'mover') { r.x = Math.round(drag.x + dx); r.y = Math.round(drag.y + dy); } else r.tamanho = Math.max(200, Math.min(1080, Math.round(drag.l + dx * 2)));
     renderRolPalco(); return;
   }
+  if (drag.ima) {   // 🧲: arrastar muda a distância/tamanho em relação ao rosto
+    const r = rostoSalvo(), p = drag.ima, it = itens.get(drag.id); if (!r || !it) return;
+    const n = { ...it.ima };
+    if (drag.modo === 'mover') { n.ox = +((p.cx + dx - r.x - r.w / 2) / r.w).toFixed(2); n.oy = +((p.cy + dy - r.y - r.h / 2) / r.w).toFixed(2); }
+    else n.tam = +Math.max(0.1, Math.min(10, (p.w + dx * 2) / r.w)).toFixed(2);
+    salvar(drag.id, { ima: n }); return;
+  }
   if (drag.modo === 'mover') salvar(drag.id, { x: Math.round(drag.x + dx), y: Math.round(drag.y + dy) });
   else { salvar(drag.id, { largura: Math.max(20, Math.round(drag.l + dx * 2)) }); valoresAjuste(); }
 });
@@ -1308,7 +1319,9 @@ mundo.addEventListener('pointerup', soltar); mundo.addEventListener('pointercanc
 palco.addEventListener('wheel', ev => {
   const rr = rolSel(); if (rr && ev.target.closest('.pr')) { ev.preventDefault(); if (!ehDono()) return; rr.tamanho = Math.max(200, Math.min(1080, Math.round((rr.tamanho || 600) * (ev.deltaY < 0 ? 1.06 : 0.94)))); renderRolPalco(); rolSalvarPos(rr); return; }
   const it = itens.get(selId); if (!it || !ev.target.closest('.pi')) return;
-  ev.preventDefault(); salvar(it.id, { largura: Math.max(20, Math.round(it.largura * (ev.deltaY < 0 ? 1.06 : 0.94))) }); valoresAjuste();
+  ev.preventDefault();
+  if (posIma(it)) { salvar(it.id, { ima: { ...it.ima, tam: +Math.max(0.1, Math.min(10, it.ima.tam * (ev.deltaY < 0 ? 1.06 : 0.94))).toFixed(2) } }); return; }
+  salvar(it.id, { largura: Math.max(20, Math.round(it.largura * (ev.deltaY < 0 ? 1.06 : 0.94))) }); valoresAjuste();
 }, { passive: false });
 function selecionar(id) { selId = id; palco.classList.toggle('editando', !!id); renderPalco(); renderAjustes(); }
 // "no ar" = o overlay do OBS diz que está na tela; sem overlay aberto, usa os 📌 fixos da cena
