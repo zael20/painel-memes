@@ -1,6 +1,6 @@
 // 🟩 Tirar fundo verde (ou de outra cor) de vídeo, direto no navegador.
 // Usa ffmpeg.wasm (@ffmpeg/ffmpeg 0.12.15 em vendor/ffmpeg, MIT; núcleo @ffmpeg/core 0.12.10 do jsdelivr, ~32 MB, fica no cache).
-// Lê MP4 (inclusive HEVC/H.265, que o Chrome muitas vezes não abre), WebM, MOV… e gera WebM VP8 com transparência (o VP9 do ffmpeg.wasm derruba a aba).
+// Lê MP4 (inclusive HEVC/H.265, que o Chrome muitas vezes não abre), WebM, MOV… e gera WebM VP8 com transparência e áudio Vorbis (VP9 e Opus do ffmpeg.wasm derrubam a aba).
 import { FFmpeg } from './vendor/ffmpeg/index.js';
 
 const CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
@@ -97,7 +97,7 @@ export async function abrirVideoFundo(arquivo) {
   const $ = id => box.querySelector('#' + id);
   const msg = t => { $('vfMsg').textContent = t; };
   const bar = p => { $('vfBar').style.width = Math.max(0, Math.min(100, p * 100)) + '%'; };
-  let ocupado = false, w = 0, h = 0, dur = 0, urls = [];
+  let ocupado = false, w = 0, h = 0, dur = 0, temAudio = false, urls = [];
   const limpar = () => { if (box._prog && ff) ff.off('progress', box._prog); urls.forEach(u => URL.revokeObjectURL(u)); box.remove(); };
   const opcoes = () => ({ cor: $('vfCor').value, forca: $('vfForca').value, borda: $('vfBorda').value, spill: $('vfSpill').checked, marca: $('vfMarca').checked,
     ce: Number($('vfCE').value) || 0, cd: Number($('vfCD').value) || 0, larg: Number($('vfLarg').value), volta: $('vfVolta').checked, pausa: Math.max(0, Number($('vfPausa').value) || 0) });
@@ -141,7 +141,7 @@ export async function abrirVideoFundo(arquivo) {
     };
     $('vfOk').onclick = async () => {
       if (ocupado) return; ocupado = true; botoes(false);
-      const o = opcoes(), enc = ['-c:v', 'libvpx', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-crf', '10', '-deadline', 'realtime', '-cpu-used', '8', '-auto-alt-ref', '0', '-an'];
+      const o = opcoes(), enc = ['-c:v', 'libvpx', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-crf', '10', '-deadline', 'realtime', '-cpu-used', '8', '-auto-alt-ref', '0', ...(temAudio ? ['-c:a', 'libvorbis', '-b:a', '128k', '-ar', '48000', '-ac', '2'] : ['-an'])];
       try {
         const partes = o.volta ? 2 : 1; let parte = 0;
         const prog = ({ progress }) => bar((parte + Math.max(0, Math.min(1, progress))) / partes);
@@ -151,7 +151,7 @@ export async function abrirVideoFundo(arquivo) {
         let saida = 'a.webm';
         if (o.volta) {
           parte = 1; msg('⏳ montando a volta ao contrário…');
-          await rodar(f, ['-c:v', 'libvpx', '-i', 'a.webm', '-vf', `reverse${o.pausa ? `,tpad=start_mode=clone:start_duration=${o.pausa}` : ''},format=yuva420p`, ...enc, '-y', 'b.webm']);
+          await rodar(f, ['-c:v', 'libvpx', '-i', 'a.webm', ...(temAudio ? ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v', '-map', '1:a', '-shortest'] : []), '-vf', `reverse${o.pausa ? `,tpad=start_mode=clone:start_duration=${o.pausa}` : ''},format=yuva420p`, ...enc, '-y', 'b.webm']);
           await f.writeFile('l.txt', new TextEncoder().encode("file 'a.webm'\nfile 'b.webm'\n"));
           await rodar(f, ['-f', 'concat', '-safe', '0', '-i', 'l.txt', '-c', 'copy', '-y', 'ab.webm']);
           saida = 'ab.webm';
@@ -173,6 +173,7 @@ export async function abrirVideoFundo(arquivo) {
         await f.writeFile('in', new Uint8Array(await arquivo.arrayBuffer()));
         await rodar(f, ['-i', 'in', '-frames:v', '1', '-y', 'o.png']);
         const L = logs.join('\n');
+        temAudio = /Stream #\S+.*Audio:/.test(L);
         const md = L.match(/Duration:\s*(\d+):(\d+):([\d.]+)/); if (md) dur = (+md[1]) * 3600 + (+md[2]) * 60 + parseFloat(md[3]);
         const ms = L.match(/Video:.*?\b(\d{2,5})x(\d{2,5})\b/); if (ms) { w = +ms[1]; h = +ms[2]; }
         if (!w) throw new Error('não consegui abrir esse vídeo');

@@ -851,7 +851,7 @@ const sons = () => [...itens.values()].filter(i => i.tipo === 'som').sort(maisNo
 const donoAlerta = it => it.alerta_por || it.criado_por || '';
 const possoVer = it => !it.privado || ehDono() || donoAlerta(it) === meuNome;
 const possoMudarVer = it => !it || !it.alerta || ehDono() || donoAlerta(it) === meuNome;
-const alertas = () => [...itens.values()].filter(i => i.alerta && possoVer(i)).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+const alertas = () => [...itens.values()].filter(i => i.alerta && possoVer(i)).sort(maisNovo);
 const ehGif = it => /\.gif($|\?)/i.test(it.url);
 
 async function carregarTudo() {
@@ -1633,7 +1633,7 @@ $('listaAlertas').onclick = ev => {
     $('faVer').value = it.privado ? 'privado' : 'todos'; $('faVer').disabled = !possoMudarVer(it);
     const tx = it.texto || {}; $('faTxt').value = tx.t || ''; $('faTxtCor').value = tx.cor || '#ffffff'; $('faTxtTam').value = tx.tam || 56; $('faTxtPos').value = tx.pos || 'baixo';
     $('faIma').checked = !!it.ima; imaCfg = it.ima ? { ox: +it.ima.ox || 0, oy: +it.ima.oy || 0, tam: +it.ima.tam || 1.4 } : { ox: 0, oy: -0.85, tam: 1.4 }; imaForm();
-    $('faVol').value = (it.tipo === 'som' ? it.volume : itens.get(it.som_id)?.volume) ?? 1; $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
+    $('faVol').value = (it.tipo === 'som' ? it.volume : (itens.get(it.som_id)?.volume ?? it.volume)) ?? 1;   // vídeo sem som vinculado: volume é do próprio vídeo $('faVolV').textContent = Math.round($('faVol').value * 100) + '%';
     renderFormAlerta(); $('faSom').value = it.tipo === 'som' ? id : (it.som_id || '');
     $('faTitulo').textContent = '✏️ Editando: ' + it.nome; $('faCancelar').classList.remove('oculto'); $('faAuto').checked = false; tempoAuto();
     $('formAlerta').scrollIntoView({ behavior: 'smooth' });
