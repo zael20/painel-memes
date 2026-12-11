@@ -177,7 +177,7 @@ async function imaLigar() {
     const v = IMA.video || (IMA.video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, autoplay: true }));
     v.srcObject = c.stream; await v.play().catch(() => {});
     const det = await carregarIA();
-    IMA.rast = rastrear(v, det, r => { IMA.rosto = r; if (r) IMA.ultimoRosto = r; imaAtualizarTodos(); }, () => !!camCena().espelho);
+    IMA.rast = rastrear(v, det, r => { IMA.rosto = r; if (r) IMA.ultimoRosto = r; imaAtualizarTodos(); imaMandarRosto(); }, () => !!camCena().espelho);
   } catch (err) {
     IMA.erro = err.name === 'NotReadableError' ? 'câmera em uso pelo OBS: use a "OBS Virtual Camera" ou outra câmera'
       : err.name === 'NotAllowedError' ? 'sem permissão de câmera: abra o OBS com --enable-media-stream'
@@ -186,6 +186,14 @@ async function imaLigar() {
     imaAtualizarTodos();
   } finally { IMA.abrindo = false; imaStatus(); }
 }
+// painel pediu para ver o rosto (ajustar o 🧲 em cima da live): manda o retângulo do rosto (em px da tela 1920x1080) ~6x por segundo
+let imaUltEnvio = 0;
+function imaMandarRosto() {
+  if (Date.now() > (IMA.verAte || 0) || Date.now() - imaUltEnvio < 160) return;
+  imaUltEnvio = Date.now();
+  const r = IMA.rosto ? imaRostoPx() : null;
+  avisar('ima_rosto', { r: r && { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) } });
+}
 function imaDesligar(manterErro = false) {
   if (IMA.rast) IMA.rast.parar(); IMA.rast = null;
   if (IMA.stream) IMA.stream.getTracks().forEach(t => t.stop()); IMA.stream = null; IMA.rosto = null;
@@ -193,7 +201,7 @@ function imaDesligar(manterErro = false) {
 }
 setInterval(() => {
   if (!IMA.stream) return;
-  const precisa = [...els.keys()].some(id => itens.get(id)?.ima);
+  const precisa = [...els.keys()].some(id => itens.get(id)?.ima) || Date.now() < (IMA.verAte || 0);
   if (precisa) { IMA.usado = Date.now(); imaStatus(); }
   else if (Date.now() - IMA.usado > 20000) { imaDesligar(); imaStatus(); }   // 20 s sem ímã na tela: solta a câmera
 }, 2000);
@@ -321,6 +329,7 @@ function publicarFila() {
 }
 let pubTimer = null;
 const publicarLogo = () => { clearTimeout(pubTimer); pubTimer = setTimeout(publicarFila, 250); };
+canalFila.on('broadcast', { event: 'ima_ver' }, () => { IMA.verAte = Date.now() + 45000; IMA.usado = Date.now(); if (IMA.erro) IMA.erroEm = 0; imaLigar(); imaStatus(); });
 canalFila.on('broadcast', { event: 'pedir' }, () => publicarFila())
   .subscribe(st => { filaPronta = st === 'SUBSCRIBED'; if (filaPronta) publicarFila(); });
 setInterval(publicarFila, 3000);
