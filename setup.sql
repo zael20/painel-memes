@@ -1703,6 +1703,25 @@ begin
   return 'alerta';
 end $$;
 
+
+-- ---------- patch15: aviso para uma pessoa ver ao abrir o painel ----------
+alter table public.meme_mods add column if not exists aviso text;
+create or replace function public.meme_eu(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin return json_build_object('nome', m.nome, 'papel', m.papel, 'rotulo', coalesce(m.rotulo, m.papel), 'tour', m.tour_em is not null, 'aviso', m.aviso); end $$;
+create or replace function public.meme_aviso_ok(p_token text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin update public.meme_mods set aviso = null where id = m.id; perform public.meme__log(m.nome, 'leu o aviso', null); end $$;
+create or replace function public.meme_aviso_set(p_token text, p_nome text, p_texto text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono manda aviso'; end if;
+  update public.meme_mods set aviso = nullif(trim(p_texto), '') where nome = p_nome;
+end $$;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
