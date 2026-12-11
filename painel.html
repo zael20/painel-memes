@@ -845,8 +845,9 @@ let cenas = [], presets = [], gatilhos = [], regras = [], mods = [], roletas = [
 let estado = { cena_ativa: null };
 let selId = null, arrastando = null, ultimoLog = 0, editandoId = null;
 const pendentes = new Map(), timers = new Map(), elsPalco = new Map();
-const imagens = () => [...itens.values()].filter(i => i.tipo !== 'som');
-const sons = () => [...itens.values()].filter(i => i.tipo === 'som');
+const maisNovo = (a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || ''));   // o que foi enviado por último vem primeiro
+const imagens = () => [...itens.values()].filter(i => i.tipo !== 'som').sort(maisNovo);
+const sons = () => [...itens.values()].filter(i => i.tipo === 'som').sort(maisNovo);
 const donoAlerta = it => it.alerta_por || it.criado_por || '';
 const possoVer = it => !it.privado || ehDono() || donoAlerta(it) === meuNome;
 const possoMudarVer = it => !it || !it.alerta || ehDono() || donoAlerta(it) === meuNome;
