@@ -1898,6 +1898,38 @@ grant execute on function public.meme_login_salas(text, text) to anon, authentic
 grant execute on function public.meme_dono_sala(text) to anon, authenticated;
 select 'patch20b ok' as ok;
 
+-- ---------- patch20 C: funções rodam como meme_exec (RLS por sala) ----------
+-- ---------- patch20 C: cada função só enxerga a sala da vez ----------
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'meme_exec') then create role meme_exec nologin; end if;
+end $$;
+grant meme_exec to postgres;
+grant usage on schema public, extensions to meme_exec;
+grant create on schema public to meme_exec;
+grant select on public.meme_salas to meme_exec;
+drop policy if exists "exec" on public.meme_salas;
+create policy "exec" on public.meme_salas for select to meme_exec using (true);
+
+do $$ declare t text; begin
+  foreach t in array array['meme_mods','meme_sessoes','meme_cenas','meme_estado','meme_itens','meme_presets','meme_gatilhos','meme_regras',
+                           'meme_comandos','meme_log','meme_segredo','meme_twitch','meme_twitch_conta','meme_roletas','meme_twitch_msgs'] loop
+    execute format('grant select, insert, update, delete on public.%I to meme_exec', t);
+    execute format('drop policy if exists "sala" on public.%I', t);
+    execute format('create policy "sala" on public.%I for all to meme_exec using (sala = public.meme__sala()) with check (sala = public.meme__sala())', t);
+  end loop;
+end $$;
+grant usage, select on all sequences in schema public to meme_exec;
+grant execute on function extensions.digest(text, text), extensions.crypt(text, text), extensions.gen_salt(text), extensions.gen_random_bytes(integer) to meme_exec;
+
+-- todas as funções meme_* passam a rodar como meme_exec (menos as 2 que procuram a sala pelo código)
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'meme%' and p.proname not in ('meme_login_salas', 'meme_dono_sala', 'meme__sala') loop
+    execute format('alter function %s owner to meme_exec', f);
+  end loop;
+end $$;
+select 'patch20c ok' as ok, (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and pg_get_userbyid(p.proowner) = 'meme_exec') as funcoes_meme_exec;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
