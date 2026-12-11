@@ -121,7 +121,11 @@ function criarElemento(it) {
   div.appendChild(midia);
   const txt = document.createElement('div'); txt.className = 'txt'; div.appendChild(txt);
   document.body.appendChild(div);
-  if (!primeiraCarga && it.som_id && itens.get(it.som_id)) { tocar(itens.get(it.som_id)); avisar('tocou', { id: it.som_id, alerta: it.id }); }   // som vinculado
+  if (!primeiraCarga && it.som_id && itens.get(it.som_id)) {   // som vinculado: para junto com a imagem quando o tempo do alerta acaba
+    const a = tocar(itens.get(it.som_id)), fim = pulsos.get(it.id);
+    if (fim) cortarAudio(a, it.som_id, Math.max(0.5, (fim - Date.now()) / 1000));
+    avisar('tocou', { id: it.som_id, alerta: it.id });
+  }
   return { div, midia, txt, url: it.url, tipo: it.tipo, animSig: '', anim: null };
 }
 function aplicarTexto(e, it) {
