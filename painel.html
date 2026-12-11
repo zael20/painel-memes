@@ -1694,8 +1694,10 @@ $('imaLive').onclick = () => imaLiveOn ? imaPararLive() : imaLigarLive();
     if (arr.tam) { const w = Math.max(0.03, Math.min(0.6, arr.r.w + dx)); imaRostoManual = { ...arr.r, w, h: w * T.width / T.height * 1.25 }; }
     else imaRostoManual = { ...arr.r, x: Math.max(0, Math.min(1 - arr.r.w, arr.r.x + dx)), y: Math.max(0, Math.min(1 - arr.r.h, arr.r.y + dy)) };
     imaDesenhar();
+    clearTimeout(box.salvar); box.salvar = setTimeout(imaSalvarRosto, 1500);   // salva sozinho quando para de mexer
   });
-  box.addEventListener('pointerup', () => { if (arr) imaSalvarRosto(); arr = null; });
+  const fim = () => { if (arr) { clearTimeout(box.salvar); box.salvar = setTimeout(imaSalvarRosto, 400); } arr = null; };
+  box.addEventListener('pointerup', fim); box.addEventListener('lostpointercapture', fim);
 })();
 // o quadrado laranja vira o "lugar padrão do rosto": a live usa ele enquanto o OBS não acha o rosto sozinho
 function imaManualDoBanco() {
