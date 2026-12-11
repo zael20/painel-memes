@@ -95,6 +95,9 @@
   #imaTela iframe.liveTw { z-index:0; pointer-events:auto; }   /* clicar no play / aviso de público */ #imaRosto, #imaImg, #imaAviso { z-index:2; }
   #imaRosto { position:absolute; border:2px dashed #3ddc84; border-radius:40% 40% 45% 45%; pointer-events:none; }
   #imaRosto.exemplo { background:rgba(255,220,180,.25); border-style:solid; }
+  #imaRosto.manual { pointer-events:auto; cursor:move; border-color:#ffb020; background:rgba(255,176,32,.15); }
+  #imaRosto .alca { display:none; position:absolute; right:-8px; bottom:-8px; width:16px; height:16px; border-radius:50%; background:#ffb020; cursor:nwse-resize; }
+  #imaRosto.manual .alca { display:block; }
   #imaImg { position:absolute; transform:translate(-50%,-50%); cursor:move; }
   #imaImg img, #imaImg video { width:100%; display:block; pointer-events:none; }
   #imaAviso { position:absolute; left:8px; bottom:6px; font-size:12px; color:#ffb020; text-shadow:0 1px 2px #000; pointer-events:none; }
@@ -315,7 +318,7 @@
         <span>🧲 Seguir rosto</span><div>
           <label><input type="checkbox" id="faIma"> a imagem gruda no rosto de quem está na câmera (peruca, chapéu, óculos, balãozinho do lado…)</label>
           <div id="faImaBox" class="oculto" style="margin-top:8px">
-            <div id="imaTela"><video id="imaVid" muted playsinline autoplay></video><div id="imaRosto"></div><div id="imaImg"></div><div id="imaAviso"></div></div>
+            <div id="imaTela"><video id="imaVid" muted playsinline autoplay></video><div id="imaRosto"><div class="alca"></div></div><div id="imaImg"></div><div id="imaAviso"></div></div>
             <div class="linha" style="margin-top:6px">
               <button class="mini" data-ima="0,-0.85,1.4">🎩 na cabeça</button><button class="mini" data-ima="0,-0.05,1.1">🕶 no rosto</button><button class="mini" data-ima="0,0.8,1">👄 no queixo</button>
               <button class="mini" data-ima="1.5,-0.2,1">➡️ do lado direito</button><button class="mini" data-ima="-1.5,-0.2,1">⬅️ do lado esquerdo</button>
@@ -1587,17 +1590,21 @@ var imaCamOn = null;           // { stream, rast }
 var ROSTO_EXEMPLO = { x: 0.43, y: 0.36, w: 0.14, h: 0.3 };
 var imaLiveOn = null;          // { timer, visto } : rosto vem do overlay do OBS (em px de 1920x1080)
 var imaRostoLive = null;
+var imaRostoManual = { ...{ x: 0.43, y: 0.3, w: 0.12, h: 0.24 } };   // na live sem rosto do OBS: você marca onde está o rosto
 function imaRostoPx() {
   const T = $('imaTela'), W = T.clientWidth, H = T.clientHeight;
-  const r = imaLiveOn ? imaRostoLive : imaCamOn ? imaRostoN : ROSTO_EXEMPLO;
+  const r = imaLiveOn ? (imaRostoLive || imaRostoManual) : imaCamOn ? imaRostoN : ROSTO_EXEMPLO;
   return r ? { x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H } : null;
 }
 function imaDesenhar() {
   if ($('faImaBox').classList.contains('oculto')) return;
   const r = imaRostoPx(), box = $('imaRosto'), img = $('imaImg');
+  const manual = !!imaLiveOn && !imaRostoLive;
   box.classList.toggle('exemplo', !imaCamOn && !imaLiveOn);
-  if (!r) { box.style.display = img.style.display = 'none'; $('imaAviso').textContent = imaLiveOn ? 'esperando o OBS achar o rosto…' : 'procurando rosto…'; return; }
-  $('imaAviso').textContent = imaLiveOn ? 'quadrado verde = rosto agora no OBS (o vídeo da Twitch chega uns segundos atrasado)' : imaCamOn ? '' : 'rosto de exemplo (ligue a câmera para testar de verdade)';
+  box.classList.toggle('manual', manual);
+  if (!r) { box.style.display = img.style.display = 'none'; $('imaAviso').textContent = 'procurando rosto…'; return; }
+  $('imaAviso').textContent = manual ? 'arraste o quadrado laranja para cima do rosto (bolinha = tamanho) e depois posicione a imagem'
+    : imaLiveOn ? 'quadrado verde = rosto achado pelo OBS (o vídeo da Twitch chega uns segundos atrasado)' : imaCamOn ? '' : 'rosto de exemplo (ligue a câmera para testar de verdade)';
   Object.assign(box.style, { display: 'block', left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
   const p = posImagem(r, imaCfg);
   Object.assign(img.style, { display: 'block', left: p.cx + 'px', top: p.cy + 'px', width: p.w + 'px' });
@@ -1657,7 +1664,7 @@ function imaLigarLive() {
 function imaStatusLive() {
   if (!imaLiveOn) return;
   if (!overlayAberto()) $('imaSt').textContent = '⚠️ o overlay do OBS está fechado: sem ele não dá para achar o rosto na live';
-  else if (!imaLiveOn.visto && Date.now() - imaLiveOn.pedidoEm > 8000 && !imaLiveOn.erro) $('imaSt').textContent = '⏳ o OBS ainda não respondeu (se acabou de atualizar o painel, o overlay recarrega sozinho em até 1 min)';
+  else if (!imaLiveOn.visto && Date.now() - imaLiveOn.pedidoEm > 8000 && !imaLiveOn.erro) $('imaSt').textContent = '📺 live • marque o rosto na mão (quadrado laranja) — o OBS ainda não acha o rosto sozinho';
 }
 canalFila.on('broadcast', { event: 'ima_rosto' }, ({ payload: p }) => {
   if (!imaLiveOn) return;
@@ -1667,6 +1674,22 @@ canalFila.on('broadcast', { event: 'ima_rosto' }, ({ payload: p }) => {
   imaDesenhar();
 });
 $('imaLive').onclick = () => imaLiveOn ? imaPararLive() : imaLigarLive();
+(() => {   // quadrado do rosto marcado na mão (só na live, enquanto o OBS não acha o rosto)
+  let arr = null; const box = $('imaRosto');
+  box.addEventListener('pointerdown', e => {
+    if (!box.classList.contains('manual')) return;
+    arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, r: { ...imaRostoManual } };
+    box.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
+  });
+  box.addEventListener('pointermove', e => {
+    if (!arr) return; const T = $('imaTela').getBoundingClientRect();
+    const dx = (e.clientX - arr.sx) / T.width, dy = (e.clientY - arr.sy) / T.height;
+    if (arr.tam) { const w = Math.max(0.03, Math.min(0.6, arr.r.w + dx)); imaRostoManual = { ...arr.r, w, h: w * T.width / T.height * 1.25 }; }
+    else imaRostoManual = { ...arr.r, x: Math.max(0, Math.min(1 - arr.r.w, arr.r.x + dx)), y: Math.max(0, Math.min(1 - arr.r.h, arr.r.y + dy)) };
+    imaDesenhar();
+  });
+  box.addEventListener('pointerup', () => arr = null);
+})();
 $('imaCam').onclick = async () => {
   imaPararLive();
   if (imaCamOn) return imaPararCam();
@@ -1719,7 +1742,7 @@ $('camSalvar').onclick = async () => {
   estado.camera = { ...c }; camCfg = null; $('camSalvar').textContent = '💾 salvar câmera'; toast('✅ Câmera salva: o overlay já usa a nova posição');
 };
 canalFila.on('broadcast', { event: 'ima_status' }, ({ payload: p }) => {
-  if (imaLiveOn && p.erro) { imaLiveOn.erro = true; $('imaSt').textContent = '❌ OBS: ' + p.erro; }
+  if (imaLiveOn && p.erro) { imaLiveOn.erro = true; $('imaSt').textContent = '📺 live • marque o rosto na mão (quadrado laranja). Para seguir sozinho na live, o OBS precisa: ' + p.erro; }
   $('camObs').innerHTML = `No OBS: ${p.erro ? '❌ ' + esc(p.erro) : `câmera <b>${esc(p.cam || '?')}</b> • ${p.rosto ? 'rosto ACHADO ✅' : 'procurando rosto…'} • ${p.fps || 0} quadros/s`}`
     + (p.lista && p.lista.length ? `<br><span class="sub">câmeras que o OBS enxerga: ${p.lista.map(esc).join(' • ')}</span>` : '');
 });
