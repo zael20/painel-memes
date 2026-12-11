@@ -35,12 +35,14 @@
 <body>
 <div id="status">conectando…</div>
 <script src="config.js"></script>
+<script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
 
 const CFG = window.MEMES_CFG;
-const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: CFG.CAB } });
+CFG.prenderSala(sb);
 const TESTE = new URLSearchParams(location.search).has('teste');
 if (TESTE) document.body.classList.add('teste');
 const statusEl = document.getElementById('status');
@@ -370,7 +372,7 @@ async function checarVersao() {
 }
 checarVersao(); setInterval(checarVersao, 60000);
 // a fila é mostrada no painel por "broadcast" (não grava nada no banco)
-const canalFila = sb.channel('memes-fila');
+const canalFila = sb.channel(CFG.CANAL_FILA);
 let filaPronta = false;
 function publicarFila() {
   if (TESTE) setStatus(`fila: ${atual ? '▶ ' + atual.nome : '—'} ${fila.length ? '| esperando: ' + fila.map(f => f.nome).join(', ') : ''}`);
@@ -491,7 +493,7 @@ function girarRoleta(r, quem, ganhadorServ = null) {
   return Math.ceil((durMs + 4500) / 1000);
 }
 async function carregarRoletas() {
-  const r = await sb.from('meme_roletas').select('*');
+  const r = await sb.from('meme_roletas').select('*').eq('sala', CFG.SALA);
   if (!r.error) { roletas.clear(); r.data.forEach(x => roletas.set(x.id, x)); }
 }
 
@@ -509,9 +511,9 @@ function montarGatilhos() {
 
 async function recarregar() {
   const [r1, r2, r3] = await Promise.all([
-    sb.from('meme_itens').select('*'),
-    sb.from('meme_estado').select('*').eq('id', 1).maybeSingle(),
-    sb.from('meme_gatilhos').select('*')
+    sb.from('meme_itens').select('*').eq('sala', CFG.SALA),
+    sb.from('meme_estado').select('*').eq('sala', CFG.SALA).eq('id', 1).maybeSingle(),
+    sb.from('meme_gatilhos').select('*').eq('sala', CFG.SALA)
   ]);
   if (r1.error || r2.error || r3.error) {
     setStatus('erro ao ler: ' + (r1.error || r2.error || r3.error).message);
@@ -540,7 +542,7 @@ sb.channel('overlay')
     }
   })
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => {
-    sb.from('meme_gatilhos').select('*').then(r => { if (!r.error) { gatilhos = r.data; montarGatilhos(); } });
+    sb.from('meme_gatilhos').select('*').eq('sala', CFG.SALA).then(r => { if (!r.error) { gatilhos = r.data; montarGatilhos(); } });
   })
   .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => comando(p.new))
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_roletas' }, () => carregarRoletas())
@@ -631,10 +633,10 @@ function twConectar() {
   s.onclose = () => { twSock = null; twTimer = setTimeout(twConectar, 5000); };
 }
 async function twCarregar() {
-  const r = await sb.from('meme_twitch').select('*').eq('id', 1).maybeSingle();
+  const r = await sb.from('meme_twitch').select('*').eq('sala', CFG.SALA).eq('id', 1).maybeSingle();
   if (r.error || !r.data) return;
   tw = r.data;
-  const rr = await sb.from('meme_regras').select('*');
+  const rr = await sb.from('meme_regras').select('*').eq('sala', CFG.SALA);
   if (!rr.error) regrasBits = rr.data;
   const sig = [tw.ativo, tw.canal].join('|');
   if (sig !== twSig) { twSig = sig; twConectar(); }

@@ -27,16 +27,18 @@
 </div>
 <div class="grade" id="g"><p class="sub">carregando…</p></div>
 <script src="config.js"></script>
+<script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const C = window.MEMES_CFG;
-const sb = createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
+const sb = createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: C.CAB } });
+C.prenderSala(sb);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slug = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 async function carregar() {
   const [r1, r2] = await Promise.all([
-    sb.from('meme_itens').select('nome,tipo,url,bits').not('bits', 'is', null).order('bits'),
-    sb.from('meme_roletas').select('nome,itens,bits').not('bits', 'is', null).order('bits')
+    sb.from('meme_itens').select('nome,tipo,url,bits').eq('sala', C.SALA).not('bits', 'is', null).order('bits'),
+    sb.from('meme_roletas').select('nome,itens,bits').eq('sala', C.SALA).not('bits', 'is', null).order('bits')
   ]);
   const error = r1.error;
   const data = [...(r1.data || []), ...(r2.error ? [] : r2.data.map(r => ({ nome: r.nome, tipo: 'roleta', bits: r.bits, itens: r.itens })))].sort((a, b) => a.bits - b.bits);

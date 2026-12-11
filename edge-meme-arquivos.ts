@@ -9,7 +9,7 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sala",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) =>
@@ -23,7 +23,9 @@ Deno.serve(async (req) => {
   let corpo: any;
   try { corpo = await req.json(); } catch { return json({ erro: "json inválido" }, 400); }
   const { token, acao } = corpo ?? {};
-  const anon = createClient(URL_SB, ANON, { auth: { persistSession: false } });
+  // sala (painel) de quem chamou: vai junto para o banco conferir o token na sala certa
+  const sala = String(req.headers.get("x-sala") || "principal").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30) || "principal";
+  const anon = createClient(URL_SB, ANON, { auth: { persistSession: false }, global: { headers: { "x-sala": sala } } });
   const adm = createClient(URL_SB, SERVICE, { auth: { persistSession: false } });
 
   // valida o mod
@@ -34,7 +36,7 @@ Deno.serve(async (req) => {
     const tipo = String(corpo.tipo || "");
     if (!TIPOS.test(tipo)) return json({ erro: "tipo de arquivo não permitido" }, 400);
     const ext = String(corpo.ext || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "bin";
-    const caminho = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const caminho = `${sala === "principal" ? "" : sala + "/"}${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
     const r = await adm.storage.from("memes").createSignedUploadUrl(caminho);
     if (r.error) return json({ erro: r.error.message }, 500);
     const url = adm.storage.from("memes").getPublicUrl(caminho).data.publicUrl;

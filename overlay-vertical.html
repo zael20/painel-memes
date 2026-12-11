@@ -34,12 +34,14 @@
 <div id="status">conectando…</div>
 <div id="camTeste"></div>
 <script src="config.js"></script>
+<script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { posImagem } from './rosto.js';
 
 const CFG = window.MEMES_CFG;
-const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: CFG.CAB } });
+CFG.prenderSala(sb);
 const TESTE = new URLSearchParams(location.search).has('teste');
 if (TESTE) document.body.classList.add('teste');
 const setStatus = t => { document.getElementById('status').textContent = t; };
@@ -157,7 +159,7 @@ function desenhar() {
 const atualizarIma = () => { for (const [id, e] of els) { const it = itens.get(id); if (it && it.ima) posicionar(e, it); } };
 
 async function recarregar() {
-  const [r1, r2] = await Promise.all([sb.from('meme_itens').select('*'), sb.from('meme_estado').select('*').eq('id', 1).maybeSingle()]);
+  const [r1, r2] = await Promise.all([sb.from('meme_itens').select('*').eq('sala', CFG.SALA), sb.from('meme_estado').select('*').eq('sala', CFG.SALA).eq('id', 1).maybeSingle()]);
   if (r1.error || r2.error) return setStatus('erro ao ler: ' + (r1.error || r2.error).message);
   itens.clear(); r1.data.forEach(it => itens.set(it.id, it));
   estado = r2.data || {}; desenhar();
@@ -168,7 +170,7 @@ sb.channel('overlay-vertical')
   .subscribe(st => { if (st === 'SUBSCRIBED') recarregar(); });
 
 // só escuta (não manda nada): o overlay normal diz o que está na tela e onde está o rosto
-const canal = sb.channel('memes-fila');
+const canal = sb.channel(CFG.CANAL_FILA);
 canal.on('broadcast', { event: 'fila' }, ({ payload: f }) => { filaVista = Date.now(); naTela = new Set(f.na_tela || []); desenhar(); })
   .on('broadcast', { event: 'rosto_n' }, ({ payload: p }) => { rostoN = p.r || null; rostoNEm = Date.now(); atualizarIma(); })
   .subscribe();

@@ -13,7 +13,7 @@ const CSEC = Deno.env.get("TWITCH_CLIENT_SECRET") ?? "";
 const CALLBACK = `${URL_SB}/functions/v1/meme-twitch`;
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sala",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) =>
@@ -71,7 +71,7 @@ async function helix(tok: string, metodo: string, caminho: string, corpo?: unkno
   return { ok: r.ok, status: r.status, d };
 }
 async function conta() {
-  const r = await adm.from("meme_twitch_conta").select("*").eq("id", 1).maybeSingle();
+  const r = await adm.from("meme_twitch_conta").select("*").eq("sala", "principal").eq("id", 1).maybeSingle();
   return r.data as any;
 }
 async function hmac(segredo: string, msg: string) {
@@ -98,7 +98,7 @@ async function assinarEventos(b: string, segredo: string) {
 
 // evento da Twitch → meme_evento (mesma chave do StreamElements, lida aqui no servidor)
 async function evento(tipo: string, e: any) {
-  const seg = await adm.from("meme_segredo").select("chave_eventos").eq("id", 1).single();
+  const seg = await adm.from("meme_segredo").select("chave_eventos").eq("sala", "principal").eq("id", 1).single();
   const chave = seg.data?.chave_eventos;
   const ev = (evt: string, valor: number, user: string | null, texto: string | null = null) =>
     adm.rpc("meme_evento", { p_chave: chave, p_evento: evt, p_valor: valor, p_usuario: user, p_texto: texto });
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
     if (Math.abs(Date.now() - Date.parse(ts)) > 10 * 60 * 1000) return new Response("velho", { status: 403 });
     const msg = JSON.parse(corpoTxt);
     if (tipoMsg === "webhook_callback_verification") return new Response(msg.challenge, { status: 200, headers: { "Content-Type": "text/plain" } });
-    if (tipoMsg === "revocation") { await adm.from("meme_twitch_conta").update({ eventos_status: { revogado: msg.subscription?.type, motivo: msg.subscription?.status } }).eq("id", 1); return new Response("ok"); }
+    if (tipoMsg === "revocation") { await adm.from("meme_twitch_conta").update({ eventos_status: { revogado: msg.subscription?.type, motivo: msg.subscription?.status } }).eq("sala", "principal").eq("id", 1); return new Response("ok"); }
     // notificação: ignora repetida (a Twitch pode reenviar)
     const dup = await adm.from("meme_twitch_msgs").insert({ id });
     if (dup.error) return new Response("ok");
@@ -173,10 +173,10 @@ Deno.serve(async (req) => {
         const faltam = ESCOPOS_CANAL.filter((x) => !tem.has(x));
         if (faltam.length) return json({ erro: "Faltou autorizar: " + faltam.join(", ") }, 400);
         const segredo = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
-        await adm.from("meme_twitch_conta").upsert({ id: 1, broadcaster_id: u.id, broadcaster_login: u.login, conectado_por: me.nome, conectado_em: new Date().toISOString(), eventsub_segredo: segredo, eventos_status: null });
+        await adm.from("meme_twitch_conta").upsert({ sala: "principal", id: 1, broadcaster_id: u.id, broadcaster_login: u.login, conectado_por: me.nome, conectado_em: new Date().toISOString(), eventsub_segredo: segredo, eventos_status: null });
         const canal = await assinarEventos(u.id, segredo);
-        await adm.from("meme_twitch_conta").update({ eventos_status: canal }).eq("id", 1);
-        await adm.from("meme_twitch").update({ eventsub: true }).eq("id", 1);
+        await adm.from("meme_twitch_conta").update({ eventos_status: canal }).eq("sala", "principal").eq("id", 1);
+        await adm.from("meme_twitch").update({ eventsub: true }).eq("sala", "principal").eq("id", 1);
         await adm.rpc("meme__log_srv", { q: me.nome, a: "conectou o canal da Twitch", d: u.login });
         return json({ ok: true, twitch: u.login, canal });
       }
@@ -199,8 +199,8 @@ Deno.serve(async (req) => {
   }
   if (acao === "desconectar") {
     try { const app = await tokenApp(); const l = await helix(app, "GET", "eventsub/subscriptions"); for (const s of l.d?.data ?? []) await helix(app, "DELETE", `eventsub/subscriptions?id=${s.id}`); } catch { /* */ }
-    await adm.from("meme_twitch_conta").update({ broadcaster_id: null, broadcaster_login: null, eventsub_segredo: null, eventos_status: null }).eq("id", 1);
-    await adm.from("meme_twitch").update({ eventsub: false }).eq("id", 1);
+    await adm.from("meme_twitch_conta").update({ broadcaster_id: null, broadcaster_login: null, eventsub_segredo: null, eventos_status: null }).eq("sala", "principal").eq("id", 1);
+    await adm.from("meme_twitch").update({ eventsub: false }).eq("sala", "principal").eq("id", 1);
     await adm.rpc("meme__log_srv", { q: (eu.data as any).nome, a: "desconectou o canal da Twitch", d: null });
     return json({ ok: true });
   }

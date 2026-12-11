@@ -635,26 +635,31 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
+<script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
 import { abrirVideoFundo } from './video-fundo.js?v=3';
 
 const CFG = window.MEMES_CFG;
-const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() } });
+const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: CFG.CAB } });
+CFG.prenderSala(sb);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slugN = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 document.querySelectorAll('.canal').forEach(e => e.textContent = CFG.CANAL ? ' • ' + CFG.CANAL : '');
+if (!CFG.PRINCIPAL) { sb.from('meme_salas').select('nome').eq('id', CFG.SALA).maybeSingle().then(({ data }) => document.querySelectorAll('.canal').forEach(e => e.textContent = ' • ' + ((data && data.nome) || CFG.SALA))); }
 function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms); }
 function tela(q) { ['telaLogin','telaApp'].forEach(t => $(t).classList.toggle('oculto', t !== q)); }
 const comPrazo = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Sem resposta do servidor em 15 s. Confira a internet ou bloqueadores (AdBlock/antivírus) e tente de novo.')), ms))]);
 
 // ---------------- sessão ----------------
+const chaveToken = sala => sala === 'principal' ? 'meme_token' : 'meme_token_' + sala;   // cada sala tem a sua sessão
+const TK = chaveToken(CFG.SALA);
 const guarda = {
-  get() { try { return localStorage.getItem('meme_token') || sessionStorage.getItem('meme_token') || ''; } catch { return ''; } },
-  set(v) { try { localStorage.setItem('meme_token', v); return; } catch {} try { sessionStorage.setItem('meme_token', v); } catch {} },
-  del() { try { localStorage.removeItem('meme_token'); } catch {} try { sessionStorage.removeItem('meme_token'); } catch {} }
+  get() { try { return localStorage.getItem(TK) || sessionStorage.getItem(TK) || ''; } catch { return ''; } },
+  set(v) { try { localStorage.setItem(TK, v); return; } catch {} try { sessionStorage.setItem(TK, v); } catch {} },
+  del() { try { localStorage.removeItem(TK); } catch {} try { sessionStorage.removeItem(TK); } catch {} }
 };
 let token = guarda.get();
 let meuNome = '', meuPapel = null;
@@ -671,35 +676,69 @@ async function rpc(fn, args = {}) {
 }
 async function funcArquivos(corpo) {
   const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/meme-arquivos`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY }, body: JSON.stringify({ token, ...corpo })
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY, ...CFG.CAB }, body: JSON.stringify({ token, ...corpo })
   });
   const j = await r.json().catch(() => ({ erro: 'resposta inválida' }));
   if (!r.ok) { toast('Erro: ' + (j.erro || r.status), 5000); throw new Error(j.erro); }
   return j;
 }
 async function entrou(d) { if (typeof d === 'string') d = JSON.parse(d); token = d.token; guarda.set(token); await iniciar(); }
+// Entra na sala certa: o nome + código dizem de qual sala (painel) a pessoa é.
+// Se a pessoa tem acesso em mais de uma sala, pergunta qual abrir.
+function abrirSala(sala, dados) {
+  try { localStorage.setItem(chaveToken(sala), dados.token); localStorage.setItem('meme_sala', sala); } catch {}
+  const u = new URL(location.href); u.searchParams.delete('s'); if (sala !== 'principal') u.searchParams.set('s', sala);
+  location.href = u.href;
+}
+async function loginNaSala(sala, nome, codigo) {
+  const sbs = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: { 'x-sala': sala } } });
+  const { data, error } = await comPrazo(sbs.rpc('meme_login', { p_nome: nome, p_codigo: codigo }));
+  if (error) throw error;
+  return typeof data === 'string' ? JSON.parse(data) : data;
+}
 $('btEntrar').onclick = async () => {
   $('lMsg').textContent = 'entrando…';
+  const nome = $('lNome').value, codigo = $('lCodigo').value;
   try {
-    const { data, error } = await comPrazo(sb.rpc('meme_login', { p_nome: $('lNome').value, p_codigo: $('lCodigo').value }));
+    const { data: salas, error } = await comPrazo(sb.rpc('meme_login_salas', { p_nome: nome, p_codigo: codigo }));
     if (error) { $('lMsg').textContent = error.message; return; }
-    $('lMsg').textContent = 'abrindo o painel…'; await entrou(data); $('lMsg').textContent = '';
+    const lista = (typeof salas === 'string' ? JSON.parse(salas) : salas) || [];
+    const ir = async sala => {
+      $('lMsg').textContent = 'abrindo o painel…';
+      const d = await loginNaSala(sala, nome, codigo);
+      if (sala === CFG.SALA) { await entrou(d); $('lMsg').textContent = ''; } else abrirSala(sala, d);
+    };
+    if (lista.length === 1) return await ir(lista[0].sala);
+    $('lMsg').innerHTML = 'Você tem acesso a mais de um painel. Qual abrir?<br>' + lista.map(x => `<button class="mini pri" data-sala="${esc(x.sala)}" style="margin:4px">${esc(x.nome || x.sala)}</button>`).join('');
+    $('lMsg').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => ir(b.dataset.sala).catch(e => { $('lMsg').textContent = 'Erro: ' + (e.message || e); }));
   } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); }
 };
 $('lCodigo').onkeydown = e => { if (e.key === 'Enter') $('btEntrar').click(); };
 $('btDono').onclick = async () => {
-  const { data, error } = await sb.rpc('meme_virar_dono', { p_codigo_dono: $('dCodigoDono').value.trim(), p_nome: $('dNome').value, p_codigo: $('dCodigo').value });
+  const cod = $('dCodigoDono').value.trim();
+  // o código de dono diz de qual sala (painel) é
+  const qs = await sb.rpc('meme_dono_sala', { p_codigo_dono: cod });
+  if (qs.error) { $('lMsg').textContent = qs.error.message; return; }
+  const sala = qs.data || CFG.SALA;
+  const sbs = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: { 'x-sala': sala } } });
+  const { data, error } = await sbs.rpc('meme_virar_dono', { p_codigo_dono: cod, p_nome: $('dNome').value, p_codigo: $('dCodigo').value });
   if (error) { $('lMsg').textContent = error.message; return; }
-  try { await entrou(data); } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); }
+  try { const d = typeof data === 'string' ? JSON.parse(data) : data; if (sala === CFG.SALA) await entrou(d); else abrirSala(sala, d); } catch (e) { $('lMsg').textContent = 'Erro: ' + (e.message || e); }
 };
-$('btSair').onclick = async () => { try { await rpc('meme_sair'); } catch {} guarda.del(); location.reload(); };
+$('btSair').onclick = async () => {
+  try { await rpc('meme_sair'); } catch {} guarda.del();
+  try { localStorage.removeItem('meme_sala'); } catch {}
+  const u = new URL(location.href); u.searchParams.delete('s'); location.href = u.href;   // volta para a tela de login comum
+};
+// Twitch (entrar/ligar/canal) por enquanto só na sala principal
+if (!CFG.PRINCIPAL) ['btTwitchEntrar', 'btTwitchLigar'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
 
 // ---------------- TWITCH (login, ligar conta, conectar canal) ----------------
 const TW_FUNC = () => `${CFG.SUPABASE_URL}/functions/v1/meme-twitch`;
 const TW_VOLTA = () => location.origin + location.pathname;
 let canalConectado = false;
 async function funcTwitch(corpo) {
-  const r = await fetch(TW_FUNC(), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY }, body: JSON.stringify({ token, ...corpo }) });
+  const r = await fetch(TW_FUNC(), { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY, ...CFG.CAB }, body: JSON.stringify({ token, ...corpo }) });
   const j = await r.json().catch(() => ({ erro: 'resposta inválida (' + r.status + ')' }));
   if (!r.ok || j.erro) throw new Error(j.erro || r.status);
   return j;
@@ -782,7 +821,7 @@ async function iniciar() {
   await carregarTudo();
   ligarTempoReal();
   lerLog(); setInterval(lerLog, 4000);
-  if (ehDono()) { carregarTwitch(); canalStatus(); mostrarLinks(); }
+  if (ehDono()) { carregarTwitch(); if (CFG.PRINCIPAL) canalStatus(); mostrarLinks(); }
   if (twVolta.ok) { toast(twVolta.ok, 9000); if (twVolta.aba && ehDono()) abrirAba(twVolta.aba); }
   if (twVolta.msg && token) toast(twVolta.msg, 9000);
   renderComo();
@@ -794,7 +833,7 @@ async function iniciar() {
 // ---------------- live da Twitch atrás da telinha ----------------
 let liveCanal = '';
 async function liveTwitch() {
-  try { const { data } = await sb.from('meme_twitch').select('canal').eq('id', 1).maybeSingle(); liveCanal = (data && data.canal || '').trim().toLowerCase(); } catch {}
+  try { const { data } = await sb.from('meme_twitch').select('canal').eq('sala', CFG.SALA).eq('id', 1).maybeSingle(); liveCanal = (data && data.canal || '').trim().toLowerCase(); } catch {}
   let ligado = true; try { ligado = localStorage.getItem('meme_verLive') !== '0'; } catch {}
   $('verLive').checked = ligado;
   ['monitor', 'palco'].forEach(id => {
@@ -856,19 +895,19 @@ const ehGif = it => /\.gif($|\?)/i.test(it.url);
 
 async function carregarTudo() {
   const [a, b, c, d, e, f] = await Promise.all([
-    sb.from('meme_itens').select('*').order('criado_em'),
-    sb.from('meme_cenas').select('*').order('ordem').order('criado_em'),
-    sb.from('meme_estado').select('*').eq('id', 1).maybeSingle(),
-    sb.from('meme_presets').select('*').order('criado_em'),
-    sb.from('meme_gatilhos').select('*').order('criado_em'),
-    sb.from('meme_regras').select('*').order('evento').order('minimo')
+    sb.from('meme_itens').select('*').eq('sala', CFG.SALA).order('criado_em'),
+    sb.from('meme_cenas').select('*').eq('sala', CFG.SALA).order('ordem').order('criado_em'),
+    sb.from('meme_estado').select('*').eq('sala', CFG.SALA).eq('id', 1).maybeSingle(),
+    sb.from('meme_presets').select('*').eq('sala', CFG.SALA).order('criado_em'),
+    sb.from('meme_gatilhos').select('*').eq('sala', CFG.SALA).order('criado_em'),
+    sb.from('meme_regras').select('*').eq('sala', CFG.SALA).order('evento').order('minimo')
   ]);
   const err = [a,b,c,d,e,f].find(r => r.error);
   if (err) { toast('Erro ao carregar: ' + err.error.message, 8000); return; }
   itens.clear(); a.data.forEach(i => itens.set(i.id, i));
   cenas = b.data; estado = c.data || { cena_ativa: null }; presets = d.data; gatilhos = e.data; regras = f.data;
   if (ehDono()) { try { mods = await rpc('meme_mods_listar'); } catch { mods = []; } }
-  const rr = await sb.from('meme_roletas').select('*').order('criado_em'); roletas = rr.error ? [] : rr.data;
+  const rr = await sb.from('meme_roletas').select('*').eq('sala', CFG.SALA).order('criado_em'); roletas = rr.error ? [] : rr.data;
   tudo();
   liveTwitch();
 }
@@ -1010,7 +1049,7 @@ function pararAlerta(it) {
 }
 // ---------------- FILA (o overlay no OBS manda a fila por broadcast) ----------------
 let filaDados = null, filaVisto = 0, realVisto = 0;
-const canalFila = sb.channel('memes-fila');
+const canalFila = sb.channel(CFG.CANAL_FILA);
 canalFila.on('broadcast', { event: 'fila' }, ({ payload }) => { filaDados = payload; filaVisto = realVisto = Date.now(); renderFila(); renderPalco(); })
   .subscribe(st => { if (st === 'SUBSCRIBED') canalFila.send({ type: 'broadcast', event: 'pedir', payload: {} }).catch(() => {}); });
 function renderFila() {
@@ -2375,7 +2414,7 @@ const CHAVE = '${chave}'; // NÃO mostre esta chave na live
 window.addEventListener('onEventReceived', function (obj) {
   const d = obj.detail || {}; const ev = d.event || {};
   if (d.listener !== 'tip-latest') return;
-  fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
+  fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, 'x-sala': '${CFG.SALA}' },
     body: JSON.stringify({ p_chave: CHAVE, p_evento: 'tip', p_valor: ev.amount || 0, p_usuario: ev.name, p_texto: ev.message || null }) }).catch(() => {});
 });`;
     return;
@@ -2386,7 +2425,7 @@ const URL_RPC = '${CFG.SUPABASE_URL}/rest/v1/rpc/meme_evento';
 const KEY = '${CFG.SUPABASE_KEY}';
 const CHAVE = '${chave}'; // NÃO mostre esta chave na live
 function enviar(evento, valor, usuario, texto) {
-  fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
+  fetch(URL_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, 'x-sala': '${CFG.SALA}' },
     body: JSON.stringify({ p_chave: CHAVE, p_evento: evento, p_valor: valor, p_usuario: usuario, p_texto: texto || null }) }).catch(() => {});
 }
 window.addEventListener('onEventReceived', function (obj) {
@@ -2436,11 +2475,12 @@ function renderTwitchNomes() {
 }
 function mostrarLinks() {
   const base = new URL('.', location.href).href;
-  $('lnkOverlay').textContent = base + 'overlay.html'; if ($('lnkOverlayV')) $('lnkOverlayV').textContent = base + 'overlay-vertical.html'; $('lnkPainel').textContent = base + 'painel.html'; $('lnkCard').textContent = base + 'cardapio.html';
-  $('linkCardapio').href = base + 'cardapio.html';
+  const q = CFG.QS ? '?' + CFG.QS : '';
+  $('lnkOverlay').textContent = base + 'overlay.html' + q; if ($('lnkOverlayV')) $('lnkOverlayV').textContent = base + 'overlay-vertical.html' + q; $('lnkPainel').textContent = base + 'painel.html'; $('lnkCard').textContent = base + 'cardapio.html' + q;
+  $('linkCardapio').href = base + 'cardapio.html' + q;
 }
 async function carregarTwitch() {
-  const { data } = await sb.from('meme_twitch').select('*').eq('id', 1).maybeSingle();
+  const { data } = await sb.from('meme_twitch').select('*').eq('sala', CFG.SALA).eq('id', 1).maybeSingle();
   if (!data) return;
   $('twCanal').value = data.canal; $('twAtivo').checked = data.ativo; $('twPontos').checked = data.pontos; $('twBits').checked = data.bits_ativo;
   $('twComando').value = data.comando; $('twQuem').value = data.quem_comando; $('twEspera').value = data.espera_seg; $('twDur').value = data.duracao_seg;

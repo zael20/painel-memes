@@ -1814,6 +1814,90 @@ end $$;
 drop trigger if exists meme_itens_alerta_em on public.meme_itens;
 create trigger meme_itens_alerta_em before insert or update of alerta on public.meme_itens for each row execute function public.meme__alerta_em();
 
+-- ---------- patch20 A: SALAS (cada streamer com o seu painel, no mesmo banco) ----------
+-- Cada linha das tabelas meme_* tem "sala". A sala vem do cabeçalho x-sala que o site manda
+-- (sem cabeçalho = 'principal'). As funções rodam como o papel meme_exec, que só enxerga a sala da vez (RLS).
+create table if not exists public.meme_salas (
+  id   text primary key check (id ~ '^[a-z0-9][a-z0-9_-]{1,29}$'),
+  nome text,
+  criado_em timestamptz not null default now()
+);
+insert into public.meme_salas (id, nome) values ('principal', 'Principal') on conflict do nothing;
+alter table public.meme_salas enable row level security;
+drop policy if exists "ler" on public.meme_salas;
+create policy "ler" on public.meme_salas for select to anon, authenticated using (true);
+grant select on public.meme_salas to anon, authenticated;
+
+create or replace function public.meme__sala() returns text language sql stable set search_path = '' as $$
+  select coalesce(nullif(lower(btrim((nullif(current_setting('request.headers', true), '')::json) ->> 'x-sala')), ''), 'principal')
+$$;
+grant execute on function public.meme__sala() to anon, authenticated;
+
+do $$ declare t text; begin
+  foreach t in array array['meme_mods','meme_sessoes','meme_cenas','meme_estado','meme_itens','meme_presets','meme_gatilhos','meme_regras',
+                           'meme_comandos','meme_log','meme_segredo','meme_twitch','meme_twitch_conta','meme_roletas','meme_twitch_msgs'] loop
+    execute format('alter table public.%I add column if not exists sala text not null default public.meme__sala() references public.meme_salas(id) on delete cascade', t);
+    execute format('create index if not exists %I on public.%I (sala)', t || '_sala_idx', t);
+  end loop;
+end $$;
+
+-- tabelas de 1 linha: agora 1 linha POR SALA
+alter table public.meme_estado       drop constraint if exists meme_estado_pkey,       add primary key (sala);
+alter table public.meme_segredo      drop constraint if exists meme_segredo_pkey,      add primary key (sala);
+alter table public.meme_twitch       drop constraint if exists meme_twitch_pkey,       add primary key (sala);
+alter table public.meme_twitch_conta drop constraint if exists meme_twitch_conta_pkey, add primary key (sala);
+-- nome do mod e conta Twitch: únicos dentro da sala
+alter table public.meme_mods drop constraint if exists meme_mods_nome_key;
+alter table public.meme_mods drop constraint if exists meme_mods_twitch_id_key;
+alter table public.meme_mods drop constraint if exists meme_mods_sala_nome_key;
+alter table public.meme_mods add constraint meme_mods_sala_nome_key unique (sala, nome);
+alter table public.meme_mods drop constraint if exists meme_mods_sala_twitch_key;
+alter table public.meme_mods add constraint meme_mods_sala_twitch_key unique (sala, twitch_id);
+
+create or replace function public.meme_mod_salvar(p_token text, p_nome text, p_codigo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono pode liberar mods'; end if;
+  if char_length(coalesce(p_codigo,'')) < 6 then raise exception 'O código precisa ter pelo menos 6 caracteres'; end if;
+  insert into public.meme_mods (nome, codigo_hash) values (trim(p_nome), extensions.crypt(p_codigo, extensions.gen_salt('bf')))
+  on conflict (sala, nome) do update set codigo_hash = excluded.codigo_hash where public.meme_mods.papel = 'mod';
+  delete from public.meme_sessoes s using public.meme_mods mm where mm.id = s.mod_id and mm.nome = trim(p_nome) and mm.papel = 'mod';
+  perform public.meme__log(m.nome, 'liberou mod', trim(p_nome));
+end $$;
+
+select 'patch20a ok' as ok, (select count(*) from public.meme_itens where sala = 'principal') as itens_principal, (select count(*) from public.meme_itens) as itens_total;
+-- ---------- patch20 B: login e "virar dono" descobrem a sala pelo código ----------
+-- (estas duas rodam como postgres para enxergar todas as salas; só devolvem o NOME da sala, nunca dados)
+create or replace function public.meme_login_salas(p_nome text, p_codigo text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare r json;
+begin
+  select json_agg(json_build_object('sala', m.sala, 'nome', coalesce(s.nome, m.sala)) order by (m.sala = 'principal') desc, m.sala) into r
+    from public.meme_mods m left join public.meme_salas s on s.id = m.sala
+   where lower(m.nome) = lower(trim(p_nome)) and extensions.crypt(coalesce(p_codigo, ''), m.codigo_hash) = m.codigo_hash;
+  if r is null then perform pg_sleep(0.7); raise exception 'Nome ou código errado'; end if;
+  return r;
+end $$;
+
+create or replace function public.meme_dono_sala(p_codigo_dono text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare g record;
+begin
+  for g in select sala, codigo_dono_hash from public.meme_segredo loop
+    if extensions.crypt(coalesce(p_codigo_dono, ''), g.codigo_dono_hash) = g.codigo_dono_hash then
+      if exists (select 1 from public.meme_mods where sala = g.sala and papel = 'dono') then raise exception 'Esse painel já tem dono'; end if;
+      return g.sala;
+    end if;
+  end loop;
+  perform pg_sleep(1); raise exception 'Código de dono errado';
+end $$;
+revoke all on function public.meme_login_salas(text, text) from public;
+revoke all on function public.meme_dono_sala(text) from public;
+grant execute on function public.meme_login_salas(text, text) to anon, authenticated;
+grant execute on function public.meme_dono_sala(text) to anon, authenticated;
+select 'patch20b ok' as ok;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;
