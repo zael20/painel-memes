@@ -639,7 +639,7 @@
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
-import { abrirVideoFundo } from './video-fundo.js?v=3';
+import { abrirVideoFundo } from './video-fundo.js?v=4';
 
 const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: CFG.CAB } });
@@ -1538,11 +1538,14 @@ async function enviarArquivos(lista) {
     if (!tipo) { toast(`${f.name}: tipo não suportado`); continue; }
     if (f.size > (tipo === 'video' ? 150 : 15) * 1024 * 1024) { toast(`${f.name}: maior que ${tipo === 'video' ? 150 : 15} MB`); continue; }
     let arq = f, tipoArq = f.type, ext = (f.name.split('.').pop() || 'bin').toLowerCase();
+    let vidSemSom = false;
     if (tipo === 'video') {
       const res = await abrirVideoFundo(f);
       if (!res) continue;
-      if (res !== 'original') { arq = res; tipoArq = 'video/webm'; ext = 'webm'; if (res.som) await subirSomDoVideo(res.som, f.name); }
-      if (arq.size > 15 * 1024 * 1024) { toast(`${f.name}: ${res === 'original' ? 'maior que 15 MB' : 'ficou maior que 15 MB — tente o tamanho pequeno'}`, 7000); continue; }
+      const orig = res === 'original' || res.original; vidSemSom = !!res.semSom;
+      if (!orig) { arq = res; tipoArq = 'video/webm'; ext = 'webm'; }
+      if (arq.size > 15 * 1024 * 1024) { toast(`${f.name}: ${orig ? 'maior que 15 MB' : 'ficou maior que 15 MB — tente o tamanho pequeno'}`, 7000); continue; }
+      if (res.som) await subirSomDoVideo(res.som, f.name);
     }
     if (/^image\/(png|jpeg|webp|gif)$/.test(f.type)) {
       const res = await abrirRecorte(f, f.type !== 'image/gif');
@@ -1555,7 +1558,7 @@ async function enviarArquivos(lista) {
       const ass = await subir(arq, tipoArq, ext);
       const nat = await medir(arq, tipo);
       const novo = await rpc('meme_item_add', { p: { nome: f.name.replace(/\.[^.]+$/, '').slice(0, 40), tipo, url: ass.url, caminho: ass.caminho,
-        largura: nat ? Math.min(nat, 600) : 400, cena_id: '', volume: 1 } });
+        largura: nat ? Math.min(nat, 600) : 400, cena_id: '', volume: tipo === 'video' && vidSemSom ? 0 : 1 } });
       itens.set(novo.id, novo);
     } catch (e) { toast(`${f.name}: ${e.message || e}`, 6000); }
   }
@@ -1573,6 +1576,7 @@ async function fundoVideoExistente(it) {
   const blob = await fetch(it.url).then(r => r.blob());
   const res = await abrirVideoFundo(new File([blob], (it.nome || 'video') + '.' + ((it.caminho || '').split('.').pop() || 'mp4'), { type: blob.type || 'video/mp4' }));
   if (!res || res === 'original') return;
+  if (res.original) { if (res.som) { await subirSomDoVideo(res.som, it.nome || 'video'); tudo(); } return; }
   if (res.size > 15 * 1024 * 1024) { toast('Ficou maior que 15 MB — tente o tamanho pequeno.', 7000); return; }
   try {
     if (res.som) await subirSomDoVideo(res.som, it.nome || 'video');

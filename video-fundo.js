@@ -64,10 +64,18 @@ const html = `
   <div class="linha">
     <label title="Depois de terminar, o vídeo para no último quadro e volta ao contrário (ex.: fecha a cortina, espera e abre de novo)"><input id="vfVolta" type="checkbox"> 🔁 no fim, esperar <input id="vfPausa" type="number" min="0" max="30" step="0.5" value="2"> s e voltar ao contrário</label>
   </div>
+  <div class="linha" id="vfSomLinha">
+    <label>🔊 som do vídeo <select id="vfSom">
+      <option value="separar" selected>separar num arquivo de som (para escolher no alerta)</option>
+      <option value="dentro">deixar o som dentro do vídeo</option>
+      <option value="sem">sem som</option>
+    </select></label>
+    <span class="sub" id="vfSomInfo"></span>
+  </div>
   <div class="barra"><i id="vfBar"></i></div>
   <div class="linha" style="justify-content:flex-end">
     <button id="vfCancelar">Cancelar</button>
-    <button id="vfSem" title="Envia o vídeo como está, sem tirar o fundo">Enviar sem mexer</button>
+    <button id="vfSem" title="Envia o vídeo como está, sem tirar o fundo">Enviar sem tirar o fundo</button>
     <button id="vfVer">👁 ver prévia</button>
     <button id="vfOk" class="pri">✅ Gerar sem fundo e usar</button>
   </div>
@@ -106,7 +114,23 @@ export async function abrirVideoFundo(arquivo) {
   return new Promise(resolve => {
     const fim = v => { limpar(); resolve(v); };
     $('vfCancelar').onclick = () => { if (ocupado && ff) { try { ff.terminate(); } catch {} ff = null; carregando = null; } fim(null); };
-    $('vfSem').onclick = () => fim('original');
+    const separarSom = async base => {
+      msg('⏳ separando o som do vídeo…');
+      await rodar(f, ['-i', 'in', '-vn', '-c:a', 'libmp3lame', '-b:a', '160k', '-y', 'som.mp3']);
+      const a = await f.readFile('som.mp3');
+      if (!a || a.length < 1000) throw new Error('não consegui separar o som desse vídeo');
+      return new File([a], base + ' (som).mp3', { type: 'audio/mpeg' });
+    };
+    const nomeBase = () => (arquivo.name || 'video').replace(/\.[^.]+$/, '');
+    $('vfSem').onclick = async () => {
+      if (ocupado) return;
+      const modo = $('vfSom').value;
+      if (!temAudio || modo === 'dentro') return fim('original');
+      if (modo === 'sem') return fim({ original: true, semSom: true });
+      ocupado = true; botoes(false);
+      try { const som = await separarSom(nomeBase()); ocupado = false; fim({ original: true, som }); }
+      catch (e) { ocupado = false; botoes(true); msg('❌ ' + (e.message || e)); }
+    };
     let f;
     const quadro = async () => {
       const t = Math.min(Number($('vfT').value), Math.max(0, dur - 0.05));
@@ -141,7 +165,10 @@ export async function abrirVideoFundo(arquivo) {
     };
     $('vfOk').onclick = async () => {
       if (ocupado) return; ocupado = true; botoes(false);
-      const o = opcoes(), enc = ['-c:v', 'libvpx', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-crf', '10', '-deadline', 'realtime', '-cpu-used', '8', '-auto-alt-ref', '0', '-an'];   // o áudio sai num arquivo de som separado (mp3)
+      const modo = temAudio ? $('vfSom').value : 'sem';
+      const o = opcoes(), dentro = modo === 'dentro' && !o.volta;   // com volta ao contrário o som não acompanha: vira arquivo separado
+      const enc = ['-c:v', 'libvpx', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-crf', '10', '-deadline', 'realtime', '-cpu-used', '8', '-auto-alt-ref', '0',
+        ...(dentro ? ['-c:a', 'libvorbis', '-b:a', '128k'] : ['-an'])];   // Opus derruba a aba; Vorbis funciona
       try {
         const partes = o.volta ? 2 : 1; let parte = 0;
         const prog = ({ progress }) => bar((parte + Math.max(0, Math.min(1, progress))) / partes);
@@ -160,12 +187,7 @@ export async function abrirVideoFundo(arquivo) {
         if (!d || d.length < 1000) throw new Error('não saiu nada — veja se o vídeo abre normalmente');
         const base = (arquivo.name || 'video').replace(/\.[^.]+$/, '');
         const vid = new File([d], base + '.webm', { type: 'video/webm' });
-        if (temAudio) {
-          msg('⏳ separando o som do vídeo…');
-          await rodar(f, ['-i', 'in', '-vn', '-c:a', 'libmp3lame', '-b:a', '160k', '-y', 'som.mp3']);
-          const a = await f.readFile('som.mp3');
-          if (a && a.length > 1000) vid.som = new File([a], base + ' (som).mp3', { type: 'audio/mpeg' });
-        }
+        if (temAudio && (modo === 'separar' || (modo === 'dentro' && !dentro))) vid.som = await separarSom(base);
         bar(1); ocupado = false;
         fim(vid);
       } catch (e) {
@@ -195,7 +217,9 @@ export async function abrirVideoFundo(arquivo) {
         const usar = verdes.length >= azuis.length ? verdes : azuis;
         if (usar.length) $('vfCor').value = '#' + [0, 1, 2].map(i => Math.round(usar.reduce((s, p) => s + p[i], 0) / usar.length).toString(16).padStart(2, '0')).join('');
         if (/vidu|kling|hailuo|pika|runway/i.test(arquivo.name || '')) $('vfMarca').checked = true;
-        botoes(true); ocupado = false;
+        $('vfSomInfo').textContent = temAudio ? '' : '(este vídeo não tem som)';
+        $('vfSom').disabled = false; if (!temAudio) { $('vfSom').value = 'sem'; }
+        botoes(true); ocupado = false; if (!temAudio) $('vfSom').disabled = true;
         msg(`${w}x${h}, ${dur.toFixed(1).replace('.', ',')} s`);
         await previa();
         msg(`${w}x${h}, ${dur.toFixed(1).replace('.', ',')} s — confira a prévia. Clique no fundo do original para pegar a cor; sobrou verde → mais força.`);
