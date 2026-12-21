@@ -528,7 +528,27 @@ async function recarregar() {
   primeiraCarga = false;
 }
 
-sb.channel('overlay')
+// comandos: chegam pelo tempo real E por uma conferência a cada 2 s (se o tempo real cair calado, nada se perde); cada id roda 1 vez só
+const cmdVistos = new Set(); let cmdUltimo = null, tempoRealOk = false;
+function comandoUnico(c) {
+  if (!c || cmdVistos.has(c.id)) return;
+  cmdVistos.add(c.id); if (cmdVistos.size > 500) cmdVistos.delete(cmdVistos.values().next().value);
+  if (cmdUltimo === null || c.id > cmdUltimo) cmdUltimo = c.id;
+  comando(c);
+}
+async function conferirComandos() {
+  let q = sb.from('meme_comandos').select('*').eq('sala', CFG.SALA).order('id', { ascending: true }).limit(50);
+  if (cmdUltimo !== null) q = q.gt('id', cmdUltimo);
+  const r = await q; if (r.error) return;
+  if (cmdUltimo === null) { r.data.forEach(c => cmdVistos.add(c.id)); cmdUltimo = r.data.length ? r.data[r.data.length - 1].id : 0; return; }   // 1ª vez: só marca o que já existia
+  r.data.forEach(comandoUnico);
+}
+conferirComandos(); setInterval(conferirComandos, 2000);
+
+let canalOverlay = null;
+function ligarTempoReal() {
+  if (canalOverlay) { try { sb.removeChannel(canalOverlay); } catch {} }
+  const meu = canalOverlay = sb.channel('overlay-' + Date.now())
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_itens' }, p => {
     if (p.eventType === 'DELETE') { itens.delete(p.old.id); pararSom(p.old.id); }
     else itens.set(p.new.id, p.new);
@@ -544,13 +564,19 @@ sb.channel('overlay')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_gatilhos' }, () => {
     sb.from('meme_gatilhos').select('*').eq('sala', CFG.SALA).then(r => { if (!r.error) { gatilhos = r.data; montarGatilhos(); } });
   })
-  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => comando(p.new))
+  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => comandoUnico(p.new))
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_roletas' }, () => carregarRoletas())
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_twitch' }, () => twCarregar())
   .subscribe(st => {
+    if (meu !== canalOverlay) return;   // canal velho que eu mesmo fechei
     if (TESTE) setStatus('tempo real: ' + st);
-    if (st === 'SUBSCRIBED') recarregar();
+    tempoRealOk = st === 'SUBSCRIBED';
+    if (tempoRealOk) recarregar();
+    else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') setTimeout(ligarTempoReal, 3000);   // caiu: liga de novo sozinho
   });
+}
+ligarTempoReal();
+setInterval(() => { if (!tempoRealOk) ligarTempoReal(); }, 60000);
 
 
 // ---------------- TWITCH (chat anônimo, só leitura) ----------------
