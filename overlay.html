@@ -35,6 +35,7 @@
 <body>
 <div id="status">conectando…</div>
 <script src="config.js"></script>
+<script src="espelho.js"></script>
 <script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -113,7 +114,7 @@ function criarElemento(it) {
   let midia;
   if (it.tipo === 'video') {
     midia = document.createElement('video');
-    midia.src = it.url; midia.autoplay = true; midia.loop = true; midia.playsInline = true;
+    midia.src = U(it.url); midia.autoplay = true; midia.loop = true; midia.playsInline = true;
     // vídeo com som vinculado: o som do próprio vídeo fica mudo (senão toca 2 sons juntos e estoura)
     midia.muted = !(it.volume > 0) || !!it.som_id; midia.volume = ganho(it.volume);
     midia.play().catch(() => { midia.muted = true; midia.play().catch(()=>{}); });
@@ -121,8 +122,8 @@ function criarElemento(it) {
     midia = document.createElement('div');   // só texto
   } else {
     midia = document.createElement('img');
-    midia.src = it.url; midia.alt = '';
-    gifRepetir(midia, it.url);
+    midia.src = U(it.url); midia.alt = '';
+    gifRepetir(midia, U(it.url));
   }
   div.appendChild(midia);
   const txt = document.createElement('div'); txt.className = 'txt'; div.appendChild(txt);
@@ -278,7 +279,7 @@ function pararTudo() {
 }
 function tocar(it) {
   if (it.tipo === 'som') {
-    const a = new Audio(it.url);
+    const a = new Audio(U(it.url));
     a.volume = ganho(it.volume);
     const lista = audios.get(it.id) || [];
     lista.push(a); audios.set(it.id, lista);

@@ -34,6 +34,7 @@
 <div id="status">conectando…</div>
 <div id="camTeste"></div>
 <script src="config.js"></script>
+<script src="espelho.js"></script>
 <script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -102,9 +103,9 @@ async function gifRepetir(img, url) {
 function criar(it) {
   const div = document.createElement('div'); div.className = 'm';
   let midia;
-  if (it.tipo === 'video') { midia = document.createElement('video'); Object.assign(midia, { src: it.url, autoplay: true, loop: true, playsInline: true, muted: true }); midia.play().catch(() => {}); }
+  if (it.tipo === 'video') { midia = document.createElement('video'); Object.assign(midia, { src: U(it.url), autoplay: true, loop: true, playsInline: true, muted: true }); midia.play().catch(() => {}); }
   else if (it.tipo === 'som') midia = document.createElement('div');
-  else { midia = document.createElement('img'); midia.src = it.url; midia.alt = ''; gifRepetir(midia, it.url); }
+  else { midia = document.createElement('img'); midia.src = U(it.url); midia.alt = ''; gifRepetir(midia, U(it.url)); }
   const txt = document.createElement('div'); txt.className = 'txt';
   div.append(midia, txt); document.body.appendChild(div);
   return { div, midia, txt, url: it.url, tipo: it.tipo, animSig: '', anim: null };
