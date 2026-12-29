@@ -635,6 +635,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
+<script src="espelho.js"></script>
 <script src="sala.js?v=2"></script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -972,7 +973,7 @@ async function enviar(id) {
 }
 const cmd = (acao, item = null, seg = null) => rpc('meme_cmd', { p_acao: acao, p_item: item, p_seg: seg }).catch(() => {});
 const midiaHtml = (it, cls = '') => it.tipo === 'som' ? '<span class="ic" style="font-size:30px">🔊</span>'
-  : it.tipo === 'video' ? `<video class="${cls}" src="${esc(it.url)}" muted loop autoplay playsinline preload="metadata"></video>` : `<img class="${cls}" src="${esc(it.url)}" loading="lazy" alt="">`;
+  : it.tipo === 'video' ? `<video class="${cls}" src="${esc(U(it.url))}" muted loop autoplay playsinline preload="metadata"></video>` : `<img class="${cls}" src="${esc(U(it.url))}" loading="lazy" alt="">`;
 
 // ================= AO VIVO =================
 const tiraAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1089,7 +1090,7 @@ function renderMonitor(f) {
     let e = elsMon.get(id);
     if (!e) {
       const div = document.createElement('div'); div.className = 'pi';
-      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = it.url;
+      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = U(it.url);
       if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
       div.append(midia); m2.appendChild(div); e = { div, url: it.url }; elsMon.set(id, e);
     }
@@ -1182,7 +1183,7 @@ function ouvirLive(id) {
   const s = itens.get(id); if (!s) return;
   const ja = ouvindo.get(id); if (ja && Date.now() - ja.quando < 1500) return;   // aviso repetido
   if (ja) ja.a.pause();
-  const a = new Audio(s.url); a.volume = ganho(s.volume);
+  const a = new Audio(U(s.url)); a.volume = ganho(s.volume);
   ouvindo.set(id, { a, quando: Date.now() }); a.onended = () => ouvindo.delete(id);
   a.play().catch(() => toast('Clique em qualquer lugar da página para liberar o som do painel.'));
 }
@@ -1200,7 +1201,7 @@ function alternarPrevia(id, vol) {
   const s = itens.get(id); if (!s) return;
   if (previa && previa.id === id) { previa.a.pause(); previa = null; marcarPrevia(); return; }
   if (previa) previa.a.pause();
-  const a = new Audio(s.url); a.volume = ganho(vol ?? s.volume);
+  const a = new Audio(U(s.url)); a.volume = ganho(vol ?? s.volume);
   previa = { id, a }; a.onended = () => { if (previa && previa.a === a) previa = null; marcarPrevia(); };
   a.play().catch(() => {}); marcarPrevia();
 }
@@ -1268,7 +1269,7 @@ function renderPalco() {
     if (!mostrar(it)) continue;
     if (!elsPalco.has(it.id)) {
       const div = document.createElement('div'); div.className = 'pi'; div.dataset.id = it.id;
-      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = it.url;
+      const midia = document.createElement(it.tipo === 'video' ? 'video' : 'img'); midia.src = U(it.url);
       if (it.tipo === 'video') { midia.muted = true; midia.loop = true; midia.autoplay = true; midia.playsInline = true; }
       const alca = document.createElement('div'); alca.className = 'alca';
       const txt = document.createElement('div'); txt.className = 'txt';
@@ -1620,7 +1621,7 @@ function duracaoMidia(it) {
   return new Promise(res => {
     const m = it.tipo === 'video' ? document.createElement('video') : new Audio();
     let feito = false; const fim = d => { if (feito) return; feito = true; d = isFinite(d) ? d : 0; if (d) duracoes.set(it.id, d); res(d); };
-    m.preload = 'metadata'; m.onloadedmetadata = () => fim(m.duration); m.onerror = () => fim(0); setTimeout(() => fim(0), 8000); m.src = it.url;
+    m.preload = 'metadata'; m.onloadedmetadata = () => fim(m.duration); m.onerror = () => fim(0); setTimeout(() => fim(0), 8000); m.src = U(it.url);
   });
 }
 async function tempoAuto() {

@@ -1,0 +1,21 @@
+name: Espelho dos memes no Pages
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: espelho-memes
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copiar arquivos novos do Supabase para midia/
+        run: node .github/espelho-memes.js
+      - name: Salvar
+        run: |
+          git config user.name "robo-memes"
+          git config user.email "robo-memes@users.noreply.github.com"
+          git add midia
+          git diff --cached --quiet || (git commit -m "Memes: espelho atualizado" && git push)
