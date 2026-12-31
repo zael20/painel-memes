@@ -35,6 +35,8 @@
   const PINTURA = lista('nenhuma, blush, curativo, de jogo, estrelinha, coraçãozinho, bigode de gato, Brasil, arco-íris, palhaço, caveira, tigre, raio');
   const OCULOS = lista('sem óculos, redondo, de grau, de grau fino, escuro, escuro grande, kurt, tapa-olho, coração, pixel, aviador, gatinho, quadrado, estrela, viseira futurista, de mergulho, monóculo, 3D, VR, juliet:0, juliet escuro:9, lupa espelhada:5, máscara espelhada:6, esportivo:9, meia armação:9, hexagonal:18, oval fininho:19, sem aro:8, quadradão escuro:9, redondinho escuro:9, aviador espelhado:1, borboleta:13, flor:7, LED:7, 2027:18');
   const CABELO = lista('curto, curto arredondado, ondulado curto, cachinhos curtos, raspado, raspado com risca, topete, bagunçado, mullet, crespo curto, arrepiado, careca com lados, chanel, chanel com franja, médio, liso com franja|longo, liso longo|longo, liso longo repartido|longo, ondulado longo|longo, cacheado longo|longo, cacheado, black power, black com faixa, dreads longos|longo, lateral raspada, coque, frida com flores, careca, moicano, dois coques, rabo de cavalo, marias-chiquinhas|longo, tranças|longo, dois puffs crespos, espetado de anime, chamas');
+  // segunda leva: a lista passa de 36, então o que sobra vai em mais uma letra no fim do código (ver MAIS)
+  CABELO.push(...lista('social com risca, penteado para trás, degradê baixo, degradê alto, franjinha curta, tigelinha, repartido no meio, curto jogado, cacheado com degradê, surfista, comprido para trás, samurai, dreads curtos, trancinhas nagô, pixie, chanel repartido no meio, chanel ondulado, médio repartido no meio|longo, médio em camadas|longo, ondulado médio|longo, cacheado médio|longo, longo em camadas|longo, longuíssimo|longo, ondulado com franja|longo, cacheado com franja|longo, meio preso|longo, rabo de cavalo alto|longo, rabo de cavalo baixo|longo, rabo com franja, rabo cacheado, coque baixo, trança única|longo, trança de lado|longo, trancinhas longas|longo, puff alto'));
   const MECHA = lista('uma cor só, pontas, raiz, metade, mechas, arco-íris');
   const CABECA = lista('nada, boné:0, boné para trás:5, chapéu:9, gorro com pompom:0, gorro de gatinho:7, gorro andino:0, gorro de pelo:11, turbante:7, hijab:15, gorro de Natal:0, coroa:18, tiara:19, fone de ouvido:9, fone de gatinho:7, orelhas de gato:9, orelhas de coelho:8, laço:0, flor:7, coroa de flores:7, chifrinhos:0, auréola:18, chapéu de festa:6, cartola:9, viking:19, antena de ET:3, cowboy:11, de bruxa:6, de chef:8, capacete espacial:8, faixa ninja:0, pirata:9, hélice:0');
   const BICHO = lista('nenhum, dragão:3, gatinho:1, cachorrinho:11, pato:2, sapo:3, passarinho no ninho:5, polvo:6, coelhinho:8, fantasminha:8, slime:17, capivara:11, unicórnio:8, panda:8, macaquinho:11, dinossauro:17, ovo frito:8');
@@ -73,13 +75,23 @@
   // ---------- código ----------
   const digito = ns => ns.reduce((s, n, i) => s + (n + 1) * (i * 2 + 3), 7) % 36;
   const vazio = c => TIPO[c] === 'regua' ? NEUTRO : 0;
-  function codigo(look) { const ns = CAMPOS.map(c => look[c] ?? vazio(c)); return 'b' + [...ns, digito(ns)].map(n => n.toString(36)).join(''); }
+  /* cada campo é uma letra (0 a 35). Lista com mais de 36 opções usa mais uma letra, no lugar marcado com '+': 0 = vale a primeira, n = opção 35 + n.
+     A do cabelo entrou depois dos 77 primeiros campos; campo novo do ALVO vem depois dela. Quando ela é a última e vale 0, nem é escrita. */
+  const LETRAS = [...CAMPOS.slice(0, 77), '+cabelo', ...CAMPOS.slice(77)];
+  function codigo(look) {
+    const ns = LETRAS.map(c => { if (c[0] === '+') return Math.max(0, (look[c.slice(1)] ?? 0) - 35); const n = look[c] ?? vazio(c); return n > 35 ? 0 : n; });
+    if (LETRAS[ns.length - 1][0] === '+' && !ns[ns.length - 1]) ns.pop();
+    return 'b' + [...ns, digito(ns)].map(n => n.toString(36)).join('');
+  }
   function ler(cod) {   // inválido = null; código antigo, com menos campos, completa com o normal
     if (typeof cod !== 'string' || !/^b[0-9a-z]{40,110}$/i.test(cod)) return null;
     const ns = [...cod.slice(1)].map(c => parseInt(c, 36)), conf = ns.pop();
-    if (conf !== digito(ns) || ns.length > CAMPOS.length) return null;
+    if (conf !== digito(ns) || ns.length > LETRAS.length) return null;
     const look = {};
-    for (let i = 0; i < CAMPOS.length; i++) { const n = i < ns.length ? ns[i] : vazio(CAMPOS[i]); if (n >= OPCOES[CAMPOS[i]].length) return null; look[CAMPOS[i]] = n; }
+    for (let i = 0; i < LETRAS.length; i++) {
+      const mais = LETRAS[i][0] === '+', c = mais ? LETRAS[i].slice(1) : LETRAS[i]; if (mais && !ns[i]) continue;
+      const n = mais ? 35 + ns[i] : i < ns.length ? ns[i] : vazio(c); if (n >= OPCOES[c].length) return null; look[c] = n;
+    }
     return look;
   }
 
@@ -88,10 +100,10 @@
   function semente(n) { return () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const acha = (campo, ns) => ns.split(',').map(n => { const i = OPCOES[campo].findIndex(o => o.n === n.trim()); if (i < 0) throw new Error(`avatar-opcoes.js: não existe "${n}" em ${campo}`); return i; });
   const monta = o => Object.fromEntries(Object.entries(o).map(([c, ns]) => [c, acha(c, ns)]));
-  const ELAS = monta({ cabelo: 'chanel,chanel com franja,médio,liso com franja,liso longo,liso longo repartido,ondulado longo,cacheado longo,cacheado,black power,black com faixa,dreads longos,coque,dois coques,rabo de cavalo,marias-chiquinhas,tranças,lateral raspada,dois puffs crespos',
+  const ELAS = monta({ cabelo: 'chanel,chanel com franja,médio,liso com franja,liso longo,liso longo repartido,ondulado longo,cacheado longo,cacheado,black power,black com faixa,dreads longos,coque,dois coques,rabo de cavalo,marias-chiquinhas,tranças,lateral raspada,dois puffs crespos,pixie,chanel repartido no meio,chanel ondulado,médio repartido no meio,médio em camadas,ondulado médio,cacheado médio,longo em camadas,longuíssimo,ondulado com franja,cacheado com franja,meio preso,rabo de cavalo alto,rabo de cavalo baixo,rabo com franja,rabo cacheado,coque baixo,trança única,trança de lado,trancinhas longas,puff alto',
     olhos: 'redondo,amendoado,grandão,anime,puxado,ponto,feliz,felino', cilios: 'curtos,longos,boneca,delineado gatinho', sobrancelha: 'normal,natural,arqueada,arqueada natural', boca: 'sorriso,sorrisinho,lábios,lábios finos,sorriso com batom,língua de fora', pintura: 'nenhuma,nenhuma,blush,coraçãozinho', marcas: 'nenhuma,nenhuma,sardas,pinta', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,de grau,gatinho,coração,hexagonal,borboleta',
     acessorio: 'nada,nada,nada,nada,laço,flor,tiara,orelhas de gato,orelhas de coelho,fone de gatinho,coroa de flores', brinco: 'sem brinco,argola,gota,pontinho', roupa: 'camiseta,camiseta gola V,decote redondo,moletom com capuz,suéter com gola,regata,vestido,vestido de festa,jaqueta college,cropped,babado,macacão', baixo: 'calça,saia,saia longa,jeans,shortinho,calça rasgada', calcado: 'tênis,sapato,bota,chinelo' });
-  const ELES = monta({ cabelo: 'curto,curto arredondado,ondulado curto,cachinhos curtos,raspado,raspado com risca,topete,bagunçado,mullet,crespo curto,arrepiado,careca,moicano,black power,coque,dreads longos,espetado de anime',
+  const ELES = monta({ cabelo: 'curto,curto arredondado,ondulado curto,cachinhos curtos,raspado,raspado com risca,topete,bagunçado,mullet,crespo curto,arrepiado,careca,moicano,black power,coque,dreads longos,espetado de anime,social com risca,penteado para trás,degradê baixo,degradê alto,franjinha curta,tigelinha,repartido no meio,curto jogado,cacheado com degradê,surfista,comprido para trás,samurai,dreads curtos,trancinhas nagô',
     olhos: 'ponto,redondo,amendoado,puxado,caído,fininho,feliz,desconfiado', cilios: 'nenhum', sobrancelha: 'normal,natural,reta,grossa,uma levantada natural', boca: 'sorriso,sorrisinho,séria,língua de fora,dentes,meio sorriso', pintura: 'nenhuma,nenhuma,nenhuma,curativo', marcas: 'nenhuma,nenhuma,sardas,cicatriz no olho', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,quadrado,escuro grande,aviador,pixel,juliet,lupa espelhada,meia armação',
     acessorio: 'nada,nada,nada,nada,boné,boné para trás,chapéu,gorro com pompom,fone de ouvido,cowboy,viking', brinco: 'sem brinco,sem brinco,sem brinco,pontinho', roupa: 'camiseta,camiseta gola V,moletom com capuz,suéter com gola,blazer com camisa,camisa e gravata,jaqueta college,jaqueta de couro,camisa de time,regata,polo,camisa aberta', baixo: 'calça,bermuda,calça rasgada,moletom,jeans', calcado: 'tênis,bota,sapato,chinelo' });
   const NARIZES = acha('nariz', 'normal,botãozinho,redondo,fino,largo,arrebitado,batata,com ossinho'), BANCOS = O.ASSENTO.map((_, i) => i).filter(i => O.ASSENTO[i].n !== 'trono de porcelana');

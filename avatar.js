@@ -181,7 +181,7 @@
   // evita dois bonecos iguais enquanto houver um da reserva sem uso
   const vagoRes = i => { const u = RES.uso, m = min(...u); while (u[i] > m) i = (i + 1) % RES.n; u[i]++; return i; };
   function pedeReserva() {
-    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp?v=10';
+    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp?v=11';
   }
 
   // sombreado redondo, usado nos objetos arremessados

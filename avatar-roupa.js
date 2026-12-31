@@ -88,9 +88,11 @@
     if (junto) m.argila([corpo, ...manga], { caixa, corta: corte, uv, passo: .044 });
     else { m.argila([corpo], { caixa: [[-.75 - M.larg, tr.barra - .1, caixa[0][2]], [.75 + M.larg, 1.32, .75]], corta: corte, uv, passo: .044 }); if (manga.length) for (const f of manga) m.argila([f], { caixa: caixaDe(lados[manga.indexOf(f)].ps, .34 + .1 * max(0, M.peso)), corta: (x, y, z, d) => d + dobras(x, y, z, 1), passo: .044 }); }
     // pele: braço (se aparece), mão, e o colo quando a roupa é sem manga
-    const partes = lados.map(a => [...(longa ? [{ d: D.tubo(a.ps, t => .112 * k, { de: .8, n: 2 }) }] : [{ d: D.tubo(a.ps, rr, { n: 8 }), une: (x, y) => solto(x, y) }]), ...(r.luva ? [] : formasMao(a.fim, a.d, a.s, a.segura))]);
-    if (!longa && !curta) m.argila([{ d: M.dTor(0) }, { d: D.tubo([[0, 1.34, 0], [0, 1.1, 0]], .165, { n: 1 }), une: .12 }, ...partes.flat()], { caixa: [[-alcance, .02, -.6], [alcance, topo, frente + .1]], cor: () => pele, passo: .042, corta: (x, y, z, d) => abs(x) < .6 ? max(d, .5 - y) : d });
+    const nua = !longa && !curta, partes = lados.map(a => [...(longa ? [{ d: D.tubo(a.ps, t => .112 * k, { de: .8, n: 2 }) }] : [{ d: D.tubo(a.ps, rr, { n: 8 }), une: (x, y) => solto(x, y) }]), ...(r.luva || nua ? [] : formasMao(a.fim, a.d, a.s, a.segura))]);
+    if (nua) m.argila([{ d: M.dTor(0) }, { d: D.tubo([[0, 1.34, 0], [0, 1.1, 0]], .165, { n: 1 }), une: .12 }, ...partes.flat()], { caixa: [[-alcance, min(.02, ...lados.map(a => a.fim[1] - .25)), -.6], [alcance, topo, frente + .1]], cor: () => pele, passo: .042, corta: (x, y, z, d) => abs(x) < .6 ? max(d, .5 - y) : d });
     else partes.forEach((q, i) => m.argila(q, { caixa: caixaDe(longa ? [a1(lados[i], .78), lados[i].fim, V.soma(lados[i].fim, lados[i].d, .27)] : [...lados[i].ps, V.soma(lados[i].fim, lados[i].d, .27)], .24 + .1 * max(0, M.peso)), cor: () => pele, passo: longa ? .023 : .026, corta: curta ? (x, y, z, d) => abs(x) < .5 ? max(d, .05) : d : null }));
+    // sem manga: a mão é feita à parte, com mais detalhe, junto com um pedaço do braço para não ter emenda
+    if (nua && !r.luva) lados.forEach(a => m.argila([{ d: D.tubo(a.ps, t => rr(.8 + .2 * t), { de: .8, n: 3 }) }, ...formasMao(a.fim, a.d, a.s, a.segura)], { caixa: caixaDe([a1(a, .84), a.fim, V.soma(a.fim, a.d, .27)], .24), cor: () => pele, passo: .024 }));
     if (r.luva) lados.forEach(a => m.argila(formasMao(a.fim, a.d, a.s, a.segura), { caixa: caixaDe([a.fim, V.soma(a.fim, a.d, .27)], .25), cor: () => c2, mat: 'b', passo: .024 }));
     // barras e punhos
     for (const { s, ps, fim, d } of lados) {

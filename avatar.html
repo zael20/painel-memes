@@ -44,6 +44,7 @@
   .painel { padding:4px 14px 20px; }
   .grupo { margin:16px 0 26px; } .grupo > h2 { font-size:18px; font-weight:600; margin:0 0 10px; }
   .ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:8px; }
+  .ops h3 { grid-column:1/-1; margin:12px 0 0; font-size:15px; font-weight:600; } .ops h3:first-child { margin-top:0; }
   .ops button { position:relative; aspect-ratio:1; padding:0; border:3px solid transparent; border-radius:16px; background:var(--caixa); overflow:hidden; }
   .ops button canvas { width:100%; height:100%; display:block; pointer-events:none; }
   .ops button[aria-pressed=true] { border-color:var(--ouro); background:var(--caixa2); }
@@ -115,15 +116,15 @@
 </dialog>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="vendor/three-avatar.min.js?v=10"></script>
-<script src="avatar-base.js?v=10"></script>
-<script src="avatar-opcoes.js?v=10"></script>
-<script src="avatar-pecas.js?v=10"></script>
-<script src="avatar-rosto.js?v=10"></script>
-<script src="avatar-cabelo.js?v=10"></script>
-<script src="avatar-roupa.js?v=10"></script>
-<script src="avatar-coisas.js?v=10"></script>
-<script src="avatar.js?v=10"></script>
+<script src="vendor/three-avatar.min.js?v=11"></script>
+<script src="avatar-base.js?v=11"></script>
+<script src="avatar-opcoes.js?v=11"></script>
+<script src="avatar-pecas.js?v=11"></script>
+<script src="avatar-rosto.js?v=11"></script>
+<script src="avatar-cabelo.js?v=11"></script>
+<script src="avatar-roupa.js?v=11"></script>
+<script src="avatar-coisas.js?v=11"></script>
+<script src="avatar.js?v=11"></script>
 <script>
 'use strict';   // não criar aqui uma variável chamada B: o endereço plateia-live.github.io já usa esse nome
 const A = window.AVATAR, AV = window.AV3, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
@@ -152,6 +153,14 @@ const ABAS = [
   { n:'Almofada', v:'sentado', g:[['assento','Onde ele senta', i => ({ so: 'banco', y: .85, alto: 2.9, az: i < NOVOS.assento ? 28 : 206, el: 16 })], ['corAssento','Cor'], ['corAssento2','Cor dos detalhes']] }
 ];
 const NOVOS = { oculos: 19, assento: 18 };   // a partir deste número são os modelos novos, que aparecem primeiro na tela (a ordem da lista não pode mudar)
+// o cabelo aparece separado em grupos; o que não estiver escrito aqui cai no último
+const GRUPOS = { cabelo: [
+  ['Curtos', 'curto,degradê baixo,social com risca,penteado para trás,franjinha curta,curto jogado,repartido no meio,curto arredondado,degradê alto,topete,ondulado curto,cachinhos curtos,cacheado com degradê,crespo curto,raspado,raspado com risca,tigelinha,pixie,bagunçado,dreads curtos,careca'],
+  ['Médios', 'chanel,chanel repartido no meio,chanel com franja,chanel ondulado,médio,médio repartido no meio,médio em camadas,ondulado médio,cacheado médio,cacheado,black power,surfista,comprido para trás,mullet'],
+  ['Compridos', 'liso longo,liso longo repartido,liso com franja,longo em camadas,longuíssimo,ondulado longo,ondulado com franja,cacheado longo,cacheado com franja,meio preso,trancinhas longas,dreads longos'],
+  ['Presos e tranças', 'rabo de cavalo,rabo de cavalo alto,rabo de cavalo baixo,rabo com franja,rabo cacheado,coque,coque baixo,samurai,puff alto,trança única,trança de lado,tranças,trancinhas nagô,marias-chiquinhas,dois coques,dois puffs crespos'],
+  ['Diferentes', '']
+].map(([t, ns]) => [t, ns.split(',')]) };
 const COR_DE = { acessorio: 'corAcessorio', bicho: 'corBicho', costas: 'corCostas', mao: 'corMao', assento: 'corAssento', oculos: 'corOculos' };   // opções que já vêm com uma cor boa
 
 // ---------- estado ----------
@@ -238,7 +247,7 @@ function miniaturas(fim) {   // devolve true se ainda falta alguma
   return false;
 }
 const SEM = { marcas: ['oculos', 'pintura'], pintura: ['oculos'], olhos: ['oculos'], cilios: ['oculos'], sobrancelha: ['oculos', 'acessorio', 'franja'], franja: ['acessorio', 'bicho', 'oculos'], nariz: ['barba', 'oculos'], boca: ['barba'], cabelo: ['acessorio', 'bicho'], mecha: ['acessorio', 'bicho'], acessorio: ['bicho'], orelha: ['acessorio', 'bicho', 'brinco', 'franja'], forma: ['acessorio', 'bicho'], brinco: ['acessorio'], roupa: ['costas', 'mao', 'pescoco'], estampa: ['costas', 'mao', 'pescoco'], pescoco: ['costas', 'mao'], costas: ['mao'], oculos: ['acessorio'] };
-const PRESO = O.cabelo.findIndex(c => c.n === 'coque'), FRANJA = new Set(['chanel com franja', 'liso com franja', 'bagunçado', 'espetado de anime'].map(n => O.cabelo.findIndex(c => c.n === n)));
+const PRESO = O.cabelo.findIndex(c => c.n === 'coque'), FRANJA = new Set(['chanel com franja', 'liso com franja', 'bagunçado', 'espetado de anime', 'tigelinha', 'ondulado com franja', 'cacheado com franja', 'rabo com franja', 'curto jogado', 'pixie', 'trança de lado'].map(n => O.cabelo.findIndex(c => c.n === n)));
 function lookMini(campo, i) {   // tira da miniatura o que esconderia a opção
   const l = { ...look, [campo]: i, altura: 10, cabeca: 10 }, op = O[campo][i];
   for (const c of SEM[campo] || []) l[c] = 0;
@@ -268,7 +277,9 @@ function abrir(n, foco) {
     }
     if (reguas) { fecha(reguas); reguas = null; }
     const g = document.createElement('section'); g.className = 'grupo'; const h = document.createElement('h2'); h.textContent = titulo; const ops = document.createElement('div'); ops.className = tipo === 'cor' ? 'cores' : 'ops'; ops.setAttribute('role', 'group'); ops.setAttribute('aria-label', titulo); g.append(h, ops);
-    const novo = NOVOS[campo] || 1e9; [...O[campo].entries()].sort(([a], [b]) => (a === 0 ? -1 : a >= novo ? 0 : 1) - (b === 0 ? -1 : b >= novo ? 0 : 1)).forEach(([i, op]) => {
+    const novo = NOVOS[campo] || 1e9, gs = GRUPOS[campo], lugar = ([, op]) => { for (let k = 0; k < gs.length; k++) { const j = gs[k][1].indexOf(op.n); if (j >= 0) return k * 100 + j; } return (gs.length - 1) * 100; }; let grupo = -1;
+    [...O[campo].entries()].sort((a, b) => gs ? lugar(a) - lugar(b) : (a[0] === 0 ? -1 : a[0] >= novo ? 0 : 1) - (b[0] === 0 ? -1 : b[0] >= novo ? 0 : 1)).forEach(([i, op]) => {
+      if (gs) { const k = Math.floor(lugar([i, op]) / 100); if (k !== grupo) { grupo = k; const t = document.createElement('h3'); t.textContent = gs[k][0]; ops.append(t); } }
       const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.c = campo; bt.dataset.i = i; bt.title = op.n; bt.setAttribute('aria-label', op.n); bt.onclick = () => escolher(campo, i);
       if (tipo === 'cor') { if (op.cor) bt.style.setProperty('--c', op.cor); else bt.className = 'sem'; } else { const m = { b: bt, campo, i, vista: a, velha: true, perto: false }; bt.mini = m; minis.push(m); olheiro.observe(bt); }
       ops.append(bt);
@@ -289,7 +300,7 @@ for (const b of document.querySelectorAll('[data-pronto]')) b.onclick = () => { 
 // ---------- boneco pela foto ----------
 // tudo acontece neste aparelho: a foto não é enviada nem guardada
 const TXT_FOTO = 'Olhe de frente, com o rosto bem iluminado. A foto não sai do seu aparelho: ela só serve para montar o boneco.'; let fotoMod = null, fluxo = null, fotoVez = 0;
-const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=10', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
+const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=11', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
 const dizer = t => { $('fotosP').textContent = t; }, mostra = (id, sim) => { $(id).hidden = !sim; };
 function fechaCam() { if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; $('fotosV').srcObject = null; }
 function telaFoto(e) { mostra('fotosQ', e !== 'inicio'); mostra('fotosV', e === 'camera'); mostra('fotosI', e === 'lendo'); mostra('fotosTira', e === 'camera'); mostra('fotosCam', e === 'inicio'); mostra('fotosArq', e !== 'lendo'); }
