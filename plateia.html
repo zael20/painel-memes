@@ -44,14 +44,14 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="vendor/three-avatar.min.js?v=7"></script>
-<script src="avatar-base.js?v=7"></script>
-<script src="avatar-opcoes.js?v=7"></script>
-<script src="avatar-rosto.js?v=7"></script>
-<script src="avatar-cabelo.js?v=7"></script>
-<script src="avatar-roupa.js?v=7"></script>
-<script src="avatar-coisas.js?v=7"></script>
-<script src="avatar.js?v=7"></script>
+<script src="vendor/three-avatar.min.js?v=8"></script>
+<script src="avatar-base.js?v=8"></script>
+<script src="avatar-opcoes.js?v=8"></script>
+<script src="avatar-rosto.js?v=8"></script>
+<script src="avatar-cabelo.js?v=8"></script>
+<script src="avatar-roupa.js?v=8"></script>
+<script src="avatar-coisas.js?v=8"></script>
+<script src="avatar.js?v=8"></script>
 <script>
 'use strict';
 const Q = new URLSearchParams(location.search);
@@ -411,7 +411,7 @@ function modoTeste() {
     if (r < .4) diz(n, um(fs)); else if (r < .62) diz(n, um(['!ovo', '!tomate', '!flor'])); else if (r < .85) diz(n, um(['!ovo', '!tomate', '!flor']) + ' @' + um(ns)); else diz(n, '!pular');
   }, 900);
 }
-window.__plateia = { area: () => AREA, aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
+window.__plateia = { nicks: () => lugar.filter(p => p && p.login).map(p => p.login), area: () => AREA, aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
 quadro();
 if (TESTE) modoTeste(); else if (CANAL) conectar();
 </script>

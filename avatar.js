@@ -130,7 +130,7 @@
   // faz um pedaço do trabalho por vez, para a live nunca engasgar. ms = tempo que pode gastar agora
   let pausa = 0;
   function trabalhar(ms = 5) {
-    if (!fila.length && !atual) return false; if (!ligar()) { fila = []; return false; } if (B.lento) { if (performance.now() < pausa) return true; ms = 1; }
+    if (!fila.length && !atual) return false; if (!ligar()) { fila = []; return false; } if (B.lento) { if (performance.now() < pausa) return true; if (atual && !atual.monta || !atual) ms = 1; } let pesou = false;
     const fim = performance.now() + ms;
     do {
       if (!atual) {
@@ -139,14 +139,14 @@
         const t0 = performance.now(); j.k = k; j.b.modelo = j.b.modelo || new Modelo(j.b.look); const o = VISTAS[j.vista](j.b.jeito); j.monta = o.so ? null : j.b.modelo.passosCorpo(o.pose || 'pe'); j.i = 0; j.t = 0; atual = j; if (performance.now() - t0 > ms) return true;   // montar já gastou a vez
       }
       const j = atual, t1 = performance.now(); if (j.monta) { if (j.monta.next().done) j.monta = null; continue; }
-      if (!j.g) { j.g = j.b.modelo.grupo(VISTAS[j.vista](j.b.jeito)); j.q = quadroDe(j.px); j.N = ritmo.n; preparar(j.q); continue; } passada(j.g, j.q, fora(j.i, j.N), j.N); j.i++;
+      if (!j.g) { j.g = j.b.modelo.grupo(VISTAS[j.vista](j.b.jeito)); j.q = quadroDe(j.px); j.N = ritmo.n; preparar(j.q); if (B.lento) break; continue; } pesou = true; passada(j.g, j.q, fora(j.i, j.N), j.N); j.i++;
       if (j.i >= j.N) {
         const im = guardaFoto(j.px, revelar(j.N)); j.b.fotos[j.vista] = im; if (j.k) { if (bancos.size > 60) bancos.clear(); bancos.set(j.k, im); } atual = null; j.t += performance.now() - t1;
         ritmo.ms = ritmo.ms ? ritmo.ms * .7 + j.t / j.N * .3 : j.t / j.N; ritmo.n = B.lento || ritmo.ms > 25 ? 4 : ritmo.ms > 12 ? 6 : 12;   // computador fraco: menos passadas por foto
         if (!fila.some(f => f.b === j.b)) { j.b.modelo && j.b.modelo.solta(); j.b.modelo = null; }
       } else j.t += performance.now() - t1;
     } while (performance.now() < fim);
-    if (B.lento) pausa = performance.now() + 220;   // sem placa de vídeo cada passada é cara: espaça para não travar os memes
+    if (B.lento && pesou) pausa = performance.now() + 220;   // sem placa de vídeo cada passada é cara: espaça para não travar os memes
     return true;
   }
   class Boneco {
@@ -155,9 +155,9 @@
       if (!ligar() || (B.lento && !proprio)) { this.reserva = vagoRes(B.hash(B.codigo(look)) % RES.n); pedeReserva(); }
     }
     // pede as imagens no tamanho certo. Se o tamanho mudou, as antigas continuam valendo até as novas ficarem prontas
-    prepara(escala, urgente) {
+    prepara(escala, urgente, so = ORDEM) {   // so = lista de fotos, quando não precisa de todas
       if (this.reserva != null) return; const px = pxDe(escala);
-      if (this.px !== px) { this.px = px; fila = fila.filter(f => f.b !== this); ORDEM.forEach((vista, i) => fila.push({ b: this, vista, px, peso: (i < 2 ? 0 : 100) + i })); }
+      if (this.px !== px) { this.px = px; fila = fila.filter(f => f.b !== this); so.forEach((vista, i) => fila.push({ b: this, vista, px, peso: (i < 2 ? 0 : 100) + i })); }
       if (urgente) for (const f of fila) if (f.b === this && f.peso >= 20) f.peso = 10 + f.peso % 100;
     }
     foto(v) { return this.reserva != null ? RES.fotos[this.reserva] && RES.fotos[this.reserva][v] : this.fotos[v]; }

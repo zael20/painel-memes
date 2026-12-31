@@ -113,14 +113,14 @@
 </dialog>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="vendor/three-avatar.min.js?v=7"></script>
-<script src="avatar-base.js?v=7"></script>
-<script src="avatar-opcoes.js?v=7"></script>
-<script src="avatar-rosto.js?v=7"></script>
-<script src="avatar-cabelo.js?v=7"></script>
-<script src="avatar-roupa.js?v=7"></script>
-<script src="avatar-coisas.js?v=7"></script>
-<script src="avatar.js?v=7"></script>
+<script src="vendor/three-avatar.min.js?v=8"></script>
+<script src="avatar-base.js?v=8"></script>
+<script src="avatar-opcoes.js?v=8"></script>
+<script src="avatar-rosto.js?v=8"></script>
+<script src="avatar-cabelo.js?v=8"></script>
+<script src="avatar-roupa.js?v=8"></script>
+<script src="avatar-coisas.js?v=8"></script>
+<script src="avatar.js?v=8"></script>
 <script>
 'use strict';   // não criar aqui uma variável chamada B: o endereço plateia-live.github.io já usa esse nome
 const A = window.AVATAR, AV = window.AV3, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
@@ -285,7 +285,7 @@ for (const b of document.querySelectorAll('[data-pronto]')) b.onclick = () => { 
 // ---------- boneco pela foto ----------
 // tudo acontece neste aparelho: a foto não é enviada nem guardada
 const TXT_FOTO = 'Olhe de frente, com o rosto bem iluminado. A foto não sai do seu aparelho: ela só serve para montar o boneco.'; let fotoMod = null, fluxo = null, fotoVez = 0;
-const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=7', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
+const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=8', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
 const dizer = t => { $('fotosP').textContent = t; }, mostra = (id, sim) => { $(id).hidden = !sim; };
 function fechaCam() { if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; $('fotosV').srcObject = null; }
 function telaFoto(e) { mostra('fotosQ', e !== 'inicio'); mostra('fotosV', e === 'camera'); mostra('fotosI', e === 'lendo'); mostra('fotosTira', e === 'camera'); mostra('fotosCam', e === 'inicio'); mostra('fotosArq', e !== 'lendo'); }

@@ -219,7 +219,7 @@ function plateiaAplicar() {
     plCanal = canal; plSig = ''; plLimpar = p.limpar || 0;
     plEl = document.createElement('iframe'); plEl.id = 'plateia';
     plEl.onload = () => { plSig = ''; plateiaAplicar(); };
-    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 7, ...cfg, canal, ...(CFG.PRINCIPAL ? {} : { s: CFG.SALA }) });
+    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 8, ...cfg, canal, ...(CFG.PRINCIPAL ? {} : { s: CFG.SALA }) });
     document.documentElement.insertBefore(plEl, document.body);
   }
   plEl.style.display = p.escondida ? 'none' : '';
@@ -440,7 +440,7 @@ function publicarFila() {
     tocados,
     roleta: roletaEl ? { id: roletaEl.dataset.rid, res: roletaEl.dataset.res || '' } : null,
     na_tela: [...els.keys()],
-    plateia: plApi() ? plApi().estado().pessoas : null,
+    plateia: plApi() ? plApi().estado().pessoas : null, plateiaNicks: plApi() ? plApi().nicks().slice(0, 80) : [],
     sons: [...audios.entries()].filter(([, l]) => l.some(a => !a.paused)).map(([id]) => id)
   } }).catch(() => {});
 }
