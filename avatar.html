@@ -2,108 +2,248 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monte o seu boneco da plateia</title>
-<meta name="description" content="Escolha pele, cabelo, roupa, rosto e acessório e use o seu boneco na live.">
-<!-- Página do !avatar: não tem login nem banco. Ela só monta o comando !look, que a pessoa cola no chat. -->
+<meta name="description" content="Crie o seu boneco: rosto, cabelo, roupa, bichinho e banquinho. Ele aparece na plateia da live quando você fala no chat.">
+<!-- Página do !avatar. Sem login: a pessoa digita o nick da Twitch e o boneco fica guardado no banco (patch24).
+     Quem salva primeiro fica dono do nick; outro aparelho só troca depois de confirmar no chat da Twitch. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
 <style>
-  :root { color-scheme:dark; --fundo:#15102f; --caixa:#221949; --linha:#4a3a8c; --txt:#f3f0ff; --sub:#b9afe0; --ouro:#ffcf33; --tinta:#17182a; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--fundo); color:var(--txt); font:17px/1.45 "Segoe UI",system-ui,sans-serif; padding-bottom:170px; }
-  main { max-width:640px; margin:auto; padding:16px; }
-  h1 { font-size:26px; line-height:1.15; margin:4px 0 6px; }
-  p { margin:0; } .sub { color:var(--sub); font-size:15px; }
-  .palco { position:sticky; top:0; z-index:2; background:var(--fundo); padding:8px 0; }
-  .palco canvas { display:block; width:100%; height:auto; border-radius:14px; background:linear-gradient(#2a1d5c,#1c1440); border-top:4px solid #8b5cf6; }
-  fieldset { border:0; margin:18px 0 0; padding:0; min-width:0; }
-  legend { font-weight:700; padding:0; margin-bottom:8px; }
-  .ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; }
-  .ops.cores { grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); }
-  label { position:relative; display:block; cursor:pointer; }
-  label input { position:absolute; inset:0; opacity:0; margin:0; width:100%; height:100%; cursor:pointer; }
-  .op { display:block; min-height:52px; border:3px solid transparent; border-radius:12px; background:var(--caixa); text-align:center; font-size:14px; padding:4px; }
-  .op canvas { display:block; width:76px; height:76px; margin:auto; }
-  .cores .op { padding:0; }
-  input:checked + .op { border-color:var(--ouro); }
-  input:focus-visible + .op, button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
-  .barra { position:fixed; left:0; right:0; bottom:0; z-index:3; background:var(--caixa); border-top:1px solid var(--linha); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  .barra > div { max-width:608px; margin:auto; }
-  .lin { display:flex; gap:10px; align-items:stretch; }
-  #cmd { flex:1; min-width:0; background:var(--fundo); border:1px solid var(--linha); border-radius:10px; padding:12px; font:700 18px ui-monospace,Consolas,monospace; user-select:all; white-space:nowrap; overflow:auto; }
-  button { min-height:50px; border:0; border-radius:10px; padding:0 18px; font:700 17px inherit; font-family:inherit; cursor:pointer; background:var(--ouro); color:var(--tinta); }
-  button.sec { background:var(--caixa); color:var(--txt); border:1px solid var(--linha); margin-top:14px; }
-  #dica { margin-top:8px; }
+  :root { color-scheme:dark; --fundo:#17102e; --caixa:#241a48; --caixa2:#32255f; --linha:#4b3b86; --txt:#f6f2ff; --sub:#c0b5e6; --ouro:#ffcf33; --tinta:#1b1430; --barra:148px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { scroll-padding-top:46vh; }
+  body { margin:0; background:var(--fundo); color:var(--txt); font:400 17px/1.4 Fredoka,"Segoe UI",system-ui,sans-serif; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; touch-action:manipulation; }
+  :focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  h1 { font-size:20px; font-weight:600; margin:0; }
+  .app { max-width:1180px; margin:auto; padding-bottom:calc(var(--barra) + env(safe-area-inset-bottom)); }
+
+  .topo { position:sticky; top:0; z-index:5; background:var(--fundo); }
+  .palco { position:relative; height:39vh; min-height:230px; max-height:430px; overflow:hidden; background:radial-gradient(ellipse 62% 74% at 50% 46%,#6a4bc4 0,#3c2a7e 52%,#22174a 100%); border-bottom:5px solid #8b5cf6; }
+  .palco::after { content:""; position:absolute; left:18%; right:18%; bottom:-26px; height:60px; border-radius:50%; background:#0004; }
+  #boneco { position:absolute; inset:0; z-index:1; } #boneco svg { width:100%; height:100%; display:block; }
+  .titulo { position:absolute; left:14px; top:12px; z-index:2; max-width:46%; } .titulo p { display:none; margin:4px 0 0; font-size:15px; line-height:1.3; color:var(--sub); }
+  .acoes { position:absolute; right:10px; top:10px; z-index:2; display:grid; gap:8px; }
+  .acoes button { min-height:44px; padding:0 14px; border:0; border-radius:22px; background:#0f0a24b3; font-size:15px; font-weight:500; }
+  .acoes button:disabled { opacity:.4; }
+  .prontos { position:absolute; left:10px; bottom:12px; z-index:2; display:grid; gap:6px; }
+  .prontos button { min-height:40px; padding:0 14px; border:0; border-radius:20px; background:var(--ouro); color:var(--tinta); font-size:15px; font-weight:600; }
+
+  .abas { display:flex; gap:6px; overflow-x:auto; padding:10px 12px; scrollbar-width:none; background:var(--fundo); } .abas::-webkit-scrollbar { display:none; }
+  .abas button { flex:none; min-height:44px; padding:0 16px; border:0; border-radius:22px; background:var(--caixa); color:var(--sub); font-weight:500; }
+  .abas button[aria-selected=true] { background:var(--txt); color:var(--tinta); font-weight:600; }
+
+  .painel { padding:4px 14px 20px; }
+  .grupo { margin:16px 0 26px; } .grupo > h2 { font-size:18px; font-weight:600; margin:0 0 10px; }
+  .ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:8px; }
+  .ops button { position:relative; aspect-ratio:1; padding:0; border:3px solid transparent; border-radius:16px; background:var(--caixa); overflow:hidden; }
+  .ops button svg { width:100%; height:100%; display:block; pointer-events:none; }
+  .ops button[aria-pressed=true] { border-color:var(--ouro); background:var(--caixa2); }
+  .cores { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:6px; }
+  .cores button { height:44px; border:3px solid transparent; border-radius:14px; background:var(--c); padding:0; box-shadow:inset 0 0 0 1px #ffffff2e; }
+  .cores button[aria-pressed=true] { border-color:var(--fundo); outline:4px solid var(--ouro); outline-offset:-1px; }
+  .cores .sem { background:repeating-linear-gradient(135deg,var(--caixa) 0 8px,var(--caixa2) 8px 16px); }
+  .reguas { display:grid; gap:14px 30px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .regua { display:grid; grid-template-columns:auto 1fr auto; gap:0 12px; align-items:center; }
+  .regua b { grid-column:1/-1; font-weight:500; } .regua span { color:var(--sub); font-size:14px; min-width:52px; } .regua span:last-child { text-align:right; }
+  input[type=range] { appearance:none; width:100%; height:44px; margin:0; background:none; cursor:pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height:10px; border-radius:5px; background:linear-gradient(90deg,var(--linha) 49.500%,var(--txt) 49.500% 50.500%,var(--linha) 50.500%); }
+  input[type=range]::-moz-range-track { height:10px; border-radius:5px; background:var(--linha); }
+  input[type=range]::-webkit-slider-thumb { appearance:none; width:30px; height:30px; margin-top:-10px; border-radius:50%; background:var(--ouro); border:4px solid var(--tinta); }
+  input[type=range]::-moz-range-thumb { width:24px; height:24px; border-radius:50%; background:var(--ouro); border:4px solid var(--tinta); }
+  .zerar { margin-top:10px; min-height:44px; padding:0 16px; border:2px solid var(--linha); border-radius:22px; background:none; color:var(--sub); font-size:15px; }
+
+  .salvar { position:fixed; left:0; right:0; bottom:0; z-index:6; background:var(--caixa); border-top:1px solid var(--linha); padding:12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .salvar form { max-width:640px; margin:auto; display:grid; grid-template-columns:1fr auto; gap:6px 10px; }
+  .salvar label { grid-column:1/-1; font-size:15px; font-weight:500; }
+  #nick { min-width:0; height:52px; padding:0 16px; border:2px solid var(--linha); border-radius:14px; background:var(--fundo); font-size:18px; } #nick::placeholder { color:#9486c4; }
+  #ok { height:52px; padding:0 24px; border:0; border-radius:14px; background:var(--ouro); color:var(--tinta); font-size:18px; font-weight:600; } #ok:disabled { opacity:.6; }
+  #aviso { grid-column:1/-1; margin:0; min-height:21px; font-size:15px; color:var(--sub); } #aviso.bom { color:#7ff0ae; } #aviso.ruim { color:#ffb1b8; }
+  #aviso code { user-select:all; background:var(--fundo); padding:3px 8px; border-radius:7px; color:var(--ouro); font:600 16px ui-monospace,Consolas,monospace; white-space:nowrap; }
+  #aviso button { min-height:36px; margin-left:4px; padding:0 14px; border:0; border-radius:18px; background:var(--ouro); color:var(--tinta); font-weight:600; font-size:15px; }
+  footer { padding:10px 14px 24px; color:var(--sub); font-size:13px; } footer a { color:inherit; }
+
+  @media (min-width:900px) {
+    html { scroll-padding-top:20px; }
+    .app { display:grid; grid-template-columns:minmax(380px,44%) 1fr; gap:0 26px; padding:20px 20px var(--barra); }
+    .topo { display:contents; } .palco { position:sticky; top:20px; grid-area:1/1/4/2; height:calc(100vh - var(--barra) - 44px); max-height:none; border-radius:22px; border-bottom-width:8px; }
+    .abas { position:sticky; top:0; z-index:4; grid-area:1/2; flex-wrap:wrap; padding:20px 0 12px; margin-top:-20px; } .lado { grid-area:2/2; } .painel { padding:0; } .titulo p { display:block; } .ops { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); }
+    h1 { font-size:26px; } .titulo { left:22px; top:18px; } .prontos { left:20px; bottom:20px; } .acoes { right:18px; top:18px; }
+  }
+  @media (max-height:560px) and (max-width:899px) { .topo { position:static; } html { scroll-padding-top:0; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>Monte o seu boneco</h1>
-  <p class="sub">Ele senta na plateia da live quando você fala no chat.</p>
-  <div class="palco"><canvas id="previa" width="1200" height="440" role="img" aria-label="Seu boneco de frente e de costas"></canvas></div>
-  <button class="sec" id="sorte" type="button">Sortear um boneco</button>
-  <div id="campos"></div>
-</main>
-<div class="barra"><div>
-  <div class="lin"><div id="cmd"></div><button id="copiar" type="button">Copiar</button></div>
-  <p class="sub" id="dica" aria-live="polite">Copie e cole no chat da live.</p>
-</div></div>
-<script src="avatar.js?v=1"></script>
+<div class="app">
+  <div class="topo">
+    <div class="palco">
+      <div id="boneco" role="img" aria-label="Seu boneco"></div>
+      <div class="titulo"><h1>Monte o seu boneco</h1><p>Ele senta na plateia da live quando você fala no chat.</p></div>
+      <div class="acoes"><button type="button" id="virar">Ver de costas</button><button type="button" id="zoom">Ver inteiro</button><button type="button" id="desfazer" disabled>Desfazer</button></div>
+      <div class="prontos"><button type="button" data-pronto="ela">Feminino</button><button type="button" data-pronto="ele">Masculino</button><button type="button" data-pronto="doido">Maluco</button></div>
+    </div>
+    <div class="abas" role="tablist" aria-label="O que editar" id="abas"></div>
+  </div>
+  <div class="lado">
+    <div class="painel" id="painel" role="tabpanel"></div>
+    <footer>Rosto, cabelos e roupas de base: <a href="https://avataaars.com/" target="_blank" rel="noopener">Avataaars</a>, de Pablo Stanley, via <a href="https://www.dicebear.com/styles/avataaars/" target="_blank" rel="noopener">DiceBear</a>.</footer>
+  </div>
+</div>
+<div class="salvar"><form id="form" autocomplete="off">
+  <label for="nick">Seu nick da Twitch</label>
+  <input id="nick" name="nick" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="o mesmo do chat"><button id="ok">Salvar</button>
+  <p id="aviso" role="status" aria-live="polite">Depois é só falar no chat que ele aparece.</p>
+</form></div>
+<script src="config.js"></script>
+<script src="sala.js?v=2"></script>
+<script src="avatar-pecas.js?v=3"></script>
+<script src="avatar-desenhos.js?v=3"></script>
+<script src="avatar.js?v=3"></script>
 <script>
 'use strict';
-const A = window.AVATAR, $ = id => document.getElementById(id);
-const TITULOS = { pele:'Pele', cabelo:'Cabelo', tomCabelo:'Cor do cabelo', roupa:'Roupa', cor:'Cor da roupa', rosto:'Rosto', acessorio:'Acessório' };
-const AMOSTRA = { pele: i => A.PELES[i], tomCabelo: i => A.CABELOS[i], cor: i => A.CORES[A.NOMES_COR[i]] };
-let look = null;
-try { look = A.ler(localStorage.getItem('avatar_look')); } catch {}
-const sortear = () => Object.fromEntries(A.CAMPOS.map(c => [c, Math.floor(Math.random() * A.OPCOES[c].length)]));
-look = look || sortear();
+const A = window.AVATAR, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
+const guarda = { ler: k => { try { return localStorage.getItem(k); } catch { return null; } }, por: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
-for (const c of A.CAMPOS) {
-  const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div');
-  l.textContent = TITULOS[c]; d.className = 'ops' + (AMOSTRA[c] ? ' cores' : '');
-  A.OPCOES[c].forEach((nome, i) => {
-    const lb = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span');
-    r.type = 'radio'; r.name = c; r.value = i; r.setAttribute('aria-label', nome); s.className = 'op'; lb.title = nome;
-    if (AMOSTRA[c]) s.style.background = AMOSTRA[c](i);
-    else { const cv = document.createElement('canvas'); cv.width = cv.height = 152; cv.dataset.c = c; cv.dataset.i = i; s.append(cv, nome); }
-    r.onchange = () => { look = { ...look, [c]: i }; mudou(); };
-    lb.append(r, s); d.append(lb);
-  });
-  f.append(l, d); $('campos').append(f);
+// ---------- o que aparece em cada aba ----------
+// [campo, título] = lista ou cores; [campo, título, começo, fim] = régua; se = só mostra quando faz sentido
+const ROSTO = { x: 26, y: -46, w: 212, h: 236 }, INTEIRO = { x: -40, y: -70, w: 344, h: 430 }, CARA = { x: 56, y: 60, w: 152, h: 132 }, BUSTO = { x: 14, y: 176, w: 236, h: 180 };
+const tem = c => l => l[c] > 0;
+const ABAS = [
+  { n:'Corpo', v:'corpo', g:[['pele','Cor da pele'], ['altura','Altura','baixo','alto'], ['peso','Corpo','magro','cheinho'], ['cabeca','Tamanho da cabeça','pequena','cabeção']] },
+  { n:'Rosto', v:'rosto', g:[['forma','Formato do rosto', ROSTO], ['larguraRosto','Largura','fino','largo'], ['testa','Testa','curta','alta'], ['bochecha','Bochecha','magra','cheia'], ['mandibula','Mandíbula','fina','quadrada'], ['queixo','Queixo','curto','comprido'], ['orelha','Orelha', ROSTO], ['tamOrelha','Tamanho da orelha','pequena','grande'], ['marcas','Marcas do rosto', CARA], ['pintura','Pintura', CARA]] },
+  { n:'Olhos', v:'rosto', g:[['olhos','Tipo de olho', CARA], ['corOlhos','Cor dos olhos'], ['tamOlhos','Tamanho','pequeno','grande'], ['abreOlhos','Abertura','fechado','aberto'], ['distOlhos','Distância','juntos','separados'], ['altOlhos','Posição','acima','abaixo'], ['giroOlhos','Inclinação','caído','puxado'], ['cilios','Cílios', CARA], ['sombra','Sombra']] },
+  { n:'Sobrancelha', v:'rosto', g:[['sobrancelha','Tipo de sobrancelha', CARA], ['corSobr','Cor'], ['grossSobr','Grossura','fina','grossa'], ['tamSobr','Tamanho','curta','comprida'], ['altSobr','Posição','acima','abaixo'], ['distSobr','Distância','juntas','separadas'], ['giroSobr','Inclinação','triste','brava']] },
+  { n:'Nariz', v:'rosto', g:[['nariz','Tipo de nariz', CARA], ['tamNariz','Tamanho','pequeno','grande'], ['largNariz','Largura','fino','largo'], ['altNariz','Posição','acima','abaixo']] },
+  { n:'Boca', v:'rosto', g:[['boca','Tipo de boca', CARA], ['corBoca','Cor dos lábios', null, l => O.boca[l.boca].labio], ['tamBoca','Tamanho','pequena','grande'], ['largBoca','Largura','estreita','larga'], ['altBoca','Posição','acima','abaixo']] },
+  { n:'Cabelo', v:'rosto', g:[['cabelo','Cabelo', { x: 2, y: -42, w: 260, h: 260 }], ['corCabelo','Cor do cabelo'], ['mecha','Segunda cor', { x: 2, y: -42, w: 260, h: 260 }], ['corMecha','Cor da mecha', null, l => l.mecha > 0 && l.mecha < 5], ['volume','Volume','baixo','cheio']] },
+  { n:'Barba', v:'rosto', g:[['barba','Barba e bigode', { x: 40, y: 56, w: 184, h: 176 }], ['corBarba','Cor da barba', null, tem('barba')]] },
+  { n:'Roupa', v:'corpo', g:[['roupa','Roupa', BUSTO], ['corRoupa','Cor da roupa'], ['corRoupa2','Cor dos detalhes e da estampa'], ['estampa','Estampa', BUSTO, l => !O.roupa[l.roupa].semEstampa]] },
+  { n:'Calça e pés', v:'corpo', g:[['baixo','Parte de baixo', { x: 14, y: 236, w: 236, h: 122 }, l => !O.roupa[l.roupa].vestido], ['corBaixo','Cor', null, l => !O.roupa[l.roupa].vestido], ['calcado','Calçado', { x: 54, y: 262, w: 156, h: 96 }, l => !O.baixo[l.baixo].semPe], ['corCalcado','Cor do calçado', null, l => !O.baixo[l.baixo].semPe]] },
+  { n:'Cabeça', v:'rosto', g:[['acessorio','Na cabeça', { x: 6, y: -66, w: 252, h: 270 }], ['corAcessorio','Cor', null, tem('acessorio')]] },
+  { n:'Óculos e brinco', v:'rosto', g:[['oculos','Óculos', CARA], ['corOculos','Cor dos óculos', null, tem('oculos')], ['tamOculos','Tamanho dos óculos','pequeno','grande', tem('oculos')], ['altOculos','Posição dos óculos','acima','abaixo', tem('oculos')], ['brinco','Brinco', { x: 36, y: 86, w: 110, h: 96 }], ['corBrinco','Cor do brinco', null, tem('brinco')]] },
+  { n:'Enfeites', v:'corpo', g:[['mao','Na mão', { x: 126, y: 96, w: 200, h: 262 }], ['corMao','Cor', null, tem('mao')], ['costas','Nas costas', { x: -44, y: 100, w: 352, h: 256 }], ['corCostas','Cor', null, tem('costas')], ['pescoco','No pescoço', { x: 62, y: 160, w: 140, h: 116 }], ['corPescoco','Cor', null, tem('pescoco')]] },
+  { n:'Bichinho', v:'corpo', g:[['bicho','Bichinho', { x: 34, y: -86, w: 196, h: 196 }], ['corBicho','Cor', null, tem('bicho')], ['lugarBicho','Onde ele fica', INTEIRO, tem('bicho')]] },
+  { n:'Banquinho', v:'corpo', g:[['assento','Banquinho', { x: -34, y: 96, w: 332, h: 262 }], ['corAssento','Cor'], ['corAssento2','Cor dos detalhes']] }
+];
+const COR_DE = { acessorio: 'corAcessorio', bicho: 'corBicho', costas: 'corCostas', mao: 'corMao', assento: 'corAssento' };   // opções que já vêm com uma cor boa
+
+// ---------- estado ----------
+let look = A.ler(guarda.ler('avatar_look')) || A.sortear(), aba = 0, atras = false, inteiro = null, historia = [];
+function mudar(novo, junta) {   // junta: arrastar a régua conta como uma mudança só
+  if (!junta) { historia.push(A.codigo(look)); if (historia.length > 60) historia.shift(); }
+  look = novo; guarda.por('avatar_look', A.codigo(look)); pintar(); avisar('');
 }
-function mudou() {
-  for (const c of A.CAMPOS) document.querySelector(`input[name="${c}"][value="${look[c]}"]`).checked = true;
-  $('cmd').textContent = '!look ' + A.codigo(look);
-  $('dica').textContent = 'Copie e cole no chat da live.';
-  try { localStorage.setItem('avatar_look', A.codigo(look)); } catch {}
-  document.querySelectorAll('.op canvas').forEach(cv => {   // miniatura de cada opção, já com o resto do seu boneco
-    const g = cv.getContext('2d'), roupa = cv.dataset.c === 'roupa';
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 152, 152);
-    g.translate(76, roupa ? 172 : 198); g.scale(roupa ? 1.25 : 1, roupa ? 1.25 : 1);
-    A.desenhar(g, { ...look, [cv.dataset.c]: +cv.dataset.i }, { frente: true });
-  });
+function escolher(campo, i) {
+  const n = { ...look, [campo]: i }, op = O[campo][i];
+  if (campo in COR_DE && i !== look[campo] && op.cor != null) n[COR_DE[campo]] = op.cor;
+  if (campo === 'assento' && i !== look.assento) n.corAssento2 = op.det;
+  if (campo === 'corCabelo') { if (look.corSobr === look.corCabelo) n.corSobr = i; if (look.corBarba === look.corCabelo) n.corBarba = i; }   // sobrancelha e barba acompanham até a pessoa mudar
+  if (campo === 'mecha' && i && look.corMecha === look.corCabelo) n.corMecha = look.corCabelo === 11 ? 13 : 11;
+  mudar(n);
 }
-$('sorte').onclick = () => { look = sortear(); mudou(); };
-$('copiar').onclick = async () => {
-  const t = $('cmd').textContent; let ok = false;
-  try { await navigator.clipboard.writeText(t); ok = true; } catch {
-    const s = getSelection(), r = document.createRange(); r.selectNodeContents($('cmd')); s.removeAllRanges(); s.addRange(r);
-    try { ok = document.execCommand('copy'); } catch {}
+
+// ---------- desenho ----------
+function pintar() {
+  const corpo = inteiro ?? ABAS[aba].v === 'corpo';
+  $('boneco').innerHTML = A.folha(A.completo(look, { costas: atras }), corpo ? { x: -60, y: -96, w: 384, h: 460 } : { x: -6, y: -58, w: 276, h: 290 }, ' aria-hidden="true"');
+  $('virar').textContent = atras ? 'Ver de frente' : 'Ver de costas'; $('zoom').textContent = corpo ? 'Ver o rosto' : 'Ver inteiro'; $('desfazer').disabled = !historia.length;
+  for (const g of $('painel').querySelectorAll('[data-se]')) g.hidden = !SE[g.dataset.se](look);
+  for (const b of $('painel').querySelectorAll('button[data-c]')) b.setAttribute('aria-pressed', look[b.dataset.c] === +b.dataset.i);
+  for (const r of $('painel').querySelectorAll('input[type=range]')) if (+r.value !== look[r.name]) r.value = look[r.name];
+  for (const m of minis) m.velha = true; agendar();
+}
+// as miniaturas são o próprio boneco da pessoa com aquela opção; só as que estão na tela são desenhadas
+let minis = [], marcado = 0;
+const olheiro = new IntersectionObserver(es => { for (const e of es) e.target.mini.perto = e.isIntersecting; agendar(); }, { rootMargin: '200px' });
+const agendar = () => { if (!marcado) marcado = requestAnimationFrame(() => { marcado = 0; const fim = performance.now() + 12; for (const m of minis) if (m.velha && m.perto) { if (performance.now() > fim) return agendar(); m.velha = false; m.b.innerHTML = mini(m.campo, m.i, m.vista); } }); };
+const SEM = { marcas: ['oculos', 'pintura'], pintura: ['oculos'], olhos: ['oculos'], cilios: ['oculos'], sobrancelha: ['oculos', 'acessorio'], nariz: ['barba'], boca: ['barba'], cabelo: ['acessorio', 'bicho'], mecha: ['acessorio', 'bicho'], acessorio: ['bicho'], orelha: ['acessorio', 'bicho', 'brinco'], forma: ['acessorio', 'bicho'], brinco: [], roupa: ['costas', 'mao', 'pescoco'], estampa: ['costas', 'mao', 'pescoco'], pescoco: ['costas', 'mao'] };
+function mini(campo, i, vista) {   // tira da miniatura o que esconderia a opção
+  const l = { ...look, [campo]: i }, op = O[campo][i];
+  for (const c of SEM[campo] || []) l[c] = 0;
+  if (campo in COR_DE && op.cor != null && i !== look[campo]) l[COR_DE[campo]] = op.cor;
+  if (campo === 'assento' && i !== look.assento) l.corAssento2 = op.det;
+  if (campo === 'orelha' || campo === 'brinco' || campo === 'forma') { l.cabelo = 25; l.barba = campo === 'forma' ? 0 : l.barba; }
+  if (campo === 'pescoco' && O.cabelo[l.cabelo].nuca && O.cabelo[l.cabelo].nuca[0] > 200) l.cabelo = 25;
+  if (['roupa', 'estampa', 'baixo', 'calcado', 'costas', 'pescoco'].includes(campo)) l.barba = O.barba[l.barba].n === 'barbão' ? 1 : l.barba;
+  const costas = campo === 'costas' || campo === 'assento' ? atras : false;
+  return A.folha(campo === 'assento' || vista.y > 90 ? A.completo(l, { costas }) : A.pessoa(l, { costas }), vista, ' aria-hidden="true"');
+}
+
+// ---------- montagem da aba ----------
+let SE = {};
+function abrir(n, foco) {
+  aba = n; inteiro = null; SE = {}; olheiro.disconnect(); minis = [];
+  $('abas').replaceChildren(...ABAS.map((a, i) => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.textContent = a.n; b.setAttribute('aria-selected', i === n); b.tabIndex = i === n ? 0 : -1; b.onclick = () => abrir(i, true); return b; }));
+  const abaEl = $('abas').children[n], fila = $('abas'); fila.scrollLeft = abaEl.offsetLeft - fila.clientWidth / 2 + abaEl.offsetWidth / 2; if (foco) abaEl.focus({ preventScroll: true });
+  const saida = []; let reguas = null;
+  for (const [campo, titulo, a, b, c] of ABAS[n].g) {
+    const tipo = A.TIPO[campo], se = tipo === 'regua' ? c : b;
+    if (tipo === 'regua') {
+      if (!reguas) { reguas = document.createElement('section'); reguas.className = 'grupo'; reguas.innerHTML = '<h2>Ajustes</h2><div class="reguas"></div>'; saida.push(reguas); }
+      const d = document.createElement('label'); d.className = 'regua'; d.innerHTML = '<b></b><span></span><input type="range" min="0" max="20"><span></span>'; const [nome, i, r, f] = d.children; nome.textContent = titulo; i.textContent = a; f.textContent = b; r.name = campo; r.value = look[campo];
+      let solto = true; r.oninput = () => { mudar({ ...look, [campo]: +r.value }, !solto); solto = false; }; r.onchange = () => { solto = true; };
+      r.onpointerdown = () => { solto = true; }; if (se) { d.dataset.se = campo; SE[campo] = se; } reguas.lastChild.append(d);
+      continue;
+    }
+    if (reguas) { fecha(reguas); reguas = null; }
+    const g = document.createElement('section'); g.className = 'grupo'; const h = document.createElement('h2'); h.textContent = titulo; const ops = document.createElement('div'); ops.className = tipo === 'cor' ? 'cores' : 'ops'; ops.setAttribute('role', 'group'); ops.setAttribute('aria-label', titulo); g.append(h, ops);
+    O[campo].forEach((op, i) => {
+      const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.c = campo; bt.dataset.i = i; bt.title = op.n; bt.setAttribute('aria-label', op.n); bt.onclick = () => escolher(campo, i);
+      if (tipo === 'cor') { if (op.cor) bt.style.setProperty('--c', op.cor); else bt.className = 'sem'; } else { const m = { b: bt, campo, i, vista: a, velha: true, perto: false }; bt.mini = m; minis.push(m); olheiro.observe(bt); }
+      ops.append(bt);
+    });
+    if (se) { g.dataset.se = campo; SE[campo] = se; } saida.push(g);
   }
-  $('dica').textContent = ok ? 'Copiado! Agora cole no chat da live e envie.' : 'Segure o dedo no comando para copiar.';
-};
-const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function quadro(t) {
-  const g = $('previa').getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1200, 440);
-  [[360, true], [840, false]].forEach(([x, frente], i) => {
-    g.save(); g.translate(x, 385); g.scale(1.75, 1.75); A.pufe(g, i);
-    A.desenhar(g, look, { frente, resp: parado ? 0 : Math.sin(t / 620 + i) * 1.6, fechado: !parado && frente && t % 3600 < 130 }); g.restore();
-  });
-  g.textAlign = 'center'; g.fillStyle = '#b9afe0'; g.font = '30px "Segoe UI",system-ui,sans-serif'; g.fillText('quando você fala', 360, 428); g.fillText('assistindo', 840, 428);
-  requestAnimationFrame(quadro);
+  if (reguas) fecha(reguas);
+  $('painel').replaceChildren(...saida); pintar();
 }
-mudou(); requestAnimationFrame(quadro);
+function fecha(sec) { const b = document.createElement('button'); b.type = 'button'; b.className = 'zerar'; b.textContent = 'Voltar os ajustes para o normal'; const cs = [...sec.querySelectorAll('input')].map(i => i.name); b.onclick = () => mudar({ ...look, ...Object.fromEntries(cs.map(c => [c, A.NEUTRO])) }); sec.append(b); }
+$('abas').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); abrir((aba + d + ABAS.length) % ABAS.length, true); } };
+$('abas').addEventListener('click', () => { const y = $('painel').getBoundingClientRect().top - $('abas').getBoundingClientRect().bottom; if (y < 0) scrollBy(0, y); });
+$('virar').onclick = () => { atras = !atras; if (atras) inteiro = true; pintar(); };
+$('zoom').onclick = () => { inteiro = !(inteiro ?? ABAS[aba].v === 'corpo'); pintar(); };
+$('desfazer').onclick = () => { const c = historia.pop(); if (c) { look = A.ler(c); guarda.por('avatar_look', c); pintar(); } };
+for (const b of document.querySelectorAll('[data-pronto]')) b.onclick = () => { inteiro = true; mudar(A.sortear(b.dataset.pronto)); };
+
+// ---------- salvar ----------
+// A chave deste aparelho prova que o boneco é da mesma pessoa nas próximas vezes. Ela nunca aparece na tela.
+let chave = guarda.ler('avatar_chave');
+if (!chave || chave.length < 20) { chave = [...crypto.getRandomValues(new Uint8Array(20))].map(n => n.toString(16).padStart(2, '0')).join(''); guarda.por('avatar_chave', chave); }
+const limpaNick = t => t.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.|m\.)?twitch\.tv\//, '').replace(/[/?].*$/, '').replace(/^@/, '');
+function avisar(t, tipo) { const a = $('aviso'); a.className = tipo || ''; a.textContent = t || 'Depois é só falar no chat que ele aparece.'; }
+$('nick').value = guarda.ler('avatar_nick') || '';
+// digitou um nick que já tem boneco salvo: oferece abrir ele aqui (útil em outro aparelho)
+$('nick').onchange = async () => {
+  const nick = limpaNick($('nick').value); if (!/^[a-z0-9_]{3,25}$/.test(nick)) return;
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/rest/v1/meme_avatares?select=codigo&nick=eq.' + nick, { headers: { apikey: CFG.SUPABASE_KEY, ...CFG.CAB } }); if (!r.ok) return;
+    const salvo = (await r.json())[0]?.codigo, l = salvo && A.ler(salvo); if (!l || salvo === A.codigo(look) || $('ok').disabled || limpaNick($('nick').value) !== nick) return;
+    const a = $('aviso'), b = document.createElement('button'); b.type = 'button'; b.textContent = 'Abrir ele aqui'; b.onclick = () => { mudar(l); avisar(''); };
+    a.className = ''; a.textContent = nick + ' já tem um boneco salvo. '; a.append(b); medir();
+  } catch {}
+};
+$('form').onsubmit = async e => {
+  e.preventDefault(); const nick = limpaNick($('nick').value); $('nick').value = nick;
+  if (!/^[a-z0-9_]{3,25}$/.test(nick)) { avisar('Escreva o seu nick da Twitch igual aparece no chat, sem espaços.', 'ruim'); $('nick').focus(); return; }
+  guarda.por('avatar_nick', nick); $('ok').disabled = true; $('ok').textContent = 'Salvando';
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/meme_avatar_salvar', { method: 'POST', headers: { apikey: CFG.SUPABASE_KEY, 'Content-Type': 'application/json', ...CFG.CAB }, body: JSON.stringify({ p_nick: nick, p_codigo: A.codigo(look), p_chave: chave }) });
+    if (!r.ok) throw new Error('banco ' + r.status);
+    const d = await r.json();
+    if (d.ok) avisar(`Salvo! Fale no chat como ${nick} e o seu boneco aparece na plateia.`, 'bom');
+    else if (d.confirmar) {
+      const cmd = '!meuboneco ' + d.confirmar, a = $('aviso'); a.className = ''; a.textContent = 'Esse nick já tem um boneco, feito em outro aparelho. Se o nick é seu, mande isto no chat durante a live: ';
+      const c = document.createElement('code'); c.textContent = cmd; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copiar'; b.onclick = async () => { try { await navigator.clipboard.writeText(cmd); b.textContent = 'Copiado'; } catch { getSelection().selectAllChildren(c); b.textContent = 'Copie o selecionado'; } }; a.append(c, b);
+    } else if (d.erro === 'fechado') avisar('O salvar ainda não está aberto para o público. O seu boneco fica guardado neste aparelho.', 'ruim');
+    else avisar('Não deu para salvar esse boneco. Recarregue a página e tente de novo.', 'ruim');
+  } catch { avisar('Não consegui salvar agora. Confira a internet e toque em Salvar de novo.', 'ruim'); }
+  $('ok').disabled = false; $('ok').textContent = 'Salvar'; medir();
+};
+const medir = () => document.documentElement.style.setProperty('--barra', document.querySelector('.salvar').offsetHeight + 'px');
+new ResizeObserver(medir).observe(document.querySelector('.salvar'));
+abrir(0);
 </script>
 </body>
 </html>

@@ -11,8 +11,10 @@
 
   OPÇÕES NO LINK (depois do ?), separadas por &
     canal=nome          canal da Twitch
-    lugares=16          quantos bonecos cabem (4 a 24)
+    largura=1920        largura da plateia: quanto mais larga, mais lugares lado a lado
+    filas=2             até quantas fileiras abrir quando a da frente lotar (1 a 3)
     tamanho=55          tamanho dos bonecos em % (20 a 130)
+    baloes=4            quantos balões de mensagem aparecem ao mesmo tempo (1 a 10)
     x=960  y=1080       lugar na tela: meio da plateia (x) e parte de baixo dela (y)
     jogar=1             liga as brincadeiras: !ovo !tomate !flor !pular !virar
     camera=17,96,420,236   onde fica a câmera (x,y,largura,altura): o ovo cai aí
@@ -28,8 +30,8 @@
     !ovo  !tomate  !flor           joga na streamer
     !ovo @nome                     joga em outra pessoa
     !pular  !virar                 pula / vira de frente
-    !look 3k20a154                 usa o boneco montado na página avatar.html (fica salvo)
-    !cor azul  !cabelo 3  !acessorio 2     muda só uma coisa (fica salvo)
+    !meuboneco a1b2c3    confirma o boneco feito em outro aparelho (a página avatar.html mostra o código)
+  Os bonecos montados na página avatar.html ficam no banco, um por nick. Quem não montou ganha um sorteado, sempre o mesmo.
   SÓ DONO E MODS
     !plateia off   !plateia on   !plateia limpar   !tirar @nome
 -->
@@ -40,7 +42,11 @@
 </head>
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
-<script src="avatar.js?v=1"></script>
+<script src="config.js"></script>
+<script src="sala.js?v=2"></script>
+<script src="avatar-pecas.js?v=3"></script>
+<script src="avatar-desenhos.js?v=3"></script>
+<script src="avatar.js?v=3"></script>
 <script>
 'use strict';
 const Q = new URLSearchParams(location.search);
@@ -51,11 +57,13 @@ const BOTS = 'nightbot,streamelements,streamlabs,moobot,fossabot,wizebot,sery_bo
 function lerCfg(o) {
   const c = String(o.camera || '').split(',').map(Number), temCam = c.length === 4 && c.every(Number.isFinite) && c[2] > 0 && c[3] > 0;
   return {
-    lugares: Math.round(lim(o.lugares, 16, 4, 24)), tamanho: lim(o.tamanho, 55, 20, 130) / 100,
+    largura: lim(o.largura, 1920, 200, 1920), filas: Math.round(lim(o.filas, 2, 1, 3)), baloes: Math.round(lim(o.baloes, 4, 1, 10)), tamanho: lim(o.tamanho, 55, 20, 130) / 100,
     x: lim(o.x, 960, 0, 1920), y: lim(o.y, 1080, 100, 1080), jogar: o.jogar === true || o.jogar === '1' || o.jogar === 'true',
     camera: temCam ? { x: c[0], y: c[1], w: c[2], h: c[3] } : { x: 560, y: 200, w: 800, h: 450 },
     espera: lim(o.espera, 8, 0, 600) * 1000, sair: lim(o.sair, 15, 1, 600) * 60000,
     balao: !nao(o.balao), palco: !nao(o.palco),
+    // bonecos do !avatar: 'sim' = todo mundo, 'teste' = só os nicks da lista, outro valor = ninguém
+    avatar: o.avatar || 'nao', testes: new Set(String(o.testes || '').toLowerCase().split(/[\s,]+/).filter(Boolean)),
     ignorar: new Set((BOTS + (o.ignorar || '')).toLowerCase().split(/[\s,]+/).map(s => s.replace(/^@/, '')).filter(Boolean))
   };
 }
@@ -65,30 +73,45 @@ const cv = document.getElementById('c'), g = cv.getContext('2d');
 const MAX_OBJETOS = 40;
 
 // ---------------- aparência ----------------
-// Bonecos editados ficam salvos no navegador do OBS: nome -> código do !look
-const salvos = new Map();
-try { const v = JSON.parse(localStorage.getItem('plateia_looks') || '[]'); if (Array.isArray(v)) for (const [n, c] of v) if (A.ler(c)) salvos.set(n, c); } catch {}
-const lookDe = login => A.ler(salvos.get(login)) || A.doNome(login);
-function salvarLook(login, look) {
-  if (TESTE) return;   // chat de mentira não grava nada
-  salvos.delete(login); salvos.set(login, A.codigo(look));   // vai para o fim: os mais antigos saem primeiro
-  while (salvos.size > 2000) salvos.delete(salvos.keys().next().value);
-  try { localStorage.setItem('plateia_looks', JSON.stringify([...salvos])); } catch {}
+// Bonecos montados pelo público: ficam no banco (tabela meme_avatares). Uma cópia fica neste navegador, para o caso de o banco não responder.
+const BANCO = window.MEMES_CFG || {}, CHAVE_COPIA = 'plateia_bonecos' + (BANCO.PRINCIPAL === false ? '_' + BANCO.SALA : '');
+const guardados = new Map();   // nick -> código do boneco
+try { const v = JSON.parse(localStorage.getItem(CHAVE_COPIA) || '[]'); if (Array.isArray(v)) for (const [n, c] of v) if (A.ler(c)) guardados.set(n, c); } catch {}
+const podeAvatar = login => !TESTE && (CFG.avatar === 'sim' || (CFG.avatar === 'teste' && CFG.testes.has(login)));
+const lookDe = login => podeAvatar(login) && A.ler(guardados.get(login)) || A.doNome(login);
+const pedidos = new Set(); let tPedido = 0, visto = '';
+const chamar = (caminho, corpo) => fetch(BANCO.SUPABASE_URL + '/rest/v1/' + caminho, { method: corpo ? 'POST' : 'GET', headers: { apikey: BANCO.SUPABASE_KEY, 'Content-Type': 'application/json', ...BANCO.CAB }, body: corpo ? JSON.stringify(corpo) : undefined }).then(r => r.ok ? r.json() : Promise.reject(new Error('banco ' + r.status)));
+function querBoneco(login) { if (!podeAvatar(login)) return; pedidos.add(login); clearTimeout(tPedido); tPedido = setTimeout(() => { const v = [...pedidos]; pedidos.clear(); buscar(v, false); }, 400); }
+async function buscar(nicks, soNovos) {
+  nicks = nicks.filter(n => /^[a-z0-9_]+$/.test(n)); if (!nicks.length) return;
+  try {
+    const linhas = await chamar(`meme_avatares?select=nick,codigo,mudado&nick=in.(${nicks.join(',')})` + (soNovos && visto ? '&mudado=gt.' + encodeURIComponent(visto) : ''));
+    agora = performance.now();
+    for (const l of linhas) {
+      if (l.mudado > visto) visto = l.mudado;
+      if (!A.ler(l.codigo) || guardados.get(l.nick) === l.codigo) continue;
+      guardados.delete(l.nick); guardados.set(l.nick, l.codigo);   // vai para o fim: os mais antigos saem primeiro
+      const p = pessoas.get(l.nick); if (p) { vestir(p, lookDe(l.nick)); p.frenteAte = agora + 4000; p.puloEm = agora; }
+    }
+    if (!soNovos) for (const n of nicks) if (guardados.has(n) && !linhas.some(l => l.nick === n)) { guardados.delete(n); const p = pessoas.get(n); if (p) vestir(p, lookDe(n)); }   // um mod apagou
+    while (guardados.size > 2000) guardados.delete(guardados.keys().next().value);
+    if (linhas.length) try { localStorage.setItem(CHAVE_COPIA, JSON.stringify([...guardados])); } catch {}
+  } catch (e) { console.warn('bonecos:', e.message); }
 }
+let voltas = 0;
+setInterval(() => { if (ligado && visivel) buscar([...pessoas.keys()].filter(podeAvatar), ++voltas % 15 > 0); }, 20000);   // quem editar com a live aberta aparece mudado em até 20 s
+function vestir(p, look) { const cod = A.codigo(look); if (p.cod === cod) return; p.cod = cod; p.look = look; p.novo = new A.Boneco(look); if (!p.boneco) p.boneco = p.novo; }
 
 // ---------------- lugares ----------------
-// Duas fileiras; a da frente é maior e fica deslocada para não esconder a de trás.
-let LUGARES = [], AREA = { x: 0, w: 1920, larg: 1920, topo: 872 };
+// A fileira da frente enche primeiro. As de trás só abrem quando ela lota, um pouco menores e deslocadas para ninguém ficar escondido.
+const DEGRAU = 122;
+let LUGARES = [], AREA = {};
 function montarLugares() {
-  const tras = Math.ceil(CFG.lugares / 2), frente = CFG.lugares - tras;
-  // o grupo fica junto: só ocupa a largura que os bonecos precisam
-  const vagas = Math.max(tras, frente) + .5, larg = Math.min(1920 / vagas, Math.max(200 * CFG.tamanho, 125)), k = Math.min(CFG.tamanho, larg / 200);
-  const w = larg * vagas, x = Math.max(0, Math.min(1920 - w, CFG.x - w / 2));   // nunca sai da tela
-  const alto = 235 * k, base = Math.max(Math.min(1080, alto + 120 * k), CFG.y), sobe = Math.min(1, (1080 - base) / 40);   // longe da borda, os pufes da frente ficam dentro do palco
+  const k = CFG.tamanho, passo = Math.max(190 * k, 118), n = Math.max(1, Math.floor(CFG.largura / passo)), larg = CFG.largura / n;
+  const w = CFG.largura, x = Math.max(0, Math.min(1920 - w, CFG.x - w / 2)), base = CFG.y;   // nunca sai da tela
   LUGARES = [];
-  for (let i = 0; i < tras; i++) LUGARES.push({ x: x + larg * (i + .5), y: base - 120 * k, s: .86 * k, fila: 0 });
-  for (let i = 0; i < frente; i++) LUGARES.push({ x: x + larg * (i + 1), y: base + 5 - sobe * (5 + 16 * k), s: 1.08 * k, fila: 1 });
-  AREA = { x, w, larg, k, base, topo: base - 208 * k, alto: base - 120 * k - alto };
+  for (let f = 0; f < CFG.filas; f++) for (let i = 0; i < Math.max(1, n - f % 2); i++) LUGARES.push({ x: x + larg * (i + .5 + (n > 1 ? f % 2 * .5 : 0)), y: base - 4 * k - DEGRAU * k * f, s: k * (1 - .1 * f), fila: f });
+  AREA = { x, w, larg, k, base, porFila: n, topo: base - 100 * k, alto: base - DEGRAU * k * (CFG.filas - 1) - 262 * k, alto1: base - 262 * k };
 }
 montarLugares();
 const pessoas = new Map();   // login -> pessoa
@@ -97,7 +120,12 @@ const expulsos = new Set();  // !sair ou !tirar: só volta com !sentar (tirado p
 const banidos = new Set();
 let ligado = true, visivel = true, objetos = [], manchas = [], agora = performance.now();
 
-function livre() { const vs = lugar.map((p, i) => p ? -1 : i).filter(i => i >= 0); return vs.length ? vs[Math.floor(Math.random() * vs.length)] : -1; }
+// primeiro a fileira da frente, do meio para os lados (com um pouco de sorte, para não ficar sempre igual)
+function livre() {
+  const meio = AREA.x + AREA.w / 2, vs = lugar.map((p, i) => p ? -1 : i).filter(i => i >= 0).sort((a, b) => LUGARES[a].fila - LUGARES[b].fila || Math.abs(LUGARES[a].x - meio) - Math.abs(LUGARES[b].x - meio));
+  if (!vs.length) return -1;
+  const perto = vs.slice(0, 3).filter(i => LUGARES[i].fila === LUGARES[vs[0]].fila); return perto[Math.floor(Math.random() * perto.length)];
+}
 function sentar(login, nome, querido) {
   let p = pessoas.get(login);
   if (querido != null && (querido < 0 || querido >= lugar.length || (lugar[querido] && lugar[querido] !== p))) querido = null;
@@ -111,15 +139,18 @@ function sentar(login, nome, querido) {
     if (!velho || agora - velho.falou < 60000) return null;
     i = velho.lugar; tirar(velho.login);
   }
-  p = { login, nome, lugar: i, look: lookDe(login), entrou: agora, falou: agora, balao: null, frenteAte: 0, puloEm: -1e9, bracoEm: -1e9, golpeEm: -1e9, jogou: -1e9, manchas: [], fase: A.hash(login) % 1000 };
-  pessoas.set(login, p); lugar[i] = p; return p;
+  p = { login, nome, lugar: i, entrou: agora, falou: agora, balao: null, frenteAte: 0, puloEm: -1e9, bracoEm: -1e9, golpeEm: -1e9, jogou: -1e9, manchas: [], fase: A.hash(login) % 1000 };
+  vestir(p, lookDe(login)); pessoas.set(login, p); lugar[i] = p; querBoneco(login); return p;
 }
 function tirar(login) {
   const p = pessoas.get(login); if (!p) return;
-  lugar[p.lugar] = null; pessoas.delete(login);
+  const vago = p.lugar; lugar[vago] = null; pessoas.delete(login);
+  // vagou na frente: quem está mais atrás e falou por último desce
+  const tras = [...pessoas.values()].filter(q => LUGARES[q.lugar].fila > LUGARES[vago].fila).sort((a, b) => LUGARES[b.lugar].fila - LUGARES[a.lugar].fila || b.falou - a.falou)[0];
+  if (tras) { lugar[tras.lugar] = null; tras.lugar = vago; lugar[vago] = tras; tras.entrou = agora; }
 }
 const pos = p => { const l = LUGARES[p.lugar]; const t = (agora - p.puloEm) / 550; const pulo = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * 55 * l.s : 0; return { x: l.x, y: l.y - pulo, s: l.s, base: l.y }; };
-const cabeca = p => { const a = pos(p); return { x: a.x, y: a.y - 128 * a.s }; };
+const cabeca = p => { const a = pos(p); return { x: a.x, y: a.y + A.CABECA * a.s }; };
 
 // ---------------- arremessos ----------------
 const TIPOS = { ovo: { gotas: ['#fff', '#fff', '#ffc21a'] }, tomate: { gotas: ['#e23b2e', '#b3201a', '#ff6b57'] }, flor: { gotas: ['#ff8fc0', '#ffd34d', '#fff'] } };
@@ -138,7 +169,7 @@ function acertou(o) {
   const v = o.alvo && pessoas.get(o.alvo);
   if (o.alvo && !v) return;   // saiu antes de o objeto chegar
   if (v) {
-    const m = mancha(o.tipo, (Math.random() - .5) * 26, -128 + (Math.random() - .5) * 26, 19);
+    const m = mancha(o.tipo, (Math.random() - .5) * 26, A.CABECA + (Math.random() - .5) * 26, 19);
     v.manchas.push(m); if (v.manchas.length > 4) v.manchas.shift();
     v.golpeEm = agora; if (o.tipo === 'flor') v.puloEm = agora;
   } else { manchas.push(mancha(o.tipo, o.tx, o.ty, Math.max(14, Math.min(46, CFG.camera.h * .18)))); if (manchas.length > 14) manchas.shift(); }
@@ -171,32 +202,34 @@ function desenharObjeto(tipo, r) {
   else { g.fillStyle = '#ff8fc0'; for (let i = 0; i < 6; i++) elip(Math.cos(i * 1.047) * r * .62, Math.sin(i * 1.047) * r * .62, r * .44, r * .34, i * 1.047); g.fillStyle = '#ffd34d'; elip(0, 0, r * .36, r * .36); }
 }
 function desenharPessoa(p) {
-  const a = pos(p), frente = agora < p.frenteAte;
+  if (p.novo && p.novo.pronto) { if (p.boneco === p.novo) p.entrou = agora; p.boneco = p.novo; p.novo = null; }   // o desenho novo só entra quando está pronto
+  if (!p.boneco.pronto) return;
+  const a = pos(p), atras = agora >= p.frenteAte;
   const chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1;
   const tg = (agora - p.golpeEm) / 450, bravo = tg >= 0 && tg < 1, treme = bravo ? Math.sin(tg * 25) * 9 * (1 - tg) : 0;
-  const tb = (agora - p.bracoEm) / 420;
-  g.save(); g.translate(a.x, a.base); g.scale(a.s, a.s); A.pufe(g, p.lugar); g.restore();
-  g.save(); g.translate(a.x + treme * a.s, a.y); g.scale(a.s * mola, a.s * mola); g.rotate(treme * .008);
-  A.desenhar(g, p.look, {
-    frente, resp: Math.sin(agora / 620 + p.fase) * 1.6, sobe: tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0,
-    fechado: bravo || (agora + p.fase * 7) % 3600 < 130, fala: p.balao ? Math.abs(Math.sin(agora / 90)) : 0,
-    naCabeca: () => p.manchas.forEach(m => desenharMancha(m, 7000))
-  });
+  const tb = (agora - p.bracoEm) / 420, joga = tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0, resp = 1 + Math.sin(agora / 620 + p.fase) * .006;
+  const pisca = bravo || (agora + p.fase * 7) % 3600 < 130, fala = p.balao && agora - p.balao.em < 2600 && Math.sin(agora / 75) > 0;
+  const banco = () => { g.save(); g.translate(a.x, a.base); g.scale(a.s * mola, a.s * mola); p.boneco.banco(g, atras, a.s); g.restore(); };
+  if (!atras) banco();
+  g.save(); g.translate(a.x + treme * a.s, a.y - joga * 10 * a.s); g.scale(a.s * mola, a.s * mola * resp); g.rotate(treme * .008 + joga * .06);
+  p.boneco.corpo(g, atras ? 'costas' : pisca ? 'fechado' : fala ? 'fala' : 'frente', a.s);
+  p.manchas.forEach(m => desenharMancha(m, 7000));
   g.restore();
+  if (atras) banco();
 }
 function cortar(t, larg) { if (g.measureText(t).width <= larg) return t; const v = [...t]; while (v.length && g.measureText(v.join('') + '…').width > larg) v.pop(); return v.join('') + '…'; }
 function desenharNome(p) {
-  const a = pos(p), l = LUGARES[p.lugar], f = l.fila;
-  const y = a.y - 128 * a.s - 84 * a.s, larg = AREA.larg - 10;
+  if (!p.boneco.pronto) { p.yNome = null; return; }
+  const a = pos(p), y = Math.max(16, a.y - p.boneco.topo * a.s - 17), larg = AREA.larg - 8;
   g.font = `700 ${Math.max(15, Math.round(20 * a.s))}px "Segoe UI",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   const t = cortar(p.nome, larg - 20), w = g.measureText(t).width + 20;
   g.fillStyle = p.balao ? '#ffcf33' : 'rgba(17,19,36,.86)'; caixa(a.x - w / 2, y - 14, w, 28, 14);
   g.fillStyle = p.balao ? '#17182a' : '#fff'; g.fillText(t, a.x, y + 1);
-  p.yNome = y;
+  p.yNome = y; if (p.balao) ocupados.push({ x: a.x - w / 2, x2: a.x + w / 2, y: y - 14, y2: y + 14, dono: p });
 }
 let ocupados = [];
 function desenharBalao(p) {
-  const b = p.balao; if (!b) return;
+  const b = p.balao; if (!b || p.yNome == null) return;
   const a = pos(p), t = agora - b.em, alfa = Math.min(1, t / 150, (b.ate - agora) / 350); if (alfa <= 0) return;
   g.save(); g.globalAlpha = alfa; const fs = Math.round(Math.max(15, Math.min(24, 8 + AREA.k * 20))), larg = fs * 16; g.font = `600 ${fs}px "Segoe UI",Arial,sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
   if (!b.linhas) {   // até 2 linhas
@@ -208,15 +241,17 @@ function desenharBalao(p) {
   const lin = fs * 1.25, h = b.linhas.length * lin + fs * .8, x = Math.max(10, Math.min(1910 - b.w, a.x - b.w / 2)), x2 = x + b.w;
   let y = p.yNome - 28 - h;
   // sobe o balão enquanto ele bater em outro já desenhado
-  for (let i = 0; i < 8; i++) { const c = ocupados.find(o => x < o.x2 && x2 > o.x && y < o.y2 && y + h > o.y); if (!c) break; y = c.y - h - 8; }
+  for (let i = 0; i < 8; i++) { const c = ocupados.find(o => o.dono !== p && x < o.x2 && x2 > o.x && y < o.y2 && y + h > o.y); if (!c) break; y = c.y - h - 8; }
   ocupados.push({ x: x - 6, x2: x2 + 6, y: y - 6, y2: y + h + 6 });
   y = Math.max(4, y);
   g.fillStyle = '#fff'; caixa(x, y, b.w, h, Math.min(20, h / 2)); g.beginPath(); g.moveTo(a.x - 11, y + h - 2); g.lineTo(a.x + 11, y + h - 2); g.lineTo(a.x, y + h + 13); g.fill();
   g.fillStyle = '#17182a'; b.linhas.forEach((ln, i) => g.fillText(ln, x + 18, y + fs * .4 + lin * (i + .55))); g.restore();
 }
-function palco() {
-  const { x, w, topo, base } = AREA, q = g.createLinearGradient(0, topo, 0, base); q.addColorStop(0, '#2a1d5c'); q.addColorStop(1, '#15102f');
-  g.fillStyle = q; g.fillRect(x, topo, w, base - topo); g.fillStyle = '#8b5cf6'; g.fillRect(x, topo, w, 6);
+let palcoTopo = 0;
+function palco(filas) {   // o palco só sobe quando a fileira de trás abre
+  const { x, w, base, topo, k } = AREA, alvo = topo - DEGRAU * k * (filas - 1); palcoTopo = Math.abs(alvo - palcoTopo) > 400 ? alvo : palcoTopo + (alvo - palcoTopo) * .12;
+  const q = g.createLinearGradient(0, palcoTopo, 0, base); q.addColorStop(0, '#2a1d5c'); q.addColorStop(1, '#15102f');
+  g.fillStyle = q; g.fillRect(x, palcoTopo, w, base - palcoTopo); g.fillStyle = '#8b5cf6'; g.fillRect(x, palcoTopo, w, 6);
 }
 let limpo = false;
 function quadro() {
@@ -225,11 +260,12 @@ function quadro() {
   // OBS a 30/60 fps: quando não há nada para mostrar, não gasta processamento
   if (!ligado || (!pessoas.size && !objetos.length && !manchas.length)) { if (!limpo) { g.clearRect(0, 0, 1920, 1080); limpo = true; } return; }
   limpo = false; g.clearRect(0, 0, 1920, 1080);
-  if (CFG.palco) palco();
+  const filas = Math.max(1, ...[...pessoas.values()].map(p => LUGARES[p.lugar].fila + 1)); if (CFG.palco) palco(filas);
   manchas = manchas.filter(m => agora - m.em < 5000); manchas.forEach(m => desenharMancha(m, 5000));
   for (const p of pessoas.values()) { p.manchas = p.manchas.filter(m => agora - m.em < 7000); if (p.balao && agora > p.balao.ate) p.balao = null; }
-  const ordem = [...pessoas.values()].sort((a, b) => LUGARES[a.lugar].fila - LUGARES[b.lugar].fila);
-  for (const f of [0, 1]) { const da = ordem.filter(p => LUGARES[p.lugar].fila === f); da.forEach(desenharPessoa); da.forEach(desenharNome); }
+  const ordem = [...pessoas.values()].sort((a, b) => LUGARES[b.lugar].fila - LUGARES[a.lugar].fila || a.lugar - b.lugar);   // de trás para a frente
+  ocupados = [];
+  for (let f = filas - 1; f >= 0; f--) { const da = ordem.filter(p => LUGARES[p.lugar].fila === f); da.forEach(desenharPessoa); da.forEach(desenharNome); }
   objetos = objetos.filter(o => {
     const t = (agora - o.ini) / o.dur; let tx = o.tx, ty = o.ty;
     if (o.alvo) { const v = pessoas.get(o.alvo); if (!v) return false; const c = cabeca(v); tx = c.x; ty = c.y; }
@@ -238,7 +274,7 @@ function quadro() {
     g.save(); g.translate(o.x0 + (tx - o.x0) * t, o.y0 + (ty - o.y0) * t - Math.sin(t * Math.PI) * arco); g.rotate(t * o.giro); desenharObjeto(o.tipo, o.alvo ? 17 : 17 + t * 12); g.restore();
     return true;
   });
-  ocupados = []; ordem.slice().reverse().forEach(desenharBalao);
+  ordem.slice().reverse().forEach(desenharBalao);
 }
 
 // ---------------- controle pelo painel (o overlay chama) ----------------
@@ -252,7 +288,8 @@ function aplicar(o) {   // muda as opções sem recarregar e sem tirar quem est�
   lugar = new Array(LUGARES.length).fill(null);
   const semLugar = [];
   for (const p of ficam) if (p.lugar < lugar.length) lugar[p.lugar] = p; else semLugar.push(p);
-  for (const p of semLugar) { p.lugar = lugar.indexOf(null); lugar[p.lugar] = p; }
+  for (const p of semLugar) { p.lugar = livre(); lugar[p.lugar] = p; }
+  for (const p of ficam) { vestir(p, lookDe(p.login)); querBoneco(p.login); }   // ligou ou desligou o !avatar
   for (const p of ficam) if (!CFG.balao) p.balao = null; else if (p.balao) p.balao.linhas = null;   // refaz o balão no tamanho novo
   if (!CFG.jogar) { objetos = []; manchas = []; for (const p of ficam) p.manchas = []; }
   limpo = false;
@@ -262,10 +299,6 @@ function mostrar(v) { visivel = v; if (!v) { objetos = []; manchas = []; } }
 // ---------------- regras do chat ----------------
 const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const acharPessoa = t => { const n = (t || '').replace(/^@/, '').toLowerCase(); return n ? pessoas.get(n) || [...pessoas.values()].find(p => p.nome.toLowerCase() === n) : null; };
-function mudar(p, campo, v) {
-  if (!(v >= 0 && v < A.OPCOES[campo].length)) return;
-  p.look = { ...p.look, [campo]: v }; p.frenteAte = agora + 3000; salvarLook(p.login, p.look);
-}
 function mensagem({ login, nome, texto, id, mod }) {
   agora = performance.now();
   if (CFG.ignorar.has(login) || banidos.has(login)) return;
@@ -277,11 +310,8 @@ function mensagem({ login, nome, texto, id, mod }) {
   }
   if (mod && cmd === '!tirar') { const v = (arg || '').replace(/^@/, '').toLowerCase(); if (v) { const p = acharPessoa(v); const l = p ? p.login : v; tirar(l); banidos.add(l); } return; }
   if (cmd === '!sair') { tirar(login); expulsos.add(login); return; }
-  if (cmd === '!look') {   // vale mesmo sem lugar: o boneco fica guardado para quando a pessoa sentar
-    const look = A.ler(arg); if (!look) return;
-    salvarLook(login, look);
-    const p = pessoas.get(login) || (expulsos.has(login) ? null : sentar(login, nome, null));
-    if (p) { p.look = look; p.falou = agora; p.nome = nome; p.frenteAte = agora + 4000; p.puloEm = agora; }
+  if (cmd === '!meuboneco') {   // o chat garante que o nick é da pessoa mesmo
+    if (/^[0-9a-f]{6}$/i.test(arg || '') && podeAvatar(login)) chamar('rpc/meme_avatar_confirmar', { p_nick: login, p_prova: arg }).then(ok => ok && buscar([login], false)).catch(e => console.warn('bonecos:', e.message));
     return;
   }
   if (cmd === '!sentar') expulsos.delete(login);
@@ -299,14 +329,13 @@ function mensagem({ login, nome, texto, id, mod }) {
     }
     case '!pular': p.puloEm = agora; return;
     case '!virar': p.frenteAte = agora + 6000; return;
-    case '!cor': { const c = A.NOMES_COR.indexOf(semAcento(arg || '').toLowerCase()); if (c >= 0) mudar(p, 'cor', c); return; }
-    case '!cabelo': mudar(p, 'cabelo', n - 1); return;
-    case '!acessorio': mudar(p, 'acessorio', n - 1); return;
   }
   if (cmd.startsWith('!')) return;   // comando de outro bot
   if (CFG.balao) {
-    const limpoTxt = texto.replace(/\S+\.(com|net|org|gg|tv|br|io|me|ly|link)\S*/gi, '[link]').replace(/https?:\/\/\S+/gi, '[link]').slice(0, 160);
-    const ms = Math.min(8000, 3500 + limpoTxt.length * 45);
+    const limpoTxt = texto.replace(/\S+\.(com|net|org|gg|tv|br|io|me|ly|link)\S*/gi, '[link]').replace(/https?:\/\/\S+/gi, '[link]').slice(0, 90);
+    const ms = Math.min(7000, 3500 + limpoTxt.length * 45);
+    const abertos = [...pessoas.values()].filter(q => q !== p && q.balao && q.balao.ate > agora).sort((a, b) => a.balao.em - b.balao.em);
+    abertos.slice(0, Math.max(0, abertos.length - CFG.baloes + 1)).forEach(q => { q.balao.ate = Math.min(q.balao.ate, agora + 250); });   // muita gente falando: o balão mais antigo sai
     p.balao = { texto: limpoTxt, id, em: agora, ate: agora + ms }; p.frenteAte = agora + ms;
   } else p.frenteAte = agora + 2500;
 }
@@ -343,9 +372,9 @@ function modoTeste() {
   const fs = ['kkkkkkk', 'boa noite chat', 'joga muito!', 'que susto foi esse', 'F', 'essa fase é difícil demais, eu demorei três dias para passar', 'gg', 'cuidado atrás de você'];
   const diz = (n, texto, mod) => mensagem({ login: n.toLowerCase(), nome: n, texto, id: String(Math.random()), mod });
   const um = v => v[Math.floor(Math.random() * v.length)];
-  ns.slice(0, CFG.lugares).forEach((n, i) => setTimeout(() => diz(n, '!sentar'), i * 60));
+  ns.slice(0, Math.max(6, Math.min(ns.length, LUGARES.filter(l => l.fila === 0).length + 3))).forEach((n, i) => setTimeout(() => diz(n, '!sentar'), i * 60));
   setInterval(() => {
-    const n = um(ns), r = CFG.jogar ? Math.random() : 0;
+    const n = um([...pessoas.values()].map(p => p.nome)) || um(ns), r = CFG.jogar ? Math.random() : 0;
     if (r < .4) diz(n, um(fs)); else if (r < .62) diz(n, um(['!ovo', '!tomate', '!flor'])); else if (r < .85) diz(n, um(['!ovo', '!tomate', '!flor']) + ' @' + um(ns)); else diz(n, '!pular');
   }, 900);
 }

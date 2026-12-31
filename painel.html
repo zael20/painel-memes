@@ -146,6 +146,20 @@
   @keyframes piscar { 0%,100% { box-shadow:0 0 0 0 transparent; } 50% { box-shadow:0 0 0 4px #ffd166; } }
   #rolPalco { position:relative; width:100%; aspect-ratio:16/9; background:#0b0d12 repeating-linear-gradient(45deg,#11141b 0 12px,#0e1117 12px 24px); border:1px solid var(--borda); border-radius:8px; overflow:hidden; touch-action:none; }
   #rolPalco canvas { position:absolute; cursor:move; }
+  #plPrevia { position:relative; width:100%; max-width:1280px; margin:8px auto 0; aspect-ratio:16/9; overflow:hidden; border-radius:8px; border:1px solid var(--borda); background:#0b0d12 center/100% 100%; }
+  #plTela { position:absolute; z-index:1; overflow:hidden; pointer-events:none; }
+  #plMold { position:absolute; z-index:1; outline:2px dotted #ffd166; outline-offset:-2px; pointer-events:none; touch-action:none; }
+  #plMold span { position:absolute; left:6px; top:4px; font-size:12px; color:#ffd166; text-shadow:0 1px 2px #000; }
+  #plMold .alca { display:none; position:absolute; right:-2px; bottom:-2px; width:20px; height:20px; border-radius:50%; background:#ffd166; border:2px solid #000; cursor:nwse-resize; }
+  #plArea { position:absolute; z-index:2; outline:2px dashed #33d6ff; cursor:move; touch-action:none; }
+  #plArea .lado { position:absolute; top:0; bottom:0; width:22px; cursor:ew-resize; touch-action:none; } #plArea .esq { left:-11px; } #plArea .dir { right:-11px; }
+  #plArea .lado::after { content:""; position:absolute; left:7px; top:50%; width:8px; height:44px; margin-top:-22px; border-radius:4px; background:#33d6ff; border:2px solid #000; box-sizing:border-box; max-height:100%; }
+  #plArea.naBeira .esq { left:0; } #plArea.naBeira .dir { right:0; }
+  #plArea .alca { position:absolute; left:50%; top:-10px; width:20px; height:20px; margin-left:-10px; border-radius:50%; background:#33d6ff; border:2px solid #000; box-sizing:border-box; cursor:ns-resize; touch-action:none; }
+  #aba-plateia .duas > .card, #aba-plateia .form > *, #aba-plateia .grade > * { min-width:0; }
+  @media (max-width:600px) { #aba-plateia .form { grid-template-columns:1fr; } #aba-plateia .form > select, #aba-plateia .form > input { width:100%; } }
+  #plCam { pointer-events:none; position:absolute; z-index:1; outline:2px dashed #3ddc84; color:#3ddc84; font-size:12px; padding:2px 4px; }
+  #plCheiaTxt { margin-top:10px; padding:12px 16px; border:1px solid #ffd166; border-radius:8px; } #plCheiaTxt p { margin:0 0 8px; } #plCheiaTxt ol { margin:0 0 12px; padding-left:22px; line-height:1.7; } #plCheiaTxt .sub { margin:10px 0 0; }
   #rolPalco .alca { position:absolute; width:16px; height:16px; border-radius:50%; background:#3ddc84; border:2px solid #000; cursor:nwse-resize; }
   .rolItem { display:grid; grid-template-columns: 1fr 110px 190px 30px; gap:6px; align-items:center; margin-bottom:6px; }
   .rolItem input, .rolItem select { width:100%; box-sizing:border-box; }
@@ -521,15 +535,22 @@
     <div class="guia"><b>Plateia do chat:</b> quem fala no chat vira um boneco sentado na parte de baixo da live. Aparece no mesmo overlay do OBS, atrás dos memes. Tudo aqui muda na hora.</div>
     <div class="card" id="plCartao">
       <div class="linha" style="justify-content:space-between"><h2 style="margin:0">Ajuste em cima da live</h2>
-        <span class="linha"><label><input type="checkbox" id="plVerLive" checked> mostrar a live</label><button class="mini" id="plMoldBt" title="Use se a prévia não bater com a live (o overlay mudou de lugar no OBS)">🖼 acertar moldura</button></span></div>
-      <div id="plPrevia" style="position:relative;width:100%;max-width:1280px;margin:8px auto 0;aspect-ratio:16/9;overflow:hidden;border-radius:8px;border:1px solid var(--borda);background:#0b0d12 center/100% 100%">
-        <div id="plTela" style="position:absolute;z-index:1;overflow:hidden;pointer-events:none"></div>
-        <div id="plMold" title="Onde o overlay aparece na live" style="position:absolute;z-index:1;outline:2px dotted #ffd166;pointer-events:none;touch-action:none"><span style="position:absolute;left:4px;top:2px;font-size:11px;color:#ffd166;text-shadow:0 1px 2px #000">limite do overlay no OBS</span><div class="alca" style="display:none;position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#ffd166;border:2px solid #000;cursor:nwse-resize"></div></div>
-        <div id="plArea" title="Arraste para mudar o lugar" style="position:absolute;z-index:2;outline:2px dashed #33d6ff;cursor:move;touch-action:none"><div class="alca" title="Arraste para mudar o tamanho" style="position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#33d6ff;border:2px solid #000;cursor:nesw-resize"></div></div>
-        <div id="plCam" class="plJoga" style="pointer-events:none;position:absolute;z-index:1;outline:2px dashed #3ddc84;color:#3ddc84;font-size:11px;padding:2px 4px">câmera</div>
+        <span class="linha"><label><input type="checkbox" id="plVerLive" checked> mostrar a live</label><button class="mini" id="plCheiaBt">🖥 usar a tela toda</button><button class="mini" id="plMoldBt" title="Use se a prévia não bater com a live (o overlay mudou de lugar no OBS)">🖼 acertar moldura</button></span></div>
+      <div id="plPrevia">
+        <div id="plTela"></div>
+        <div id="plMold" title="Onde o overlay aparece na live"><span>limite do overlay no OBS</span><div class="alca"></div></div>
+        <div id="plArea" title="Arraste para mudar o lugar"><div class="lado esq" title="Puxe para o lado: cabe mais gente"></div><div class="lado dir" title="Puxe para o lado: cabe mais gente"></div><div class="alca" title="Arraste para mudar o tamanho dos bonecos"></div></div>
+        <div id="plCam" class="plJoga">câmera</div>
       </div>
-      <p style="margin:8px 0 0"><b>Arraste a plateia</b> para o lugar certo. A bolinha azul muda o tamanho. Ao soltar, vai para a live.</p>
-      <p class="sub" style="margin:4px 0 0">Aqui os bonecos são de exemplo. A imagem da live atrasa alguns segundos, então a mudança aparece nela um pouco depois. Se o vídeo não começar, clique nele.</p>
+      <p style="margin:8px 0 0"><b>Arraste a plateia</b> para mudar o lugar. Puxe as <b>barras dos lados</b> para caber mais gente. A <b>bolinha</b> muda o tamanho dos bonecos. Ao soltar, vai para a live.</p>
+      <p class="sub" style="margin:4px 0 0">Aqui os bonecos são de exemplo. A imagem da live atrasa alguns segundos. Se o vídeo não começar, clique nele.</p>
+      <div class="oculto" id="plCheiaTxt">
+        <p><b>Hoje a plateia não passa da linha amarela</b> porque o overlay está reduzido no OBS. Para liberar a tela toda (faça com a live desligada ou numa cena sem overlay):</p>
+        <ol><li>No PC da live, abra o OBS e clique na fonte do overlay.</li><li>Se tiver um cadeado fechado do lado dela, clique nele para abrir.</li><li>Aperte <b>Ctrl + F</b>. A fonte ocupa a tela toda.</li><li>Clique no botão abaixo.</li></ol>
+        <div class="linha"><button class="pri" id="plCheiaOk">✔ Já apertei Ctrl + F no OBS</button><button id="plCheiaNao">cancelar</button></div>
+        <p class="sub">Os memes continuam no mesmo lugar e do mesmo tamanho de hoje. Só a plateia ganha espaço.</p>
+      </div>
+      <p class="sub oculto" id="plMemesTxt" style="margin:6px 0 0">Os memes estão usando só uma parte da tela, como antes. <button class="mini" id="plMemesCheia">deixar os memes na tela toda também</button> <button class="mini" id="plCheiaVolta" title="Use se a fonte do overlay voltou a ficar reduzida no OBS">↩ voltar como era antes</button></p>
       <p class="sub oculto" id="plMoldTxt" style="margin:4px 0 0;color:#ffd166">Arraste a moldura amarela e a bolinha dela até os bonecos de exemplo ficarem em cima dos bonecos da live. Depois clique em ✔ pronto. <button class="mini" id="plMoldCheia">o overlay ocupa a tela toda</button></p>
       <p class="sub plJoga" style="margin:4px 0 0">O ovo cai no quadro verde. Para mudar o lugar dele: 🎬 Alertas → 🧲 → "Onde a câmera aparece na live".</p>
     </div>
@@ -539,11 +560,13 @@
         <div class="linha"><button id="plLiga" style="font-size:16px;padding:12px 18px"></button><button id="plLimpar" title="Esvazia os lugares. Quem falar de novo senta de novo.">🧹 limpar lugares</button></div>
         <p class="sub" id="plStatus" style="margin:8px 0 14px"></p>
         <div class="grade">
-          <label for="plLugares">Lugares</label><input id="plLugares" type="range" min="4" max="24" step="1"><span class="v" id="plLugaresV"></span>
+          <label for="plLargura">Largura</label><input id="plLargura" type="range" min="200" max="1920" step="10"><span class="v" id="plLarguraV"></span>
           <label for="plTamanho">Tamanho</label><input id="plTamanho" type="range" min="20" max="130" step="1"><span class="v" id="plTamanhoV"></span>
         </div>
         <div class="form" style="margin-top:12px">
-          <span>Posição</span><span class="linha"><button class="mini" data-plx="0">⬅ esquerda</button><button class="mini" data-plx="960">centro</button><button class="mini" data-plx="1920">direita ➡</button><button class="mini" data-ply="1080">⬇ embaixo</button></span>
+          <span>Posição</span><span class="linha"><button class="mini" data-plx="0">⬅ esquerda</button><button class="mini" data-plx="960">centro</button><button class="mini" data-plx="1920">direita ➡</button><button class="mini" data-ply="1080">⬇ embaixo</button><button class="mini" id="plTodaLarg">↔ de ponta a ponta</button></span>
+          <label for="plFilas">Quando lotar</label><select id="plFilas"><option value="1">não abre outra fileira</option><option value="2">abre 1 fileira atrás</option><option value="3">abre até 2 fileiras atrás</option></select>
+          <label for="plBaloes">Balões juntos</label><span>até <input id="plBaloes" type="number" min="1" max="10" style="width:70px"> ao mesmo tempo</span>
           <label for="plEspera" class="plJoga">Espera entre arremessos</label><span class="plJoga"><input id="plEspera" type="number" min="0" max="600" style="width:80px"> segundos por pessoa</span>
           <label for="plSair">Sai se ficar calado</label><span><input id="plSair" type="number" min="1" max="600" style="width:80px"> minutos</span>
           <span>Mostrar</span><span class="linha"><label><input type="checkbox" id="plBalao"> balão com a mensagem</label><label><input type="checkbox" id="plPalco"> palco roxo</label></span>
@@ -552,18 +575,25 @@
         </div>
         <p class="sub" style="margin-top:8px">Nightbot, StreamElements e outros bots comuns já ficam de fora.</p>
       </div>
+      <div class="card" id="plAvCartao">
+        <h2>!avatar: cada um monta o seu boneco</h2>
+        <p id="plAvStatus" style="font-weight:700"></p>
+        <div class="form soDono">
+          <label for="plAvQuem">Quem pode usar</label><select id="plAvQuem"><option value="nao">ninguém (desligado)</option><option value="teste">só os nicks de teste</option><option value="sim">todo mundo</option></select>
+          <label for="plAvTestes">Nicks de teste</label><input id="plAvTestes" maxlength="300" placeholder="nick da Twitch, outro nick" autocapitalize="off" spellcheck="false">
+        </div>
+        <p>Página: <a id="plAvatar" target="_blank" rel="noopener" style="color:var(--cor2);word-break:break-all"></a></p>
+        <p class="sub">A pessoa monta o boneco, digita o nick da Twitch e salva. Sempre que falar no chat, aparece com ele. Quem não montou ganha um boneco sorteado.</p>
+        <p>Para o StreamElements responder <code>!avatar</code>, um mod cola isto no chat uma vez:</p>
+        <div class="linha"><code id="plCmdSE" style="word-break:break-all;flex:1"></code><button class="mini pri" id="plCopiar">📋 copiar</button></div>
+        <p style="margin-top:14px">Alguém fez um boneco que não pode?</p>
+        <div class="linha"><input id="plAvNick" maxlength="26" placeholder="nick da pessoa" style="flex:1;min-width:140px" autocapitalize="off" spellcheck="false"><button class="mini lixo" id="plAvApagar">🗑 apagar o boneco</button></div>
+      </div>
       <div class="card">
         <h2>Comandos do chat</h2>
         <p class="plJoga"><code>!ovo</code> <code>!tomate</code> <code>!flor</code> joga na streamer. Com <code>@nome</code>, joga na pessoa.</p>
         <p><code>!sentar 5</code> escolhe o lugar. <code>!sair</code> sai.</p>
         <p>Só dono e mods: <code>!tirar @nome</code> <code>!plateia off</code> <code>!plateia on</code> <code>!plateia limpar</code></p>
-      </div>
-      <div class="card">
-        <h2>!avatar: cada um monta o seu boneco</h2>
-        <p>Página para o público: <a id="plAvatar" target="_blank" rel="noopener" style="color:var(--cor2)"></a></p>
-        <p class="sub">A pessoa monta o boneco, copia o comando <code>!look</code> e cola no chat. Quem não editar continua com um boneco aleatório.</p>
-        <p>Para o StreamElements responder <code>!avatar</code>, um mod cola isto no chat uma vez:</p>
-        <div class="linha"><code id="plCmdSE" style="word-break:break-all;flex:1"></code><button class="mini pri" id="plCopiar">📋 copiar</button></div>
       </div>
     </div>
   </section>
@@ -903,33 +933,36 @@ async function liveTwitch() {
 $('verLive').onchange = () => { try { localStorage.setItem('meme_verLive', $('verLive').checked ? '1' : '0'); } catch {} liveTwitch(); };
 
 // ---------------- 🪑 plateia do chat ----------------
-const PL_PADRAO = { ligada: false, lugares: 16, tamanho: 55, x: 960, y: 1080, jogar: false, balao: true, palco: true, espera: 8, sair: 15, ignorar: '' };
+const PL_PADRAO = { ligada: false, largura: 1920, filas: 2, baloes: 4, tamanho: 55, x: 960, y: 1080, jogar: false, balao: true, palco: true, espera: 8, sair: 15, ignorar: '' };
 const plAtual = () => ({ ...PL_PADRAO, ...(estado.plateia || {}) });
 function plCfg() {   // o que vai para plateia.html (o mesmo que o overlay manda)
-  const p = plAtual(), c = estado.camera || {}, o = {};
-  for (const k of ['lugares', 'tamanho', 'x', 'y', 'jogar', 'balao', 'palco', 'espera', 'sair', 'ignorar']) o[k] = p[k];
-  if (c.w) o.camera = [c.x, c.y, c.w, c.h].join(',');
+  const p = plAtual(), c = estado.camera || {}, o = {}, m = plMemes(), mk = m.w / 1920;
+  for (const k of ['largura', 'filas', 'baloes', 'tamanho', 'x', 'y', 'jogar', 'balao', 'palco', 'espera', 'sair', 'ignorar']) o[k] = p[k];
+  if (c.w) o.camera = [m.x + c.x * mk, m.y + c.y * mk, c.w * mk, c.h * mk].map(Math.round).join(',');
   return o;
 }
+const plMemes = () => ({ x: 0, y: 0, w: 1920, ...(plAtual().memes || {}) });   // pedaço da tela onde os memes ficam
+const plCabem = o => Math.max(1, Math.floor(o.largura / Math.max(190 * o.tamanho / 100, 118)));   // lugares na fileira da frente (mesma conta da plateia.html)
 function plStatus() {
   const p = plAtual(), e = $('plStatus'); let t;
-  if (!('plateia' in estado)) t = '⚠️ Falta rodar o patch21 no banco (SQL Editor do Supabase).';
+  if (!('avatar' in estado)) t = '⚠️ Falta rodar o patch24 no banco (SQL Editor do Supabase).';
   else if (!p.ligada) t = 'Desligada.';
   else if (!liveCanal) t = '⚠️ Falta o canal da Twitch em ⚙️ Configurações.';
   else if (p.escondida) t = '⛔ Escondida pelo ESCONDER TUDO. ↩️ TRAZER DE VOLTA mostra de novo.';
   else if (!overlayAberto()) t = '⚠️ Ligada, mas o overlay do OBS está fechado.';
-  else t = '🟢 Na live. ' + (filaDados && filaDados.plateia != null ? filaDados.plateia + ' de ' + p.lugares + ' lugares ocupados.' : '');
+  else t = '🟢 Na live. ' + (filaDados && filaDados.plateia != null ? filaDados.plateia + (filaDados.plateia === 1 ? ' pessoa sentada.' : ' pessoas sentadas.') : '');
   if (e.textContent !== t) e.textContent = t;
 }
 function renderPlateia() {
   const p = plAtual(), bt = $('plLiga'), por = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
   bt.textContent = p.ligada ? '⏹ Desligar a plateia' : '▶ Ligar a plateia'; bt.className = p.ligada ? 'on' : 'pri';
-  por('plLugares', p.lugares); por('plTamanho', p.tamanho); por('plEspera', p.espera); por('plSair', p.sair); por('plIgnorar', p.ignorar);
-  $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%';
+  por('plLargura', p.largura); por('plFilas', p.filas); por('plBaloes', p.baloes); por('plTamanho', p.tamanho); por('plEspera', p.espera); por('plSair', p.sair); por('plIgnorar', p.ignorar);
+  plNumeros(p);
   $('plBalao').checked = p.balao; $('plPalco').checked = p.palco; $('plJogar').checked = p.jogar;
   document.querySelectorAll('.plJoga').forEach(e => e.classList.toggle('oculto', !p.jogar));
-  plStatus(); plPreviaAtualizar();
+  renderAvatar(); plStatus(); plPreviaAtualizar();
 }
+function plNumeros(o) { const n = plCabem(o); $('plLarguraV').textContent = n + (n === 1 ? ' lugar' : ' lugares'); $('plTamanhoV').textContent = o.tamanho + '%'; }
 async function plSalvar(campos) {
   const antes = estado.plateia;
   estado.plateia = { ...plAtual(), ...campos }; renderPlateia();   // mostra na hora
@@ -938,27 +971,36 @@ async function plSalvar(campos) {
 }
 $('plLiga').onclick = () => plSalvar({ ligada: !plAtual().ligada });
 $('plLimpar').onclick = async () => { await plSalvar({ limpar: true }); try { $('plTela').querySelector('iframe').contentWindow.__plateia.limpar(); } catch {} };
-for (const [id, campo] of [['plLugares', 'lugares'], ['plTamanho', 'tamanho'], ['plEspera', 'espera'], ['plSair', 'sair']])
+for (const [id, campo] of [['plLargura', 'largura'], ['plTamanho', 'tamanho'], ['plBaloes', 'baloes'], ['plEspera', 'espera'], ['plSair', 'sair']])
   $(id).onchange = e => { if (e.target.value === '') { renderPlateia(); return; } plSalvar({ [campo]: Math.max(+e.target.min, Math.min(+e.target.max, Math.round(+e.target.value))) }); };
-$('plLugares').oninput = $('plTamanho').oninput = () => {   // a prévia acompanha enquanto arrasta o controle
-  $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%';
-  plPreviaAtualizar({ lugares: +$('plLugares').value, tamanho: +$('plTamanho').value });
+$('plLargura').oninput = $('plTamanho').oninput = () => {   // a prévia acompanha enquanto arrasta o controle
+  const o = { largura: +$('plLargura').value, tamanho: +$('plTamanho').value }; plNumeros(o); plPreviaAtualizar(o);
 };
+$('plFilas').onchange = e => plSalvar({ filas: +e.target.value });
+$('plTodaLarg').onclick = () => plSalvar({ x: 960, largura: 1920 });
 { // arrastar a plateia na prévia: muda na hora aqui e salva (vai para a live) ao soltar
   let arr = null; const A = $('plArea');
+  // com o mouse na plateia, o vídeo da live para de receber o mouse: senão ele "rouba" o arraste quando o mouse passa por cima dele
+  const videoSolta = v => { const f = $('plPrevia').querySelector('iframe.liveTw'); if (f) f.style.pointerEvents = v ? 'none' : 'auto'; };
+  A.addEventListener('pointerenter', () => videoSolta(true)); A.addEventListener('pointerleave', () => { if (!arr) videoSolta(false); });
   A.addEventListener('pointerdown', e => {
     const w = $('plTela').querySelector('iframe')?.contentWindow?.__plateia; if (!w) return;
-    const a = w.area(); arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, cx: a.x + a.w / 2, base: a.base, t: plAtual().tamanho, novo: null };
+    const a = w.area(), c = e.target.classList;
+    arr = { modo: c.contains('alca') ? 'tam' : c.contains('esq') ? 'esq' : c.contains('dir') ? 'dir' : 'mover', sx: e.clientX, sy: e.clientY, a: { x: a.x, w: a.w, base: a.base }, t: plAtual().tamanho, novo: null };
     A.setPointerCapture(e.pointerId); e.preventDefault();
   });
   A.addEventListener('pointermove', e => {
-    if (!arr) return; const k = plEscala(), dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
-    arr.novo = arr.tam ? { tamanho: Math.max(20, Math.min(130, Math.round(arr.t + (dx - dy) / 8))) }
-                       : { x: Math.max(0, Math.min(1920, Math.round(arr.cx + dx))), y: Math.max(100, Math.min(1080, Math.round(arr.base + dy))) };
-    if (arr.tam) { $('plTamanho').value = arr.novo.tamanho; $('plTamanhoV').textContent = arr.novo.tamanho + '%'; }
+    if (!arr) return; const k = plEscala(), dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k, { x, w, base } = arr.a, m = Math.round;
+    if (arr.modo === 'tam') arr.novo = { tamanho: Math.max(20, Math.min(130, m(arr.t - dy / 2.62))) };   // a bolinha acompanha o mouse
+    else if (arr.modo === 'mover') arr.novo = { x: Math.max(w / 2, Math.min(1920 - w / 2, m(x + w / 2 + dx))), y: Math.max(100, Math.min(1080, m(base + dy))) };
+    else {   // puxou um lado: o outro fica parado
+      const e0 = arr.modo === 'esq' ? Math.max(0, Math.min(x + w - 200, x + dx)) : x, d0 = arr.modo === 'dir' ? Math.max(x + 200, Math.min(1920, x + w + dx)) : x + w;
+      arr.novo = { largura: m(d0 - e0), x: m((e0 + d0) / 2) };
+    }
+    const o = { ...plAtual(), ...arr.novo }; $('plTamanho').value = o.tamanho; $('plLargura').value = o.largura; plNumeros(o);
     plPreviaAtualizar(arr.novo);
   });
-  const soltar = () => { const n = arr && arr.novo; arr = null; if (n) plSalvar(n); };
+  const soltar = () => { const n = arr && arr.novo; arr = null; if (!A.matches(':hover')) videoSolta(false); if (n) plSalvar(n); };
   A.addEventListener('pointerup', soltar); A.addEventListener('pointercancel', soltar);
 }
 document.querySelectorAll('[data-plx]').forEach(b => b.onclick = () => plSalvar({ x: +b.dataset.plx }));
@@ -967,6 +1009,20 @@ $('plJogar').onchange = e => plSalvar({ jogar: e.target.checked });
 $('plIgnorar').onchange = e => plSalvar({ ignorar: e.target.value });
 $('plBalao').onchange = e => plSalvar({ balao: e.target.checked });
 $('plPalco').onchange = e => plSalvar({ palco: e.target.checked });
+// ---- !avatar: quem pode usar (só dono muda) ----
+function renderAvatar() {
+  const a = { quem: 'nao', testes: '', ...(estado.avatar || {}) }, q = $('plAvQuem'), n = $('plAvTestes'), e = $('plAvStatus');
+  if (document.activeElement !== q) q.value = a.quem; if (document.activeElement !== n) n.value = a.testes;
+  e.textContent = a.quem === 'sim' ? '🟢 Ligado para todo mundo' : a.quem === 'teste' ? '🟡 Em teste, só para: ' + (a.testes || 'ninguém na lista') : '⚪ Desligado';
+}
+async function avSalvar(p) { try { estado.avatar = await rpc('meme_avatar_config', { p }); } catch {} renderPlateia(); }
+$('plAvQuem').onchange = e => { e.target.blur(); avSalvar({ quem: e.target.value }); };
+$('plAvTestes').onchange = e => avSalvar({ testes: e.target.value });
+$('plAvApagar').onclick = async () => {
+  const n = $('plAvNick').value.trim().replace(/^@/, '').toLowerCase(); if (!n) { $('plAvNick').focus(); return; }
+  if (!confirm('Apagar o boneco de ' + n + '? A pessoa pode montar outro.')) return;
+  try { const ok = await rpc('meme_avatar_apagar', { p_nick: n }); toast(ok ? '🗑 Boneco de ' + n + ' apagado.' : 'Não achei boneco salvo com o nick ' + n + '.'); if (ok) $('plAvNick').value = ''; } catch {}
+};
 // "tela" = onde a fonte do overlay aparece na cena do OBS (se ela estiver reduzida lá, a plateia só existe dentro desse retângulo)
 let plTelaCfg = null, plMoldOn = false;   // plTelaCfg = moldura sendo ajustada
 const plTelaAtual = () => plTelaCfg || { x: 0, y: 0, w: 1920, ...(plAtual().tela || {}) };
@@ -976,15 +1032,16 @@ function plPreviaAtualizar(teste) {   // teste = valores ainda não salvos
   const t = plTelaAtual(), kl = P.clientWidth / 1920, k = plEscala(), ox = t.x * kl, oy = t.y * kl, c = { x: 560, y: 200, w: 800, h: 450, ...(estado.camera || {}) };
   const ret = (id, x, y, w, h) => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   ret('plTela', ox, oy, 1920 * k, 1080 * k); ret('plMold', ox, oy, 1920 * k, 1080 * k);
-  $('plMold').classList.toggle('oculto', !plMoldOn && t.w >= 1910);
+  $('plMold').classList.toggle('oculto', !plMoldOn && t.w >= 1910); $('plCheiaBt').classList.toggle('oculto', t.w >= 1910); $('plMemesTxt').classList.toggle('oculto', plMemes().w >= 1910);
+  if (t.w >= 1910) $('plCheiaTxt').classList.add('oculto');
   f.style.transform = `scale(${k})`;
-  ret('plCam', ox + c.x * k, oy + c.y * k, c.w * k, c.h * k);
+  const m = plMemes(), mk = k * m.w / 1920; ret('plCam', ox + m.x * k + c.x * mk, oy + m.y * k + c.y * mk, c.w * mk, c.h * mk);
   const o = { ...plCfg(), ...(teste || {}) }, sig = JSON.stringify(o);
   try {
     const w = f.contentWindow.__plateia; if (!w) return;
     if (f.dataset.sig !== sig) { w.aplicar(o); f.dataset.sig = sig; }
-    const a = w.area(), topo = Math.max(0, a.alto);
-    ret('plArea', ox + a.x * k, oy + topo * k, a.w * k, (a.base - topo) * k);
+    const a = w.area(), topo = Math.max(0, a.alto1);
+    ret('plArea', ox + a.x * k, oy + topo * k, a.w * k, (a.base - topo) * k); $('plArea').classList.toggle('naBeira', a.w * k > P.clientWidth - 24);
   } catch {}
 }
 function plLive() {   // a live de verdade atrás; a foto da Twitch aparece enquanto o vídeo não começa
@@ -1001,7 +1058,7 @@ function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
   if (!f) {
     f = document.createElement('iframe'); f.title = 'Prévia da plateia'; f.tabIndex = -1;
     f.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none';
-    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 2, ...plCfg(), teste: 1 }); T.append(f);
+    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 3, ...plCfg(), teste: 1 }); T.append(f);
   }
   plLive(); renderPlateia();
 }
@@ -1017,6 +1074,21 @@ $('plMoldBt').onclick = async () => {
   const t = plTelaCfg; plMoldLigar(false); await plSalvar({ tela: t }); plTelaCfg = null; plPreviaAtualizar();
 };
 $('plMoldCheia').onclick = () => { plTelaCfg = { x: 0, y: 0, w: 1920 }; plPreviaAtualizar(); };
+// fonte em tela cheia no OBS: a plateia ganha a tela toda e os memes ficam onde estavam
+$('plCheiaBt').onclick = () => $('plCheiaTxt').classList.toggle('oculto');
+$('plCheiaNao').onclick = () => $('plCheiaTxt').classList.add('oculto');
+$('plCheiaOk').onclick = async () => {
+  const p = plAtual(), t = plTelaAtual(), k = t.w / 1920, m = plMemes(), r = Math.round;
+  $('plCheiaTxt').classList.add('oculto');
+  await plSalvar({ tela: { x: 0, y: 0, w: 1920 }, memes: { x: r(t.x + m.x * k), y: r(t.y + m.y * k), w: r(m.w * k) }, tamanho: Math.max(20, r(p.tamanho * k)), largura: Math.max(200, r(p.largura * k)), x: r(t.x + p.x * k), y: r(t.y + p.y * k) });
+  toast('✔ Pronto. Agora arraste a plateia para onde quiser.');
+};
+$('plCheiaVolta').onclick = () => {   // a conta ao contrário: a fonte voltou a ficar reduzida no OBS
+  if (!confirm('Use só se a fonte do overlay voltou a ficar reduzida no OBS. Continuar?')) return;
+  const p = plAtual(), m = plMemes(), k = m.w / 1920, r = Math.round;
+  plSalvar({ tela: m, memes: { x: 0, y: 0, w: 1920 }, tamanho: Math.min(130, r(p.tamanho / k)), largura: Math.min(1920, r(p.largura / k)), x: Math.max(0, Math.min(1920, r((p.x - m.x) / k))), y: Math.max(100, Math.min(1080, r((p.y - m.y) / k))) });
+};
+$('plMemesCheia').onclick = () => { if (confirm('Os memes vão ficar maiores e mudar de lugar na live. Continuar?')) plSalvar({ memes: { x: 0, y: 0, w: 1920 } }); };
 {
   let arr = null; const M = $('plMold');
   M.addEventListener('pointerdown', e => { if (!plMoldOn) return; arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, t: { ...plTelaAtual() } }; M.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -1029,7 +1101,7 @@ $('plMoldCheia').onclick = () => { plTelaCfg = { x: 0, y: 0, w: 1920 }; plPrevia
   const fim = () => { arr = null; }; M.addEventListener('pointerup', fim); M.addEventListener('pointercancel', fim);
 }
 addEventListener('resize', () => plPreviaAtualizar());
-{ const l = new URL('avatar.html', location.href.split(/[?#]/)[0]).href;
+{ const l = (CFG.AVATAR_URL || new URL('avatar.html', location.href.split(/[?#]/)[0]).href) + (CFG.QS ? '?' + CFG.QS : '');
   $('plAvatar').textContent = $('plAvatar').href = l;
   $('plCmdSE').textContent = '!command add !avatar Monte o seu boneco da plateia: ' + l; }
 $('plCopiar').onclick = async () => { try { await navigator.clipboard.writeText($('plCmdSE').textContent); toast('📋 Copiado! Cole no chat da Twitch.'); } catch { toast('Selecione o texto e aperte Ctrl+C'); } };
@@ -2162,8 +2234,8 @@ const TOUR = [
   { ic: '🔎', aba: 'ajuda', alvo: elId('comoBusca'), titulo: 'Ficou com dúvida?', itens: ['Digite o que quer fazer', 'Clique em <b>👉 me mostra</b>', 'Pronto! 🎉'] }
 ];
 const COMO = [
-  { q: 'Ligar a plateia do chat (bonecos) na live', p: ['🪑 Plateia → ▶ Ligar a plateia.', 'Se tampar o jogo: na prévia, arraste a plateia para outro lugar ou diminua pela bolinha azul.', '⛔ ESCONDER TUDO também esconde a plateia.'], aba: 'plateia', alvo: 'plLiga' },
-  { q: 'Fazer o !avatar responder com o link do boneco', p: ['🪑 Plateia → !avatar → 📋 copiar.', 'Um mod cola no chat da Twitch uma vez. O StreamElements passa a responder.'], aba: 'plateia', alvo: 'plCmdSE' },
+  { q: 'Ligar a plateia do chat (bonecos) na live', p: ['🪑 Plateia → ▶ Ligar a plateia.', 'Na prévia: arraste para mudar o lugar, puxe os lados para caber mais gente, use a bolinha para o tamanho.', '⛔ ESCONDER TUDO também esconde a plateia.'], aba: 'plateia', alvo: 'plLiga' },
+  { q: 'Fazer o !avatar responder com o link do boneco', p: ['🪑 Plateia → !avatar → escolha quem pode usar (só dono).', 'Clique em 📋 copiar.', 'Um mod cola no chat da Twitch uma vez. O StreamElements passa a responder.'], aba: 'plateia', alvo: 'plCmdSE' },
   { q: 'Enviar imagem, GIF, vídeo ou som', p: ['Abra 📁 Arquivos.', 'Arraste os arquivos para a caixa (ou clique nela e escolha).', 'Até 15 MB cada. Imagem PNG/JPG passa pelo recorte de fundo antes de salvar.'], aba: 'arquivos', alvo: 'drop' },
   { q: 'Recortar / tirar o fundo de uma imagem', p: ['Ao enviar PNG/JPG, a IA já tira o fundo sozinha.', 'Ajuste com a borracha (apaga) ou restaurar (traz de volta) e clique em usar.', 'Para refazer depois: 📁 Arquivos → ✂️ na imagem.', 'Vídeo com fundo verde: ao enviar abre o 🟩 tirar fundo (ou 🟩 no vídeo já enviado).'], aba: 'arquivos', alvo: 'galImg' },
   { q: 'Criar um alerta (imagem + som + tempo)', p: ['Abra 🎬 Alertas.', 'Nome curto (ex.: susto1).', 'Clique na imagem/GIF e escolha o som.', 'Deixe "automático" para usar o tempo do áudio + 1 s.', '💾 Salvar alerta. ⚡ testar na live mostra na hora.'], aba: 'alertas', alvo: 'faNome' },

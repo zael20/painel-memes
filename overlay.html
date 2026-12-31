@@ -12,7 +12,7 @@
 -->
 <style>
   html, body { margin:0; padding:0; width:1920px; height:1080px; overflow:hidden; background:transparent; }
-  #plateia { position:absolute; left:0; top:0; width:1920px; height:1080px; border:0; z-index:-1; pointer-events:none; background:transparent; }   /* atrás de todos os memes */
+  #plateia { position:absolute; left:0; top:0; width:1920px; height:1080px; border:0; z-index:-1; pointer-events:none; background:transparent; }   /* fora do body: usa a tela toda, atrás de todos os memes */
   .m { position:absolute; left:0; top:0; transform-origin:50% 50%; pointer-events:none; }
   .m img, .m video { display:block; width:100%; height:auto; }
   .m .txt { position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:1400px; white-space:pre-wrap; text-align:center;
@@ -204,10 +204,14 @@ let plEl = null, plSig = '', plLimpar = 0, plCanal = '';
 const plApi = () => { try { return plEl && plEl.contentWindow && plEl.contentWindow.__plateia || null; } catch { return null; } };
 function plateiaAplicar() {
   const p = estado.plateia || {}, canal = String((tw && tw.canal) || '').trim().toLowerCase();
+  // "memes": pedaço da tela onde os memes ficam quando a fonte do OBS está em tela cheia e eles devem continuar do tamanho de antes
+  const mm = { x: 0, y: 0, w: 1920, ...(p.memes || {}) }, mk = mm.w / 1920, bs = document.body.style;
+  bs.transformOrigin = '0 0'; bs.transform = mk < .995 ? `translate(${mm.x}px,${mm.y}px) scale(${mk})` : ''; bs.clipPath = mk < .995 ? 'inset(0)' : '';
   if (!p.ligada || !canal) { if (plEl) { plEl.remove(); plEl = null; } plSig = ''; plLimpar = p.limpar || 0; return; }
   const c = estado.camera || {};
-  const cfg = { lugares: p.lugares, tamanho: p.tamanho, x: p.x, y: p.y, jogar: p.jogar, balao: p.balao, palco: p.palco, espera: p.espera, sair: p.sair, ignorar: p.ignorar,
-                camera: c.w ? [c.x, c.y, c.w, c.h].join(',') : '' };
+  const av = estado.avatar || {};
+  const cfg = { largura: p.largura, filas: p.filas, baloes: p.baloes, tamanho: p.tamanho, x: p.x, y: p.y, jogar: p.jogar, balao: p.balao, palco: p.palco, espera: p.espera, sair: p.sair, ignorar: p.ignorar,
+                avatar: av.quem, testes: av.testes, camera: c.w ? [mm.x + c.x * mk, mm.y + c.y * mk, c.w * mk, c.h * mk].map(Math.round).join(',') : '' };
   for (const k in cfg) if (cfg[k] === undefined || cfg[k] === null) delete cfg[k];
   const enviar = () => { const w = plApi(); if (!w) return false; w.aplicar(cfg); w.mostrar(!p.escondida); return true; };
   if (!plEl || plCanal !== canal) {
@@ -215,8 +219,8 @@ function plateiaAplicar() {
     plCanal = canal; plSig = ''; plLimpar = p.limpar || 0;
     plEl = document.createElement('iframe'); plEl.id = 'plateia';
     plEl.onload = () => { plSig = ''; plateiaAplicar(); };
-    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 2, ...cfg, canal });
-    document.body.prepend(plEl);
+    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 3, ...cfg, canal, ...(CFG.PRINCIPAL ? {} : { s: CFG.SALA }) });
+    document.documentElement.insertBefore(plEl, document.body);
   }
   plEl.style.display = p.escondida ? 'none' : '';
   const sig = JSON.stringify([cfg, !!p.escondida]);

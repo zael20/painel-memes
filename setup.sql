@@ -2025,4 +2025,145 @@ grant all on public.meme_twitch_conta, public.meme_twitch_msgs to service_role;
 -- o bloco acima tira o acesso das funções meme__*; esta é usada pelas regras de sala, sem ela o login não funciona
 grant execute on function public.meme__sala() to anon, authenticated, meme_exec;
 
+-- ---------- patch24 (31/12): bonecos do !avatar guardados por nick, chave liga/desliga (só dono) e plateia que estica para os lados.
+
+-- 1) bonecos: um por nick, em cada sala
+create table if not exists public.meme_avatares (
+  sala text not null default public.meme__sala() references public.meme_salas(id) on delete cascade,
+  nick text not null, codigo text not null,
+  dono text not null,                       -- resumo da chave do aparelho que criou (a chave mesmo nunca fica aqui)
+  pedido jsonb,                             -- troca de aparelho esperando a pessoa confirmar no chat
+  mudado timestamptz not null default clock_timestamp(),
+  primary key (sala, nick));
+alter table public.meme_avatares enable row level security;
+revoke all on public.meme_avatares from anon, authenticated;
+grant select (sala, nick, codigo, mudado) on public.meme_avatares to anon, authenticated;
+grant select, insert, update, delete on public.meme_avatares to meme_exec;
+drop policy if exists sala on public.meme_avatares;
+create policy sala on public.meme_avatares for all to public using (sala = public.meme__sala()) with check (sala = public.meme__sala());
+
+-- 2) quem pode usar: nao (ninguém), teste (só os nicks da lista) ou sim (todo mundo)
+alter table public.meme_estado add column if not exists avatar jsonb not null default '{"quem":"nao","testes":""}'::jsonb;
+
+create or replace function public.meme__avatar_pode(p_nick text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select case avatar->>'quem' when 'sim' then true
+    when 'teste' then p_nick = any (regexp_split_to_array(coalesce(avatar->>'testes', ''), '[\s,]+')) else false end
+    from public.meme_estado where id = 1), false);
+$$;
+
+create or replace function public.meme_avatar_config(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); n jsonb;
+begin
+  if m.papel <> 'dono' then raise exception 'Só o dono liga e desliga o !avatar.'; end if;
+  select jsonb_build_object(
+    'quem', case when coalesce(p->>'quem', avatar->>'quem') in ('sim', 'teste') then coalesce(p->>'quem', avatar->>'quem') else 'nao' end,
+    'testes', left(trim(regexp_replace(lower(coalesce(p->>'testes', avatar->>'testes', '')), '[^a-z0-9_, ]', '', 'g')), 300)) into n
+    from public.meme_estado where id = 1;
+  update public.meme_estado set avatar = n, atualizado_em = now() where id = 1;
+  perform public.meme__log(m.nome, case n->>'quem' when 'sim' then 'abriu o !avatar para todo mundo' when 'teste' then 'deixou o !avatar só para teste' else 'desligou o !avatar' end, null);
+  return n;
+end $$;
+
+-- 3) salvar. Quem cria primeiro vira dono do nick. Outro aparelho só troca depois que a pessoa confirma no chat.
+create or replace function public.meme_avatar_salvar(p_nick text, p_codigo text, p_chave text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_nick text := lower(trim(coalesce(p_nick, ''))); v_dono text; a public.meme_avatares; v_prova text;
+begin
+  if v_nick !~ '^[a-z0-9_]{3,25}$' then return jsonb_build_object('erro', 'nick'); end if;
+  if coalesce(p_codigo, '') !~ '^b[0-9a-z]{40,110}$' or length(coalesce(p_chave, '')) not between 20 and 100 then return jsonb_build_object('erro', 'codigo'); end if;
+  if not public.meme__avatar_pode(v_nick) then return jsonb_build_object('erro', 'fechado'); end if;
+  v_dono := encode(sha256(convert_to(v_nick || ':' || p_chave, 'UTF8')), 'hex');
+  select * into a from public.meme_avatares where nick = v_nick for update;
+  if not found then
+    if (select count(*) from public.meme_avatares) >= 20000 then   -- limite de segurança: sai o que está parado há mais tempo
+      delete from public.meme_avatares where nick = (select nick from public.meme_avatares order by mudado limit 1); end if;
+    insert into public.meme_avatares (nick, codigo, dono) values (v_nick, p_codigo, v_dono) on conflict (sala, nick) do nothing;
+    if found then return jsonb_build_object('ok', true); end if;
+    select * into a from public.meme_avatares where nick = v_nick for update;
+  end if;
+  if a.dono = v_dono then
+    update public.meme_avatares set codigo = p_codigo, pedido = null, mudado = clock_timestamp() where nick = v_nick;
+    return jsonb_build_object('ok', true);
+  end if;
+  v_prova := left(v_dono, 6);
+  update public.meme_avatares set pedido = jsonb_build_object('codigo', p_codigo, 'dono', v_dono, 'prova', v_prova, 'em', extract(epoch from now())) where nick = v_nick;
+  return jsonb_build_object('confirmar', v_prova);
+end $$;
+
+-- 4) a pessoa escreveu "!meuboneco codigo" no chat: o overlay viu que o nick é dela e confirma a troca (vale 1 hora)
+create or replace function public.meme_avatar_confirmar(p_nick text, p_prova text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.meme_avatares set codigo = pedido->>'codigo', dono = pedido->>'dono', pedido = null, mudado = clock_timestamp()
+   where nick = lower(p_nick) and pedido->>'prova' = lower(p_prova) and (pedido->>'em')::numeric > extract(epoch from now()) - 3600
+     and public.meme__avatar_pode(lower(p_nick));
+  return found;
+end $$;
+
+-- 5) mods podem apagar o boneco de um nick (a pessoa monta outro)
+create or replace function public.meme_avatar_apagar(p_token text, p_nick text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token);
+begin
+  delete from public.meme_avatares where nick = lower(regexp_replace(trim(coalesce(p_nick, '')), '^@', ''));
+  if found then perform public.meme__log(m.nome, 'apagou um boneco', lower(p_nick)); return true; end if;
+  return false;
+end $$;
+
+-- 6) plateia: largura (estica = mais lugares), fileiras quando lotar, balões ao mesmo tempo e memes no lugar antigo
+create or replace function public.meme_plateia_set(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o jsonb; n jsonb; v jsonb; tw numeric; mw numeric;
+begin
+  select coalesce(plateia, '{}'::jsonb) into o from public.meme_estado where id = 1;
+  v := o || coalesce(p, '{}'::jsonb);   -- o que não veio continua como estava
+  tw := greatest(320, least(1920, coalesce((v->'tela'->>'w')::numeric, 1920)));
+  mw := greatest(320, least(1920, coalesce((v->'memes'->>'w')::numeric, 1920)));
+  n := jsonb_build_object(
+    'ligada',   coalesce((v->>'ligada')::boolean, false),
+    'largura',  greatest(200, least(1920, coalesce((v->>'largura')::numeric::int, 1920))),
+    'filas',    greatest(1,  least(3,   coalesce((v->>'filas')::numeric::int, 2))),
+    'baloes',   greatest(1,  least(10,  coalesce((v->>'baloes')::numeric::int, 4))),
+    'tamanho',  greatest(20, least(130, coalesce((v->>'tamanho')::numeric::int, 55))),
+    'x',        greatest(0,   least(1920, coalesce((v->>'x')::numeric::int, 960))),    -- meio da plateia
+    'y',        greatest(100, least(1080, coalesce((v->>'y')::numeric::int, 1080))),   -- parte de baixo dela
+    'jogar',    coalesce((v->>'jogar')::boolean, false),   -- !ovo !tomate !flor !pular
+    -- onde a fonte do overlay aparece na cena do OBS (só para a prévia do painel bater com a live)
+    'tela',     jsonb_build_object('w', tw::int, 'x', greatest(0, least(1920 - tw, coalesce((v->'tela'->>'x')::numeric, 0)))::int,
+                                   'y', greatest(0, least(1080 - tw * 9 / 16, coalesce((v->'tela'->>'y')::numeric, 0)))::int),
+    -- fonte em tela cheia no OBS: os memes continuam neste pedaço, a plateia usa a tela toda
+    'memes',    jsonb_build_object('w', mw::int, 'x', greatest(0, least(1920 - mw, coalesce((v->'memes'->>'x')::numeric, 0)))::int,
+                                   'y', greatest(0, least(1080 - mw * 9 / 16, coalesce((v->'memes'->>'y')::numeric, 0)))::int),
+    'balao',    coalesce((v->>'balao')::boolean, true),
+    'palco',    coalesce((v->>'palco')::boolean, true),
+    'espera',   greatest(0, least(600, coalesce((v->>'espera')::numeric::int, 8))),
+    'sair',     greatest(1, least(600, coalesce((v->>'sair')::numeric::int, 15))),
+    'ignorar',  left(regexp_replace(lower(coalesce(v->>'ignorar', '')), '[^a-z0-9_, ]', '', 'g'), 300),
+    -- mudou "ligada" pelo painel = aparece de novo; senão mantém o que o ESCONDER TUDO fez
+    'escondida', case when p ? 'ligada' then false else coalesce((o->>'escondida')::boolean, false) end,
+    -- "limpar": o overlay esvazia os lugares quando este número muda
+    'limpar',   case when coalesce((p->>'limpar')::boolean, false) then floor(extract(epoch from clock_timestamp()) * 1000)::bigint
+                     else coalesce((o->>'limpar')::bigint, 0) end);
+  -- quem ainda não tinha largura: calcula pelos lugares antigos, para nada pular de tamanho na live
+  if not (v ? 'largura') and v ? 'lugares' then
+    n := n || jsonb_build_object('largura', greatest(200, least(1920, ceil((v->>'lugares')::numeric / 2 + .5) * greatest(200 * (n->>'tamanho')::numeric / 100, 125)))::int); end if;
+  update public.meme_estado set plateia = n, atualizado_em = now() where id = 1;
+  perform public.meme__log(m.nome, case
+    when coalesce((p->>'limpar')::boolean, false) then 'limpou a plateia'
+    when (n->>'ligada')::boolean is distinct from coalesce((o->>'ligada')::boolean, false) then case when (n->>'ligada')::boolean then 'ligou a plateia' else 'desligou a plateia' end
+    else 'ajustou a plateia' end, null);
+  return n;
+end $$;
+
+-- permissões: igual às outras funções meme_* (dono meme_exec, que obedece a política da sala)
+do $$ declare f text; begin
+  foreach f in array array['meme__avatar_pode(text)','meme_avatar_config(text,jsonb)','meme_avatar_salvar(text,text,text)','meme_avatar_confirmar(text,text)','meme_avatar_apagar(text,text)','meme_plateia_set(text,jsonb)'] loop
+    execute format('alter function public.%s owner to meme_exec', f);
+    execute format('revoke all on function public.%s from public', f);
+    if f not like 'meme\_\_%' then execute format('grant execute on function public.%s to anon, authenticated', f); end if;
+  end loop; end $$;
+notify pgrst, 'reload schema';
+
 select 'Painel de memes instalado. Agora publique a Edge Function meme-arquivos (veja o LEIA-ME).' as resultado;
