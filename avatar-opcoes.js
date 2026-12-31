@@ -33,7 +33,7 @@
   const BARBA = lista('sem barba, barba rala, barba cheia, barbão, bigode, bigode chique, cavanhaque, costeletas, por fazer, mosquinha, bigodinho, viking com trança');
   const MARCAS = lista('nenhuma, sardas, pinta, covinhas, rugas, olheiras, maçã do rosto, cicatriz no olho, cicatriz na bochecha, espinhas, vitiligo');
   const PINTURA = lista('nenhuma, blush, curativo, de jogo, estrelinha, coraçãozinho, bigode de gato, Brasil, arco-íris, palhaço, caveira, tigre, raio');
-  const OCULOS = lista('sem óculos, redondo, de grau, de grau fino, escuro, escuro grande, kurt, tapa-olho, coração, pixel, aviador, gatinho, quadrado, estrela, viseira futurista, de mergulho, monóculo, 3D, VR');
+  const OCULOS = lista('sem óculos, redondo, de grau, de grau fino, escuro, escuro grande, kurt, tapa-olho, coração, pixel, aviador, gatinho, quadrado, estrela, viseira futurista, de mergulho, monóculo, 3D, VR, juliet:0, juliet escuro:9, lupa espelhada:5, máscara espelhada:6, esportivo:9, meia armação:9, hexagonal:18, oval fininho:19, sem aro:8, quadradão escuro:9, redondinho escuro:9, aviador espelhado:1, borboleta:13, flor:7, LED:7, 2027:18');
   const CABELO = lista('curto, curto arredondado, ondulado curto, cachinhos curtos, raspado, raspado com risca, topete, bagunçado, mullet, crespo curto, arrepiado, careca com lados, chanel, chanel com franja, médio, liso com franja|longo, liso longo|longo, liso longo repartido|longo, ondulado longo|longo, cacheado longo|longo, cacheado, black power, black com faixa, dreads longos|longo, lateral raspada, coque, frida com flores, careca, moicano, dois coques, rabo de cavalo, marias-chiquinhas|longo, tranças|longo, dois puffs crespos, espetado de anime, chamas');
   const MECHA = lista('uma cor só, pontas, raiz, metade, mechas, arco-íris');
   const CABECA = lista('nada, boné:0, boné para trás:5, chapéu:9, gorro com pompom:0, gorro de gatinho:7, gorro andino:0, gorro de pelo:11, turbante:7, hijab:15, gorro de Natal:0, coroa:18, tiara:19, fone de ouvido:9, fone de gatinho:7, orelhas de gato:9, orelhas de coelho:8, laço:0, flor:7, coroa de flores:7, chifrinhos:0, auréola:18, chapéu de festa:6, cartola:9, viking:19, antena de ET:3, cowboy:11, de bruxa:6, de chef:8, capacete espacial:8, faixa ninja:0, pirata:9, hélice:0');
@@ -46,8 +46,9 @@
   const ESTAMPA = lista('lisa, listras, listras em pé, bolinhas, xadrez, coraçõezinhos, estrelinhas, camuflado, florida, oncinha, metade, degradê, xadrez de corrida, chamas, coração, raio, estrela, controle, GG, número 7, carinha, Brasil, caveira, caveira riscada, urso, morcego, cervo, diamante, pizza, hola');
   const BAIXO = lista('calça, bermuda, saia, saia longa, calça rasgada, moletom, shortinho, boca de sino, jeans, cauda de sereia|semPe');
   const CALCADO = lista('tênis, bota, sapato, chinelo, salto, pantufa, patins, só meia, descalço');
-  const ASSENTO = lista('pufe:6/6, banquinho:0/11, poltrona:3/11, cadeira gamer:0/9, trono:13/18, cadeira de cinema:0/9, nuvem:8/2, caixote:11/12, cadeira de praia:5/8, cogumelo:0/8, boia de flamingo:7/9, trono de porcelana:8/19, melancia:3/0, bola de futebol:8/9, baú do tesouro:11/18, pilha de livros:5/0, abóbora:1/9, cavalinho:15/7');
-  const O = { CORES, PELES, CABELOS, IRIS, LABIOS, FORMA, ORELHA, BRINCO, OLHOS, CILIOS, SOBR, NARIZ, BOCA, BARBA, MARCAS, PINTURA, OCULOS, CABELO, MECHA, CABECA, BICHO, LUGAR, COSTAS, PESCOCO, MAO, ROUPA, ESTAMPA, BAIXO, CALCADO, ASSENTO };
+  const FRANJA = lista('do penteado, reta, de lado, para o outro lado, cortina, bagunçada, curtinha, rala');
+  const ASSENTO = lista('pufe:6/6, banquinho:0/11, poltrona:3/11, cadeira gamer:0/9, trono:13/18, cadeira de cinema:0/9, nuvem:8/2, caixote:11/12, cadeira de praia:5/8, cogumelo:0/8, boia de flamingo:7/9, trono de porcelana:8/19, melancia:3/0, bola de futebol:8/9, baú do tesouro:11/18, pilha de livros:5/0, abóbora:1/9, cavalinho:15/7, almofada quadrada:6/18, almofada redonda:7/18, almofada de coração:0/16, almofada de estrela:2/1, almofada de flor:16/2, rosquinha:7/11, gatinho:9/16, ursinho:11/22, sapinho:17/0, coelhinho:8/16, pinguim:14/1, pilha de almofadas:6/2, abacate:25/17, pneu:9/0, caixa de som:9/4, tora de madeira:11/22');
+  const O = { CORES, PELES, CABELOS, IRIS, LABIOS, FORMA, ORELHA, BRINCO, OLHOS, CILIOS, SOBR, NARIZ, BOCA, BARBA, MARCAS, PINTURA, OCULOS, CABELO, MECHA, CABECA, BICHO, LUGAR, COSTAS, PESCOCO, MAO, ROUPA, ESTAMPA, BAIXO, CALCADO, ASSENTO, FRANJA };
 
   // ---------- campos (a ordem daqui é a ordem no código) ----------
   const r = 'regua', ALVO = {
@@ -60,7 +61,8 @@
     acessorio: O.CABECA, corAcessorio: O.CORES, oculos: O.OCULOS, corOculos: O.CORES, tamOculos: r, altOculos: r, brinco: O.BRINCO, corBrinco: O.CORES,
     pescoco: O.PESCOCO, corPescoco: O.CORES, costas: O.COSTAS, corCostas: O.CORES, mao: O.MAO, corMao: O.CORES, bicho: O.BICHO, corBicho: O.CORES, lugarBicho: O.LUGAR,
     roupa: O.ROUPA, corRoupa: O.CORES, corRoupa2: O.CORES, estampa: O.ESTAMPA, baixo: O.BAIXO, corBaixo: O.CORES, calcado: O.CALCADO, corCalcado: O.CORES,
-    assento: O.ASSENTO, corAssento: O.CORES, corAssento2: O.CORES
+    assento: O.ASSENTO, corAssento: O.CORES, corAssento2: O.CORES,
+    compCabelo: r, franja: O.FRANJA, compBarba: r
   };
   ALVO.sombra = [{ n:'sem sombra' }, ...[7, 32, 6, 5, 27, 3, 18, 11, 9, 0].map(i => O.CORES[i])];
   const CAMPOS = Object.keys(ALVO), OPCOES = {}, TIPO = {};
@@ -87,10 +89,10 @@
   const acha = (campo, ns) => ns.split(',').map(n => { const i = OPCOES[campo].findIndex(o => o.n === n.trim()); if (i < 0) throw new Error(`avatar-opcoes.js: não existe "${n}" em ${campo}`); return i; });
   const monta = o => Object.fromEntries(Object.entries(o).map(([c, ns]) => [c, acha(c, ns)]));
   const ELAS = monta({ cabelo: 'chanel,chanel com franja,médio,liso com franja,liso longo,liso longo repartido,ondulado longo,cacheado longo,cacheado,black power,black com faixa,dreads longos,coque,dois coques,rabo de cavalo,marias-chiquinhas,tranças,lateral raspada,dois puffs crespos',
-    olhos: 'redondo,amendoado,grandão,anime,puxado,ponto,feliz,felino', cilios: 'curtos,longos,boneca,delineado gatinho', sobrancelha: 'normal,natural,arqueada,arqueada natural', boca: 'sorriso,sorrisinho,lábios,lábios finos,sorriso com batom,língua de fora', pintura: 'nenhuma,nenhuma,blush,coraçãozinho', marcas: 'nenhuma,nenhuma,sardas,pinta', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,de grau,gatinho,coração',
+    olhos: 'redondo,amendoado,grandão,anime,puxado,ponto,feliz,felino', cilios: 'curtos,longos,boneca,delineado gatinho', sobrancelha: 'normal,natural,arqueada,arqueada natural', boca: 'sorriso,sorrisinho,lábios,lábios finos,sorriso com batom,língua de fora', pintura: 'nenhuma,nenhuma,blush,coraçãozinho', marcas: 'nenhuma,nenhuma,sardas,pinta', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,de grau,gatinho,coração,hexagonal,borboleta',
     acessorio: 'nada,nada,nada,nada,laço,flor,tiara,orelhas de gato,orelhas de coelho,fone de gatinho,coroa de flores', brinco: 'sem brinco,argola,gota,pontinho', roupa: 'camiseta,camiseta gola V,decote redondo,moletom com capuz,suéter com gola,regata,vestido,vestido de festa,jaqueta college,cropped,babado,macacão', baixo: 'calça,saia,saia longa,jeans,shortinho,calça rasgada', calcado: 'tênis,sapato,bota,chinelo' });
   const ELES = monta({ cabelo: 'curto,curto arredondado,ondulado curto,cachinhos curtos,raspado,raspado com risca,topete,bagunçado,mullet,crespo curto,arrepiado,careca,moicano,black power,coque,dreads longos,espetado de anime',
-    olhos: 'ponto,redondo,amendoado,puxado,caído,fininho,feliz,desconfiado', cilios: 'nenhum', sobrancelha: 'normal,natural,reta,grossa,uma levantada natural', boca: 'sorriso,sorrisinho,séria,língua de fora,dentes,meio sorriso', pintura: 'nenhuma,nenhuma,nenhuma,curativo', marcas: 'nenhuma,nenhuma,sardas,cicatriz no olho', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,quadrado,escuro grande,aviador,pixel',
+    olhos: 'ponto,redondo,amendoado,puxado,caído,fininho,feliz,desconfiado', cilios: 'nenhum', sobrancelha: 'normal,natural,reta,grossa,uma levantada natural', boca: 'sorriso,sorrisinho,séria,língua de fora,dentes,meio sorriso', pintura: 'nenhuma,nenhuma,nenhuma,curativo', marcas: 'nenhuma,nenhuma,sardas,cicatriz no olho', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,quadrado,escuro grande,aviador,pixel,juliet,lupa espelhada,meia armação',
     acessorio: 'nada,nada,nada,nada,boné,boné para trás,chapéu,gorro com pompom,fone de ouvido,cowboy,viking', brinco: 'sem brinco,sem brinco,sem brinco,pontinho', roupa: 'camiseta,camiseta gola V,moletom com capuz,suéter com gola,blazer com camisa,camisa e gravata,jaqueta college,jaqueta de couro,camisa de time,regata,polo,camisa aberta', baixo: 'calça,bermuda,calça rasgada,moletom,jeans', calcado: 'tênis,bota,sapato,chinelo' });
   const NARIZES = acha('nariz', 'normal,botãozinho,redondo,fino,largo,arrebitado,batata,com ossinho'), BANCOS = O.ASSENTO.map((_, i) => i).filter(i => O.ASSENTO[i].n !== 'trono de porcelana');
   // tipo: 'ela', 'ele', 'doido' (usa tudo, sem regra) ou nada. sorte: função que devolve 0..1
@@ -99,7 +101,7 @@
     if (tipo === 'doido') { for (const c of CAMPOS) l[c] = TIPO[c] === 'regua' ? 5 + ate(11) : ate(OPCOES[c].length); return l; }
     const T = tipo === 'ela' ? ELAS : tipo === 'ele' ? ELES : sorte() < .5 ? ELAS : ELES;
     for (const c of CAMPOS) l[c] = vazio(c);
-    for (const c of ['larguraRosto', 'testa', 'bochecha', 'mandibula', 'queixo', 'tamOlhos', 'distOlhos', 'altOlhos', 'tamNariz', 'altNariz', 'tamBoca', 'altBoca', 'altura', 'peso', 'tamSobr']) l[c] = 7 + ate(7);
+    for (const c of ['larguraRosto', 'testa', 'bochecha', 'mandibula', 'queixo', 'tamOlhos', 'distOlhos', 'altOlhos', 'tamNariz', 'altNariz', 'tamBoca', 'altBoca', 'altura', 'peso', 'tamSobr', 'compCabelo']) l[c] = 7 + ate(7);
     for (const c in T) l[c] = um(T[c]);
     l.pele = ate(14); l.forma = ate(8); l.nariz = um(NARIZES); l.corOlhos = ate(9);
     l.corCabelo = sorte() < .78 ? ate(8) : 10 + ate(26); l.corSobr = l.corBarba = l.corCabelo; l.mecha = sorte() < .15 ? 1 + ate(4) : 0; l.corMecha = 10 + ate(10);

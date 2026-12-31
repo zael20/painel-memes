@@ -113,7 +113,7 @@
      P(az, el, sai): ponto da cabeça. az = volta (0 = nariz, PI/2 = orelha direita da tela, PI = nuca), el = altura (-PI/2 queixo, PI/2 topo), sai = distância para fora da pele.
      Quem usa: rosto, cabelo, chapéu, óculos. Assim tudo encaixa em qualquer formato de rosto. */
   function cabeca(l, forma) {
-    const v = c => (l[c] - 10) / 10, W = 1.02 * (1 + .12 * v('larguraRosto')), H = .93, D = .93;
+    const v = c => (l[c] - 10) / 10, W = 1.02 * (1 + .19 * v('larguraRosto')), H = .93, D = .93;
     const boch = forma.b + .1 * v('bochecha'), mand = forma.m + .16 * v('mandibula'), testa = forma.t + .1 * v('testa'), queixo = forma.q + .17 * v('queixo'), alto = (forma.a || 0) + .06 * v('testa');
     const N = (x, y, z) => V.norm([x / (W * W), y / (H * H), z / (D * D)]);
     function P(az, el, sai = 0) {

@@ -48,7 +48,8 @@ export async function medir(img) {
   const { rosto, partes } = await carregar(), rec = recorte(rosto, img); if (!rec) return null; const c = rec.c, r = rosto.detect(c); if (!r.faceLandmarks.length) return null;
   const P = r.faceLandmarks[0].map(p => [p.x * LADO, p.y * LADO, p.z * LADO]), D = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1], P[a][2] - P[b][2]), bs = Object.fromEntries((r.faceBlendshapes[0]?.categories || []).map(b => [b.categoryName, b.score]));
   const px = c.getContext('2d').getImageData(0, 0, LADO, LADO).data; let mapa = null;
-  if (partes) { const s = partes.segment(c), m = s.categoryMask; if (m) { const w = m.width, h = m.height, a = m.getAsUint8Array(); mapa = (x, y) => x < 0 || y < 0 || x >= LADO || y >= LADO ? 0 : a[Math.floor(y / LADO * h) * w + Math.floor(x / LADO * w)]; } s.close(); }
+  if (partes) { const s = partes.segment(c), m = s.categoryMask; if (m) { const w = m.width, h = m.height, a = m.getAsUint8Array(); const fora = (x, y) => { const i = (Math.round(lim(y, 0, LADO - 3)) * LADO + Math.round(lim(x, 0, LADO - 3))) * 4; return [i, i + 8, i + LADO * 8].every(j => px[j] === 128 && px[j + 1] === 128 && px[j + 2] === 128); };   // fora da foto (o recorte é completado com cinza)
+    mapa = (x, y) => x < 0 || y < 0 || x >= LADO || y >= LADO || fora(x, y) ? 0 : a[Math.floor(y / LADO * h) * w + Math.floor(x / LADO * w)]; } s.close(); }
   const cor = (x, y) => { const i = (Math.round(lim(y, 0, LADO - 1)) * LADO + Math.round(lim(x, 0, LADO - 1))) * 4; return [px[i], px[i + 1], px[i + 2]]; }, luz = c => .3 * c[0] + .59 * c[1] + .11 * c[2];
   const media = v => v.length ? [0, 1, 2].map(k => mediana(v.map(c => c[k]))) : null;
   const caixa = (x, y, r, se = () => true) => { const v = []; for (let j = -r; j <= r; j += 2) for (let i = -r; i <= r; i += 2) if (se(x + i, y + j)) v.push(cor(x + i, y + j)); return v; };
@@ -87,10 +88,21 @@ export async function medir(img) {
     // comprimento: até onde o cabelo desce dos lados do rosto (0 = olhos, 1 = queixo)
     const desce = s => { let ult = P[168][1]; for (let y = P[168][1]; y < LADO; y += 3) { const a = s < 0 ? P[234][0] : P[454][0]; if (conta(Math.min(a, a + s * u * 3.2), y, Math.max(a, a + s * u * 3.2), y + 3, 1) > .12) ult = y; else if (y - ult > h * .12) break; } return (ult - P[168][1]) / (yq - P[168][1]); };
     m.desce = [desce(-1), desce(1)]; m.testaCab = conta(P[54][0], mix(y0, P[9][1], .15), P[284][0], mix(y0, P[9][1], .7), 1); m.testaPele = conta(P[103][0], y0 - h * .1, P[332][0], y0 + 2, 3); m.ladosCab = (conta(P[234][0] - u * 1.2, P[54][1], P[234][0] + u * .4, P[234][1], 1) + conta(P[454][0] - u * .4, P[54][1], P[454][0] + u * 1.2, P[454][1], 1)) / 2; m.topoCab = conta(cx - u * 2.5, y0 - h * .3, cx + u * 2.5, y0 - h * .06, 1);
+    // linha da franja: em 7 colunas da testa, até onde o cabelo desce (0 = alto da testa, 1 = sobrancelha)
+    const ys = P[9][1]; m.franja = ate(7).map(i => { const x = mix(P[54][0], P[284][0], (i + .5) / 7); let n = 0, t = 0; for (let y = y0; y < ys + u; y += 2) { t++; if (mapa(x, y) === 1 || mapa(x - 3, y) === 1) n = t; } return n * 2 / (ys - y0); });
+    // cor de cima e das pontas: serve para achar luzes, mechas e pontas claras
+    const corCab = (a, b) => { const v = []; for (let y = a; y < b; y += 4) for (let x = 0; x < LADO; x += 4) if (mapa(x, y) === 1) v.push(cor(x, y)); v.sort((a, b) => luz(a) - luz(b)); return v.length > 40 ? media(v.slice(v.length * .4 | 0, v.length * .92 | 0)) : null; };
+    m.corRaiz = corCab(0, y0); m.corPonta = corCab(yq, LADO);
+    let borda = LADO; for (let y = yq | 0; y < LADO - 3; y += 2) { const i = (y * LADO + Math.round(cx)) * 4; if (px[i] === 128 && px[i + 1] === 128 && px[i + 2] === 128 && px[i + LADO * 16] === 128) { borda = y; break; } } m.cortado = borda < yq + h * .75; m.ateBorda = Math.max(...m.desce) > (borda - P[168][1]) / (yq - P[168][1]) - .14;   // a foto acaba logo abaixo do queixo
+    m.barbaBaixo = conta(cx - u * 2, yq + h * .02, cx + u * 2, yq + h * .3, 1);   // barba comprida, abaixo do queixo
+    // decote, ombro de fora e gola
+    const pescoco = P[152][1] + h * .06; let dec = 0; for (let y = pescoco; y < LADO; y += 3) if ([2, 3].includes(mapa(cx, y))) dec = y - pescoco; m.decote = dec / h; m.ombro = conta(cx - Wf * 1.15, yq + h * .55, cx + Wf * 1.15, LADO - 4, 2);
+    const panoEm = (a, b) => { const v = []; for (let y = yq + h * .5; y < LADO; y += 5) for (let x = cx + a * Wf; x < cx + b * Wf; x += 5) if (mapa(x, y) === 4) v.push(cor(x, y)); return v.length > 12 ? media(v) : null; }; m.panoMeio = panoEm(-.14, .14); m.panoLado = panoEm(-1.1, -.55) || panoEm(.55, 1.1);
     // liso ou crespo: em cada pedacinho, os fios seguem uma direção só (liso) ou várias (crespo)?
     let t = 0, n = 0; for (let y = 6; y < yq; y += 6) for (let x = 6; x < LADO - 12; x += 6) { let ok = true, xx = 0, yy = 0, xy = 0; for (const [i, j] of [[-4, -4], [10, -4], [-4, 10], [10, 10]]) if (mapa(x + i, y + j) !== 1) ok = false; if (!ok) continue;
       for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const gx = luz(cor(x + i + 1, y + j)) - luz(cor(x + i - 1, y + j)), gy = luz(cor(x + i, y + j + 1)) - luz(cor(x + i, y + j - 1)); xx += gx * gx; yy += gy * gy; xy += gx * gy; } const e = xx + yy; if (e < 60) continue; t += Math.hypot(xx - yy, 2 * xy) / e; n++; } m.liso = n > 25 ? t / n : .6;
-    m.outros = conta(P[54][0], y0 - h * .35, P[284][0], y0 + h * .05, 5); m.outrosOlho = conta(P[127][0], P[105][1], P[356][0], P[117][1], 5); m.pano = conta(P[54][0], y0 - h * .35, P[284][0], y0, 4);
+    m.outros = conta(P[54][0], y0 - h * .35, P[284][0], y0 + h * .05, 5); m.outrosOlho = conta(P[127][0], P[105][1], P[356][0], P[117][1], 5); { let a = 0, b = 0; for (let y = P[105][1] | 0; y < P[2][1]; y += 2) { const k = conta(P[33][0], y, P[263][0], y + 2, 5); if (k > .4) { a = a || y; b = y; } } m.alturaOculos = (b - a) / Wf; }   // óculos escuro: baixinho (esportivo) ou grande
+    m.pano = conta(P[54][0], y0 - h * .35, P[284][0], y0, 4);
     const chap = []; for (let y = y0 - h * .4; y < y0; y += 4) for (let x = P[54][0]; x < P[284][0]; x += 4) if (y > 0 && [4, 5].includes(mapa(x, y))) chap.push(cor(x, y)); m.corChapeu = media(chap);
     const rp = []; for (let y = yq + h * .15; y < LADO; y += 5) for (let x = cx - Wf; x < cx + Wf; x += 5) { const c = cor(x, y); if (mapa(x, y) === 4 && !(c[0] === 128 && c[1] === 128 && c[2] === 128)) rp.push(c); } rp.sort((a, b) => luz(a) - luz(b)); m.roupa = rp.length > 40 ? media(rp.slice(rp.length * .3 | 0, rp.length * .9 | 0)) : null;
   }
@@ -98,49 +110,71 @@ export async function medir(img) {
 }
 
 // ---------- das medidas para as opções do boneco ----------
-// z: quanto a medida foge da média das pessoas (em desvios). As réguas exageram um pouco, como uma caricatura leve
-const z = (v, media, dp) => lim((v - media) / dp, -2.6, 2.6), regua = (x, k = 3) => Math.round(lim(10 + x * k, 1, 19));
+// z: quanto a medida foge da média das pessoas (em desvios; médias de 170 rostos). As réguas exageram de propósito, como uma caricatura:
+// é o que cada um tem de diferente que faz a pessoa ser reconhecida em um boneco pequeno
+const z = (v, media, dp) => lim((v - media) / dp, -2.6, 2.6), regua = (x, k = 3, normal = 10) => Math.round(lim(normal + x * k, 0, 20));
 export function montar(m, base) {
-  const l = { ...base }; for (const c of B.REGUAS) l[c] = 10; for (const c of ['marcas', 'pintura', 'cilios', 'sombra', 'barba', 'mecha', 'acessorio', 'oculos', 'bicho', 'mao', 'costas']) l[c] = 0;
-  const p = z(m.prop, .825, .042), s = z(m.mand, .803, .025), q = z(m.queixo, .222, .021), t = z(m.testa, .2, .016), w = z(m.pontaQ, .446, .022);
+  const l = { ...base }; for (const c of B.REGUAS) l[c] = 10; for (const c of ['marcas', 'pintura', 'cilios', 'sombra', 'barba', 'mecha', 'acessorio', 'oculos', 'bicho', 'mao', 'costas', 'franja', 'brinco', 'pescoco', 'estampa']) l[c] = 0;
+  const p = z(m.prop, .823, .043), s = z(m.mand, .798, .027), q = z(m.queixo, .221, .02), t = z(m.testa, .2, .017), w = z(m.pontaQ, .448, .025);
   cinza = Math.max(...m.pele) - Math.min(...m.pele) < 9;
   // tom da pele: metade o que a foto mostra, metade comparando com o branco dos olhos (desconta foto escura ou estourada)
-  const calor = cinza ? 1.6 : m.pele[0] / Math.max(1, m.pele[2]), olho = 115 + lim(m.claridade - .7, 0, .6) * 160 - (calor - 1.6) * 25, L = (m.luzPele * 1.08 + olho) / 2 * 1.06, kp = L / m.luzPele;
+  const calor = cinza ? 1.6 : m.pele[0] / Math.max(1, m.pele[2]), olho = 115 + lim(m.claridade - .7, 0, .6) * 160 - (calor - 1.6) * 25, L = (m.luzPele * 1.08 + olho) / 2 * 1.07, kp = L / m.luzPele;
   l.pele = perto('pele', m.pele.map(x => Math.min(250, x * kp)), ate(14));
-  l.forma = NOME('forma', p > .9 ? s > .4 ? 'quadrado' : 'redondo' : p < -1 ? 'comprido' : s > 1 || w > 1.2 ? 'quadrado' : s < -1 ? 'coração' : 'oval');
-  l.larguraRosto = regua(p, 2.2); l.mandibula = regua(s, 1.8); l.queixo = regua(q, 2.4); l.testa = regua(t, 2); l.bochecha = regua(p - w * .4, 1.4);
+  l.forma = NOME('forma', p > .8 ? s > .3 ? 'quadrado' : 'redondo' : p < -.9 ? s < -.6 ? 'fino' : 'comprido' : s > .8 || w > 1.1 ? 'quadrado' : s < -.8 ? 'coração' : 'oval');
+  l.larguraRosto = regua(p, 3.4, 5); l.mandibula = regua(s, 1.8, 9); l.queixo = regua(q - p * .25, 3, 12); l.testa = regua(t, 2.6); l.bochecha = regua(p - w * .5, 2.2, 9); l.peso = regua(p + w * .4, 1.5);
   // olhos
   // a cor da íris é comparada com a da pele, para descontar a luz colorida do lugar
   const e = lim(m.pele[2] / m.pele[0] / .66, .8, 1.6), r = m.iris[0], g = m.iris[1], b = m.iris[2] / e, li = luz3(m.iris), clara = li > 46 && m.luzPele > 90 && Math.max(...m.iris) - Math.min(...m.iris) > 7;
   l.corOlhos = NOME('corOlhos', clara && b > r * 1.02 ? 'azul-claro' : clara && b > r * .9 && g > r * .95 ? 'azul' : clara && g > r * .96 ? 'verde' : li > 66 ? 'mel' : li > 36 ? 'castanho' : 'castanho escuro');
-  l.olhos = NOME('olhos', m.olhoA > .335 ? 'redondo' : 'amendoado'); l.tamOlhos = regua(z(m.olhoL, .197, .011), 1.8); l.abreOlhos = regua(z(m.olhoA + m.sorri * .03, .33, .035), 2); l.distOlhos = regua(z(m.olhoD, .245, .017), 2.2); l.altOlhos = regua(z(m.olhoY, .307, .016), 1.4); l.giroOlhos = regua(z(m.olhoG, .185, .06), 2.2);
+  const oA = z(m.olhoA + m.sorri * .04, .33, .042), oG = z(m.olhoG, .183, .085), oL = z(m.olhoL, .202, .012);
+  l.olhos = NOME('olhos', oA > .5 ? 'redondo' : oA < -.5 && oG > .7 ? 'puxado' : oG < -1.2 ? 'caído' : 'amendoado'); l.tamOlhos = regua(oL + oA * .4, 2.6, 7); l.abreOlhos = regua(oA, 2.6); l.distOlhos = regua(z(m.olhoD, .25, .017), 3); l.altOlhos = regua(z(m.olhoY, .31, .019), 2.6); l.giroOlhos = regua(oG, 2.8);
   // nariz e boca
-  const n = z(m.narL, .315, .024); l.nariz = NOME('nariz', n < -1 ? 'fino' : n > 1.1 ? 'largo' : 'normal'); l.largNariz = regua(n, 2); l.tamNariz = regua(z(m.narC, .292, .013), 1.6); l.altNariz = regua(z(m.narY, .588, .022), 1.2);
-  const labio = z(m.labio, .13, .024); l.boca = NOME('boca', m.sorri > .5 ? m.bocAberta > .045 ? 'dentes' : 'sorriso' : m.sorri > .15 ? 'sorrisinho' : labio > .7 ? 'lábios' : 'meio sorriso'); l.largBoca = regua(z(m.bocL, .39 + m.sorri * .09, .04), 1.8); l.tamBoca = regua(labio, 1.2); l.altBoca = regua(z(m.bocY, .716, .017), 1);
-  l.corBoca = perto('corBoca', m.corLabio, [0, 1, 2, 3, 4, 5, 6, 7], i => i === 2 || i === 3 ? .03 : 0);
+  const n = z(m.narL, .305, .023), nc = z(m.narC, .295, .014); l.nariz = NOME('nariz', n > 1.6 ? 'batata' : n > .7 ? 'largo' : nc > 1 ? 'comprido' : n < -.7 ? nc < -.6 ? 'arrebitado' : 'fino' : 'normal'); l.largNariz = regua(n, 2.6, 11); l.tamNariz = regua(nc + n * .4, 2.6, 12); l.altNariz = regua(z(m.narY, .595, .031), 2);
+  // batom: lábio bem mais vermelho do que a pele
+  const labio = z(m.labio, .145, .022), verm = c => (c[0] - c[1]) / Math.max(1, c[0]), batom = !cinza && m.corLabio && verm(m.corLabio) - verm(m.pele) > .24, ri = m.sorri > .5;
+  l.boca = NOME('boca', ri ? batom ? 'sorriso com batom' : m.bocAberta > .045 ? 'dentes' : 'sorriso' : batom ? labio > .9 ? 'lábios carnudos' : 'lábios' : m.sorri > .15 ? 'sorrisinho' : labio > 1 ? 'lábios carnudos' : labio > -.2 ? 'lábios' : 'meio sorriso');
+  l.largBoca = regua(z(m.bocL, .375 + m.sorri * .1, .035), 2.8); l.tamBoca = regua(labio, 1.8, ri ? 13 : 10); l.altBoca = regua(z(m.bocY, .728, .023), 2);
+  l.corBoca = batom ? perto('corBoca', m.corLabio.map((x, i) => Math.min(250, x * [1.35, 1.2, 1.2][i])), [1, 2, 3, 5, 6, 4], i => i === 4 ? .06 : 0) : 0; if (batom) l.cilios = NOME('cilios', 'longos');
   // cabelo
-  const semSeg = !('areaCab' in m), chapeu = !semSeg && (m.outros > .35 || m.pano > .5) && m.topoCab < .2; let cab = 'curto', vol = 0;
+  const semSeg = !('areaCab' in m), chapeu = !semSeg && (m.outros > .35 || m.pano > .5) && m.topoCab < .2; let cab = 'curto', vol = 0, comp = 0, longo = false;
   if (!semSeg) {
-    const desce = Math.max(...m.desce), min = Math.min(...m.desce), crespo = m.liso < .32, franja = m.testaPele < .35 && m.testaCab > .12;
+    const desce = Math.max(...m.desce), min = Math.min(...m.desce), f = m.franja || [0, 0, 0, 0, 0, 0, 0], E = Math.max(f[1], (f[0] + f[1] + f[2]) / 3), D = Math.max(f[5], (f[4] + f[5] + f[6]) / 3), meioF = f[3], cheia = Math.min(...f.slice(1, 6)) > .3 || f.slice(1, 6).filter(x => x > .45).length > 3;
+    const fr = cheia ? 'reta' : E > .4 && D > .4 && meioF < .25 ? 'cortina' : D > .4 && D > E + .15 ? 'de lado' : E > .4 && E > D + .15 ? 'para o outro lado' : f.slice(1, 6).filter(x => x > .15).length > 2 ? 'bagunçada' : '', lisura = m.liso;
+    longo = desce > .55;
     if (m.areaCab < .06) cab = chapeu ? 'curto' : 'careca'; else if (m.topoCab < .1 && !chapeu && desce < .6) cab = 'careca com lados';
-    else if (desce > 1.4) cab = franja ? 'liso com franja' : m.liso < .42 ? 'cacheado longo' : m.larguraQueixo > 1.9 || m.liso < .52 ? 'ondulado longo' : m.testaCab > .08 ? 'liso longo repartido' : 'liso longo';
-    else if (m.liso < .56 && m.larguraOlho > 1.35 && desce > .15 && !franja) cab = 'cacheado';
-    else if (desce > .55) cab = franja ? 'chanel com franja' : desce > 1.1 && min > 1 ? 'médio' : 'chanel';
+    else if (longo) {
+      // o tamanho sai da régua do comprimento: até onde o cabelo desce na foto
+      const cheio = m.larguraOlho > 1.55 || m.larguraQueixo > 1.9, ate1 = m.ateBorda && desce > .9 ? Math.max(desce, 1.8) : desce;   // cabelo cortado pela borda da foto: deve ser maior do que aparece
+     
+      if (ate1 > 1.35) { cab = lisura < .45 ? 'cacheado longo' : lisura < .6 || cheio && lisura < .7 ? 'ondulado longo' : 'liso longo repartido'; comp = (.12 + ate1 * .98) / 2 - 1; }
+      else { cab = lisura < .47 ? 'cacheado' : fr === 'reta' ? 'chanel com franja' : 'chanel'; comp = lisura < .47 ? (.05 + ate1 * .95) / .95 - 1 : (.12 + ate1 * .8) / .82 - 1; }
+      comp *= comp > 0 ? 20 : 18; vol = (m.larguraOlho - 1.42) * 14;
+    }
     else if (m.altoCab > .66 && m.larguraTopo < 1.4) cab = 'coque';
-    else if (crespo) { cab = m.altoCab > .54 && m.larguraTopo > 1.28 ? 'black power' : m.altoCab > .47 ? 'cachinhos curtos' : 'crespo curto'; vol = cab === 'black power' ? -4 + (m.larguraTopo - 1.3) * 12 : (m.altoCab - .42) * 25; }
-    else if (franja) cab = 'curto arredondado'; else if (m.altoCab > .5) { cab = 'topete'; vol = (m.altoCab - .55) * 25; } else if (m.altoCab < .33) cab = 'raspado';
-    if (chapeu) { l.acessorio = NOME('acessorio', 'boné'); l.corAcessorio = perto('corAcessorio', m.corChapeu || [40, 40, 50], ate(36)); }
-    if (m.roupa) { l.corRoupa = perto('corRoupa', m.roupa, ate(36)); l.corRoupa2 = B.claro(O.corRoupa[l.corRoupa].cor) ? 9 : 8; }
+    else if (lisura < .34) { cab = m.altoCab > .54 && m.larguraTopo > 1.28 ? 'black power' : m.altoCab > .47 ? 'cachinhos curtos' : m.altoCab < .34 ? 'raspado' : 'crespo curto'; vol = cab === 'black power' ? -4 + (m.larguraTopo - 1.3) * 12 : (m.altoCab - .42) * 25; }
+    else if (m.altoCab < .3) cab = 'raspado';
+    else { const lados = m.ladosCab > .5; cab = m.altoCab > .5 && fr !== 'reta' ? lisura < .46 && m.larguraTopo > 1.3 ? 'bagunçado' : 'topete' : lisura < .41 ? lados ? 'ondulado curto' : 'cachinhos curtos' : fr === 'reta' || lados ? lisura < .48 ? 'ondulado curto' : 'curto arredondado' : 'curto'; comp = cab === 'topete' ? -7 + (m.altoCab - .5) * 50 : cab === 'bagunçado' ? -5 + (m.altoCab - .5) * 30 : (m.altoCab - .38) * 40; vol = (m.larguraTopo - 1.1) * (cab === 'bagunçado' ? 6 : 12); }
+    if (batom && !longo && !fr && !chapeu && ['curto', 'curto arredondado', 'ondulado curto', 'raspado'].includes(cab) && m.altoCab < .46 && m.areaCab > .06) { cab = 'rabo de cavalo'; comp = vol = 0; }   // puxado para trás
+    if (fr && !['careca', 'raspado', 'careca com lados', 'black power', 'chanel com franja', 'coque', 'crespo curto', 'cachinhos curtos'].includes(cab) && !(cab === 'chanel' && fr === 'de lado') && !(cab === 'topete' && fr === 'bagunçada')) l.franja = NOME('franja', fr);
+    if (chapeu) { l.acessorio = NOME('acessorio', m.pano > .5 ? 'gorro com pompom' : 'boné'); l.corAcessorio = perto('corAcessorio', m.corChapeu || [40, 40, 50], ate(36)); }
+    // roupa: cor, gola e tipo
+    if (m.roupa) {
+      l.corRoupa = perto('corRoupa', m.roupa, ate(36)); l.corRoupa2 = B.claro(O.corRoupa[l.corRoupa].cor) ? 9 : 8; const a = m.panoMeio, b = m.panoLado, dif = a && b ? luz3(a) - luz3(b) : 0;
+      l.roupa = NOME('roupa', dif > 75 && luz3(b) < 95 ? 'blazer com camisa' : m.ombro > .3 ? 'regata' : m.decote < .09 && !m.cortado ? 'suéter com gola' : m.decote > .42 && !m.cortado && m.ombro > .02 ? 'camiseta gola V' : 'camiseta'); if (dif > 75 && luz3(b) < 95) { l.corRoupa = perto('corRoupa', b, ate(36)); l.corRoupa2 = perto('corRoupa', a, ate(36)); }
+    }
   }
-  l.cabelo = NOME('cabelo', cab); l.volume = regua(vol, 1);
-  const claro = m.cabelo && m.cabelo.map(x => Math.min(250, x * mix(mix(1.12, 1.35, lim((luz3(m.cabelo) - 45) / 40, 0, 1)), 1.02, lim((luz3(m.cabelo) - 140) / 40, 0, 1)))), natural = i => cinza ? ([0, 1, 2, 8, 9].includes(i) ? 0 : 1) : i > 9 ? .05 : 0, escurece = c => c.map((x, i) => Math.max(0, x - (m.pele[i] - x) * .45)); const cSobr = perto('corSobr', escurece(m.corSobr), ate(9));
-  l.corCabelo = m.cabelo && m.areaCab > .06 ? perto('corCabelo', claro, ate(36), natural) : cSobr; l.corMecha = l.corCabelo;
+  l.cabelo = NOME('cabelo', cab); l.volume = regua(vol, 1); l.compCabelo = regua(comp, 1);
+  const tinge = c => c.map(x => Math.min(250, x * mix(mix(1.12, 1.35, lim((luz3(c) - 45) / 40, 0, 1)), 1.02, lim((luz3(c) - 140) / 40, 0, 1)))), natural = i => cinza ? ([0, 1, 2, 8, 9].includes(i) ? 0 : 1) : i > 9 ? .05 : 0, escurece = c => c.map((x, i) => Math.max(0, x - (m.pele[i] - x) * .45)); const cSobr = perto('corSobr', escurece(m.corSobr), ate(9));
+  l.corCabelo = m.cabelo && m.areaCab > .06 ? perto('corCabelo', tinge(m.cabelo), ate(36), natural) : cSobr; l.corMecha = l.corCabelo;
+  // pontas de outra cor (luzes, mechas, cabelo pintado)
+  if (longo && m.corRaiz && m.corPonta && !cinza) { const a = lab(m.corRaiz), b = lab(m.corPonta), d = Math.hypot(a[0] - b[0], (a[1] - b[1]) * 1.5, (a[2] - b[2]) * 1.5), r = perto('corCabelo', tinge(m.corRaiz), ate(36), natural), k = perto('corCabelo', tinge(m.corPonta), ate(36), natural); if (d > .13 && r !== k && b[0] > a[0] - .02) { l.corCabelo = r; l.corMecha = k; l.mecha = NOME('mecha', 'pontas'); } }
   // sobrancelha e barba
-  const forte = 1 - luz3(m.corSobr) / m.luzPele; l.sobrancelha = NOME('sobrancelha', m.sobA > .0445 && forte > .5 ? 'grossa' : 'natural'); l.corSobr = l.corCabelo < 8 && l.corCabelo !== 5 ? l.corCabelo : cSobr; l.grossSobr = regua(z(m.sobA, .039, .003) + z(forte, .5, .16) * .6, 1.6); l.altSobr = regua(-z(m.sobY, .122, .013), 1.6); l.giroSobr = regua(z(m.sobG, -.035, .016), 1.4);
+  const forte = 1 - luz3(m.corSobr) / m.luzPele, sA = z(m.sobA, .0405, .003), arco = z(m.sobArco, .041, .0055); l.sobrancelha = NOME('sobrancelha', sA > 1 && forte > .5 ? 'grossa' : arco > .8 ? 'arqueada natural' : arco < -1 ? 'reta' : 'natural'); l.corSobr = l.corCabelo < 8 && l.corCabelo !== 5 ? l.corCabelo : cSobr; l.grossSobr = regua(sA + z(forte, .5, .16) * .8, 2.4); l.altSobr = regua(-z(m.sobY, .128, .016), 2.6); l.giroSobr = regua(z(m.sobG, -.038, .02), 2.2);
   const bg = m.bigode > .42, cv = m.cavanha, ld = m.lados, md = m.mandib;
   l.barba = NOME('barba', bg ? cv > .42 ? ld > .5 && md > .5 ? ld > .75 ? 'barba cheia' : 'barba rala' : 'cavanhaque' : ld > .75 ? 'barba cheia' : cv > .15 && (ld + md) / 2 > .42 && m.claridade > .95 ? 'barba rala' : 'bigode' : cv > .5 && ld > .5 && md > .5 ? 'barba rala' : 'sem barba'); l.corBarba = l.corCabelo < 10 ? l.corCabelo : cSobr;
-  if (l.barba && O.boca[l.boca].labio) l.boca = NOME('boca', 'meio sorriso');
+  if (l.barba && !longo && m.barbaBaixo > .12) { l.barba = NOME('barba', m.barbaBaixo > .4 ? 'barbão' : 'barba cheia'); l.compBarba = regua(Math.min(m.barbaBaixo, .5), 8); }
+  if (batom && !bg) l.barba = 0; if (l.barba) { l.cilios = 0; if (O.boca[l.boca].labio) l.boca = NOME('boca', ri ? 'sorriso' : 'meio sorriso'); }
   // óculos
-  if (m.outrosOlho > .045 && !chapeu || m.outrosOlho > .2) { const e = m.lente && luz3(m.lente) < m.luzPele * .42; if (l.corOlhos > 2) l.corOlhos = 0; l.oculos = NOME('oculos', e ? 'escuro grande' : m.aro > .42 ? 'quadrado' : 'redondo'); l.corOculos = 9; }
+  if (m.outrosOlho > .045 && !chapeu || m.outrosOlho > .2) { const e = m.lente && luz3(m.lente) < m.luzPele * .42; if (l.corOlhos > 2) l.corOlhos = 0; l.oculos = NOME('oculos', e ? m.alturaOculos < .3 ? 'juliet escuro' : 'escuro grande' : m.aro > .42 ? 'quadrado' : 'redondo'); l.corOculos = 9; if (!e) l.tamOculos = 12; }
   return l;
 }
