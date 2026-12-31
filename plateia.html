@@ -25,6 +25,8 @@
     ignorar=bot1,bot2   nomes que não entram na plateia
     teste=1             chat de mentira, para ver funcionando sem live
 
+    cinema=1            abre direto na introdução (telão com vídeo); video=link  volume=70  repetir=1
+
   COMANDOS DO CHAT
     !sentar  !sentar 5   entra ou troca de lugar     !sair      sai da plateia
     !ovo  !tomate  !flor           joga na streamer
@@ -42,6 +44,7 @@
 </head>
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
+<script src="cinema.js?v=1"></script>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
 <script src="vendor/three-avatar.min.js?v=11"></script>
@@ -111,8 +114,9 @@ function vestir(p, look) { const cod = A.codigo(look); if (p.cod === cod) return
 // ---------------- lugares ----------------
 // A fileira da frente enche primeiro. As de trás só abrem quando ela lota, um pouco menores e deslocadas para ninguém ficar escondido.
 const DEGRAU = 122;
-let LUGARES = [], AREA = {};
+let LUGARES = [], AREA = {}, cine = false;   // cine: introdução ligada (cinema.js)
 function montarLugares() {
+  if (cine) { LUGARES = CINEMA.lugares(); AREA = { x: 0, w: 1920, larg: 158, k: .78, base: 1080, porFila: 12, topo: 770, alto: 680, alto1: 680 }; return; }
   const k = CFG.tamanho, passo = Math.max(190 * k, 118), n = Math.max(1, Math.floor(CFG.largura / passo)), larg = CFG.largura / n;
   const w = CFG.largura, x = Math.max(0, Math.min(1920 - w, CFG.x - w / 2)), base = CFG.y;   // nunca sai da tela
   LUGARES = [];
@@ -128,6 +132,7 @@ let ligado = true, visivel = true, objetos = [], manchas = [], agora = performan
 
 // primeiro a fileira da frente, do meio para os lados (com um pouco de sorte, para não ficar sempre igual)
 function livre() {
+  if (cine) { const v = lugar.map((p, i) => p ? -1 : i).filter(i => i >= 0).sort((a, b) => LUGARES[a].peso - LUGARES[b].peso); return v.length ? v[Math.floor(Math.random() * Math.min(4, v.length))] : -1; }
   const meio = AREA.x + AREA.w / 2, vs = lugar.map((p, i) => p ? -1 : i).filter(i => i >= 0).sort((a, b) => LUGARES[a].fila - LUGARES[b].fila || Math.abs(LUGARES[a].x - meio) - Math.abs(LUGARES[b].x - meio));
   if (!vs.length) return -1;
   const perto = vs.slice(0, 3).filter(i => LUGARES[i].fila === LUGARES[vs[0]].fila); return perto[Math.floor(Math.random() * perto.length)];
@@ -151,12 +156,15 @@ function sentar(login, nome, querido) {
 function tirar(login) {
   const p = pessoas.get(login); if (!p) return;
   const vago = p.lugar; lugar[vago] = null; pessoas.delete(login); solta(p);
+  if (cine) return;
   // vagou na frente: quem está mais atrás e falou por último desce
   const tras = [...pessoas.values()].filter(q => LUGARES[q.lugar].fila > LUGARES[vago].fila).sort((a, b) => LUGARES[b.lugar].fila - LUGARES[a.lugar].fila || b.falou - a.falou)[0];
   if (tras) { lugar[tras.lugar] = null; tras.lugar = vago; lugar[vago] = tras; tras.entrou = agora; }
 }
 const solta = p => { p.boneco.solta(); if (p.novo) p.novo.solta(); };
-const pos = p => { const l = LUGARES[p.lugar]; const t = (agora - p.puloEm) / 550; const pulo = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * 55 * l.s : 0; return { x: l.x, y: l.y - pulo, s: l.s, base: l.y }; };
+// onde a pessoa está agora: na troca entre o cinema e a live ela vai andando até o lugar novo
+const VAI = 1150, local = p => { const l = LUGARES[p.lugar]; if (!p.de) return l; const t = (agora - p.foi) / VAI; if (t >= 1) { p.de = null; return l; } const k = t < 0 ? 0 : t * t * (3 - 2 * t), m = (a, b) => a + (b - a) * k; return { x: m(p.de.x, l.x), y: m(p.de.y, l.y) - Math.sin(k * Math.PI) * 60, s: m(p.de.s, l.s), fila: l.fila }; };
+const pos = p => { const l = local(p); const t = (agora - p.puloEm) / 550; const pulo = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * 55 * l.s : 0; return { x: l.x, y: l.y - pulo, s: l.s, base: l.y }; };
 const cabeca = p => { const a = pos(p); return { x: a.x, y: a.y + A.CABECA * a.s }; };
 
 // ---------------- arremessos ----------------
@@ -224,7 +232,7 @@ function desenharPessoa(p) {
   const b = p.boneco; b.prepara(s, agora < p.frenteAte); if (!b.pronto) return;
   const quer = agora < p.frenteAte && b.prontoFrente ? 1 : 0, dt = Math.min(60, agora - (p.visto || agora)) / VIRA; p.visto = agora;
   if (p.pe !== quer) { p.pe = Math.max(0, Math.min(1, p.pe + (quer ? dt : -dt))); if (p.pe === 1) p.chegou = agora; if (p.pe === 0) p.sentou = agora; }
-  const a = pos(p), chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1, v = p.pe, sobe = quer === 1;
+  const a = pos(p), chega = p.de ? 1 : Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1, v = p.pe, sobe = quer === 1;
   const tg = (agora - p.golpeEm) / 450, bravo = tg >= 0 && tg < 1, treme = bravo ? Math.sin(tg * 25) * 9 * (1 - tg) : 0;
   const tb = (agora - p.bracoEm) / 420, joga = tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0, resp = Math.sin(agora / 620 + p.fase), balanco = Math.sin(agora / 1450 + p.fase * 1.7), tp = (agora - p.puloEm) / 550, noAr = tp >= 0 && tp < 1 ? Math.cos(tp * Math.PI * 2) * -.05 : mola2(agora - p.puloEm - 550, 320, .07);
   const chao = A.FRENTE * .19 * A.U, SAI = .2, CAI = .86;   // SAI: até aqui se encolhe; depois de CAI já tocou no chão
@@ -286,20 +294,40 @@ function palco(filas) {   // o palco só sobe quando a fileira de trás abre
   const q = g.createLinearGradient(0, palcoTopo, 0, base); q.addColorStop(0, '#2a1d5c'); q.addColorStop(1, '#15102f');
   g.fillStyle = q; g.fillRect(x, palcoTopo, w, base - palcoTopo); g.fillStyle = '#8b5cf6'; g.fillRect(x, palcoTopo, w, 6);
 }
+// lugares vazios do cinema: as almofadas coloridas aparecem, esperando gente
+let vagas = [];
+function desenharVagas(f) {
+  if (!vagas.length) vagas = [27, 5, 7, 2, 6, 17].map(c => { const l = A.doNome('vaga'); l.assento = 0; l.corAssento = l.corAssento2 = c; return new A.Boneco(l, 7); });
+  LUGARES.forEach((l, i) => { if (l.fila !== f || lugar[i] && !lugar[i].de && lugar[i].boneco.pronto) return; const b = vagas[(i * 5 + f) % 6]; b.prepara(LUGARES[0].s, false, ['banco']); if (!b.foto('banco')) return; g.save(); g.translate(l.x, l.y); g.scale(l.s, l.s); b.desenha(g, 'banco'); g.restore(); });
+}
+/* liga e desliga a introdução. o = { video, volume, repetir }; sem "o" = volta para a live */
+function trocarLugares(v) {
+  if (v === cine) return; const antes = new Map([...pessoas.values()].map(p => [p, local(p)])); cine = v; montarLugares();
+  const ficam = [...pessoas.values()].sort((a, b) => b.falou - a.falou); ficam.splice(LUGARES.length).forEach(p => { pessoas.delete(p.login); solta(p); });
+  // os melhores lugares para quem ficou, distribuídos da esquerda para a direita para ninguém se cruzar
+  const meio = AREA.x + AREA.w / 2, vs = LUGARES.map((_, i) => i).sort((a, b) => cine ? LUGARES[a].peso - LUGARES[b].peso : LUGARES[a].fila - LUGARES[b].fila || Math.abs(LUGARES[a].x - meio) - Math.abs(LUGARES[b].x - meio)).slice(0, ficam.length).sort((a, b) => LUGARES[a].x - LUGARES[b].x);
+  lugar = new Array(LUGARES.length).fill(null); ficam.sort((a, b) => antes.get(a).x - antes.get(b).x).forEach((p, i) => { p.lugar = vs[i]; lugar[vs[i]] = p; p.de = antes.get(p); p.foi = agora; if (p.balao) p.balao.linhas = null; });
+  if (!cine) { vagas.forEach(b => b.solta()); vagas = []; } palcoTopo = 0; limpo = false;
+}
+let introLigada = false;
+function cinema(o) {
+  if (o) { if (introLigada) return CINEMA.volume(o.volume ?? 70); introLigada = true; return CINEMA.abrir(o, trocarLugares, () => cinema(null)); }
+  if (!introLigada) return; introLigada = false; return CINEMA.fechar(trocarLugares);
+}
 let limpo = false;
 function quadro() {
   requestAnimationFrame(quadro);
   agora = performance.now();
   // OBS a 30/60 fps: quando não há nada para mostrar, não gasta processamento
-  if (!ligado || (!pessoas.size && !objetos.length && !manchas.length)) { if (!limpo) { g.clearRect(0, 0, 1920, 1080); limpo = true; } return; }
+  if (!ligado || (!cine && !pessoas.size && !objetos.length && !manchas.length)) { if (!limpo) { g.clearRect(0, 0, 1920, 1080); limpo = true; } return; }
   A.trabalhar(6);   // o 3D trabalha um pouquinho por quadro
   limpo = false; g.clearRect(0, 0, 1920, 1080);
-  const filas = Math.max(1, ...[...pessoas.values()].map(p => LUGARES[p.lugar].fila + 1)); if (CFG.palco) palco(filas);
+  const filas = cine ? 4 : Math.max(1, ...[...pessoas.values()].map(p => LUGARES[p.lugar].fila + 1)); if (CFG.palco && !cine) palco(filas);
   manchas = manchas.filter(m => agora - m.em < 5000); manchas.forEach(m => desenharMancha(m, 5000));
   for (const p of pessoas.values()) { p.manchas = p.manchas.filter(m => agora - m.em < 7000); if (p.balao && agora > p.balao.ate) p.balao = null; }
   const ordem = [...pessoas.values()].sort((a, b) => LUGARES[b.lugar].fila - LUGARES[a.lugar].fila || a.lugar - b.lugar);   // de trás para a frente
   ocupados = [];
-  for (let f = filas - 1; f >= 0; f--) { const da = ordem.filter(p => LUGARES[p.lugar].fila === f); da.forEach(desenharPessoa); da.forEach(desenharNome); }
+  for (let f = filas - 1; f >= 0; f--) { if (cine) desenharVagas(f); const da = ordem.filter(p => LUGARES[p.lugar].fila === f); da.forEach(desenharPessoa); da.forEach(desenharNome); }
   objetos = objetos.filter(o => {
     const t = (agora - o.ini) / o.dur; let tx = o.tx, ty = o.ty;
     if (o.alvo) { const v = pessoas.get(o.alvo); if (!v) return false; const c = cabeca(v); tx = c.x; ty = c.y; }
@@ -412,7 +440,9 @@ function modoTeste() {
     if (r < .4) diz(n, um(fs)); else if (r < .62) diz(n, um(['!ovo', '!tomate', '!flor'])); else if (r < .85) diz(n, um(['!ovo', '!tomate', '!flor']) + ' @' + um(ns)); else diz(n, '!pular');
   }, 900);
 }
-window.__plateia = { nicks: () => lugar.filter(p => p && p.login).map(p => p.login), area: () => AREA, aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
+window.__plateia = { cinema, nicks: () => lugar.filter(p => p && p.login).map(p => p.login), area: () => AREA, aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
+document.body.prepend(CINEMA.sala, CINEMA.cortina);
+if (Q.get('cinema') === '1') { introLigada = true; trocarLugares(true); CINEMA.ja({ video: Q.get('video'), volume: lim(Q.get('volume'), 70, 0, 100), repetir: Q.get('repetir') === '1' }, () => cinema(null)); }
 quadro();
 if (TESTE) modoTeste(); else if (CANAL) conectar();
 </script>
