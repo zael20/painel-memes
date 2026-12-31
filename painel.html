@@ -519,6 +519,20 @@
   <!-- ===== PLATEIA DO CHAT ===== -->
   <section class="aba oculto" id="aba-plateia">
     <div class="guia"><b>Plateia do chat:</b> quem fala no chat vira um boneco sentado na parte de baixo da live. Aparece no mesmo overlay do OBS, atrás dos memes. Tudo aqui muda na hora.</div>
+    <div class="card" id="plCartao">
+      <div class="linha" style="justify-content:space-between"><h2 style="margin:0">Ajuste em cima da live</h2>
+        <span class="linha"><label><input type="checkbox" id="plVerLive" checked> mostrar a live</label><button class="mini" id="plMoldBt" title="Use se a prévia não bater com a live (o overlay mudou de lugar no OBS)">🖼 acertar moldura</button></span></div>
+      <div id="plPrevia" style="position:relative;width:100%;max-width:1280px;margin:8px auto 0;aspect-ratio:16/9;overflow:hidden;border-radius:8px;border:1px solid var(--borda);background:#0b0d12 center/100% 100%">
+        <div id="plTela" style="position:absolute;z-index:1;overflow:hidden;pointer-events:none"></div>
+        <div id="plMold" title="Onde o overlay aparece na live" style="position:absolute;z-index:1;outline:2px dotted #ffd166;pointer-events:none;touch-action:none"><span style="position:absolute;left:4px;top:2px;font-size:11px;color:#ffd166;text-shadow:0 1px 2px #000">limite do overlay no OBS</span><div class="alca" style="display:none;position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#ffd166;border:2px solid #000;cursor:nwse-resize"></div></div>
+        <div id="plArea" title="Arraste para mudar o lugar" style="position:absolute;z-index:2;outline:2px dashed #33d6ff;cursor:move;touch-action:none"><div class="alca" title="Arraste para mudar o tamanho" style="position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#33d6ff;border:2px solid #000;cursor:nesw-resize"></div></div>
+        <div id="plCam" class="plJoga" style="pointer-events:none;position:absolute;z-index:1;outline:2px dashed #3ddc84;color:#3ddc84;font-size:11px;padding:2px 4px">câmera</div>
+      </div>
+      <p style="margin:8px 0 0"><b>Arraste a plateia</b> para o lugar certo. A bolinha azul muda o tamanho. Ao soltar, vai para a live.</p>
+      <p class="sub" style="margin:4px 0 0">Aqui os bonecos são de exemplo. A imagem da live atrasa alguns segundos, então a mudança aparece nela um pouco depois. Se o vídeo não começar, clique nele.</p>
+      <p class="sub oculto" id="plMoldTxt" style="margin:4px 0 0;color:#ffd166">Arraste a moldura amarela e a bolinha dela até os bonecos de exemplo ficarem em cima dos bonecos da live. Depois clique em ✔ pronto. <button class="mini" id="plMoldCheia">o overlay ocupa a tela toda</button></p>
+      <p class="sub plJoga" style="margin:4px 0 0">O ovo cai no quadro verde. Para mudar o lugar dele: 🎬 Alertas → 🧲 → "Onde a câmera aparece na live".</p>
+    </div>
     <div class="duas">
       <div class="card">
         <h2>Controle</h2>
@@ -538,17 +552,6 @@
         </div>
         <p class="sub" style="margin-top:8px">Nightbot, StreamElements e outros bots comuns já ficam de fora.</p>
       </div>
-      <div class="card">
-        <h2>Prévia <span class="sub">(chat de mentira)</span></h2>
-        <div id="plPrevia" style="position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;border:1px solid var(--borda);background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px">
-          <div id="plArea" title="Arraste para mudar o lugar" style="position:absolute;z-index:2;outline:2px dashed #33d6ff;cursor:move;touch-action:none"><div class="alca" title="Arraste para mudar o tamanho" style="position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#33d6ff;border:2px solid #000;cursor:nesw-resize"></div></div>
-          <div id="plCam" class="plJoga" style="pointer-events:none;position:absolute;outline:2px dashed #3ddc84;color:#3ddc84;font-size:11px;padding:2px 4px">câmera</div>
-        </div>
-        <p style="margin:8px 0 0"><b>Arraste a plateia</b> para qualquer lugar da tela. A bolinha azul muda o tamanho. Salva sozinho quando você solta.</p>
-        <p class="sub plJoga" style="margin-top:6px">O ovo cai no quadro verde. Para mudar o lugar dele: 🎬 Alertas → 🧲 → "Onde a câmera aparece na live".</p>
-      </div>
-    </div>
-    <div class="duas">
       <div class="card">
         <h2>Comandos do chat</h2>
         <p class="plJoga"><code>!ovo</code> <code>!tomate</code> <code>!flor</code> joga na streamer. Com <code>@nome</code>, joga na pessoa.</p>
@@ -934,7 +937,7 @@ async function plSalvar(campos) {
   renderPlateia();
 }
 $('plLiga').onclick = () => plSalvar({ ligada: !plAtual().ligada });
-$('plLimpar').onclick = async () => { await plSalvar({ limpar: true }); try { $('plPrevia').querySelector('iframe').contentWindow.__plateia.limpar(); } catch {} };
+$('plLimpar').onclick = async () => { await plSalvar({ limpar: true }); try { $('plTela').querySelector('iframe').contentWindow.__plateia.limpar(); } catch {} };
 for (const [id, campo] of [['plLugares', 'lugares'], ['plTamanho', 'tamanho'], ['plEspera', 'espera'], ['plSair', 'sair']])
   $(id).onchange = e => { if (e.target.value === '') { renderPlateia(); return; } plSalvar({ [campo]: Math.max(+e.target.min, Math.min(+e.target.max, Math.round(+e.target.value))) }); };
 $('plLugares').oninput = $('plTamanho').oninput = () => {   // a prévia acompanha enquanto arrasta o controle
@@ -944,12 +947,12 @@ $('plLugares').oninput = $('plTamanho').oninput = () => {   // a prévia acompan
 { // arrastar a plateia na prévia: muda na hora aqui e salva (vai para a live) ao soltar
   let arr = null; const A = $('plArea');
   A.addEventListener('pointerdown', e => {
-    const w = $('plPrevia').querySelector('iframe')?.contentWindow?.__plateia; if (!w) return;
+    const w = $('plTela').querySelector('iframe')?.contentWindow?.__plateia; if (!w) return;
     const a = w.area(); arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, cx: a.x + a.w / 2, base: a.base, t: plAtual().tamanho, novo: null };
     A.setPointerCapture(e.pointerId); e.preventDefault();
   });
   A.addEventListener('pointermove', e => {
-    if (!arr) return; const k = $('plPrevia').clientWidth / 1920, dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
+    if (!arr) return; const k = plEscala(), dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
     arr.novo = arr.tam ? { tamanho: Math.max(20, Math.min(130, Math.round(arr.t + (dx - dy) / 8))) }
                        : { x: Math.max(0, Math.min(1920, Math.round(arr.cx + dx))), y: Math.max(100, Math.min(1080, Math.round(arr.base + dy))) };
     if (arr.tam) { $('plTamanho').value = arr.novo.tamanho; $('plTamanhoV').textContent = arr.novo.tamanho + '%'; }
@@ -964,28 +967,66 @@ $('plJogar').onchange = e => plSalvar({ jogar: e.target.checked });
 $('plIgnorar').onchange = e => plSalvar({ ignorar: e.target.value });
 $('plBalao').onchange = e => plSalvar({ balao: e.target.checked });
 $('plPalco').onchange = e => plSalvar({ palco: e.target.checked });
+// "tela" = onde a fonte do overlay aparece na cena do OBS (se ela estiver reduzida lá, a plateia só existe dentro desse retângulo)
+let plTelaCfg = null, plMoldOn = false;   // plTelaCfg = moldura sendo ajustada
+const plTelaAtual = () => plTelaCfg || { x: 0, y: 0, w: 1920, ...(plAtual().tela || {}) };
+const plEscala = () => $('plPrevia').clientWidth / 1920 * plTelaAtual().w / 1920;   // px do overlay -> px da prévia
 function plPreviaAtualizar(teste) {   // teste = valores ainda não salvos
-  const P = $('plPrevia'), f = P.querySelector('iframe'); if (!f) return;
-  const k = P.clientWidth / 1920, c = { x: 560, y: 200, w: 800, h: 450, ...(estado.camera || {}) };
+  const P = $('plPrevia'), f = $('plTela').querySelector('iframe'); if (!f) return;
+  const t = plTelaAtual(), kl = P.clientWidth / 1920, k = plEscala(), ox = t.x * kl, oy = t.y * kl, c = { x: 560, y: 200, w: 800, h: 450, ...(estado.camera || {}) };
+  const ret = (id, x, y, w, h) => Object.assign($(id).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  ret('plTela', ox, oy, 1920 * k, 1080 * k); ret('plMold', ox, oy, 1920 * k, 1080 * k);
+  $('plMold').classList.toggle('oculto', !plMoldOn && t.w >= 1910);
   f.style.transform = `scale(${k})`;
-  Object.assign($('plCam').style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
+  ret('plCam', ox + c.x * k, oy + c.y * k, c.w * k, c.h * k);
   const o = { ...plCfg(), ...(teste || {}) }, sig = JSON.stringify(o);
   try {
     const w = f.contentWindow.__plateia; if (!w) return;
     if (f.dataset.sig !== sig) { w.aplicar(o); f.dataset.sig = sig; }
     const a = w.area(), topo = Math.max(0, a.alto);
-    Object.assign($('plArea').style, { left: a.x * k + 'px', top: topo * k + 'px', width: a.w * k + 'px', height: (a.base - topo) * k + 'px' });
+    ret('plArea', ox + a.x * k, oy + topo * k, a.w * k, (a.base - topo) * k);
   } catch {}
 }
-function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
-  const P = $('plPrevia'); let f = P.querySelector('iframe');
+function plLive() {   // a live de verdade atrás; a foto da Twitch aparece enquanto o vídeo não começa
+  const P = $('plPrevia'), on = $('plVerLive').checked && liveCanal && !$('aba-plateia').classList.contains('oculto'); let f = P.querySelector('iframe.liveTw');
+  P.style.backgroundImage = on ? `url("https://static-cdn.jtvnw.net/previews-ttv/live_user_${encodeURIComponent(liveCanal)}-1280x720.jpg?t=${Math.floor(Date.now() / 6e4)}")` : 'none';
   if (!on) { if (f) f.remove(); return; }
+  if (f) return;
+  f = document.createElement('iframe'); f.className = 'liveTw'; f.allow = 'autoplay; fullscreen'; f.style.pointerEvents = 'auto';
+  f.src = `https://player.twitch.tv/?channel=${encodeURIComponent(liveCanal)}&parent=${location.hostname}&muted=true&autoplay=true&controls=false`; P.prepend(f);
+}
+function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
+  const T = $('plTela'); let f = T.querySelector('iframe');
+  if (!on) { if (f) f.remove(); const l = $('plPrevia').querySelector('iframe.liveTw'); if (l) l.remove(); return; }
   if (!f) {
     f = document.createElement('iframe'); f.title = 'Prévia da plateia'; f.tabIndex = -1;
     f.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none';
-    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 2, ...plCfg(), teste: 1 }); P.prepend(f);
+    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 2, ...plCfg(), teste: 1 }); T.append(f);
   }
-  renderPlateia();
+  plLive(); renderPlateia();
+}
+$('plVerLive').onchange = plLive;
+function plMoldLigar(on) {
+  plMoldOn = on; const M = $('plMold');
+  M.style.pointerEvents = on ? 'auto' : 'none'; M.style.cursor = on ? 'move' : ''; M.style.zIndex = on ? 3 : 1; M.querySelector('.alca').style.display = on ? '' : 'none';
+  $('plMoldTxt').classList.toggle('oculto', !on); $('plMoldBt').textContent = on ? '✔ pronto' : '🖼 acertar moldura'; $('plMoldBt').classList.toggle('on', on);
+  plPreviaAtualizar();
+}
+$('plMoldBt').onclick = async () => {
+  if (!plMoldOn) { plTelaCfg = plTelaAtual(); plMoldLigar(true); return; }
+  const t = plTelaCfg; plMoldLigar(false); await plSalvar({ tela: t }); plTelaCfg = null; plPreviaAtualizar();
+};
+$('plMoldCheia').onclick = () => { plTelaCfg = { x: 0, y: 0, w: 1920 }; plPreviaAtualizar(); };
+{
+  let arr = null; const M = $('plMold');
+  M.addEventListener('pointerdown', e => { if (!plMoldOn) return; arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, t: { ...plTelaAtual() } }; M.setPointerCapture(e.pointerId); e.preventDefault(); });
+  M.addEventListener('pointermove', e => {
+    if (!arr) return; const kl = $('plPrevia').clientWidth / 1920, dx = (e.clientX - arr.sx) / kl, dy = (e.clientY - arr.sy) / kl, t = { ...arr.t };
+    if (arr.tam) t.w = arr.t.w + dx; else { t.x += dx; t.y += dy; }
+    t.w = Math.round(Math.max(320, Math.min(1920, t.w))); t.x = Math.round(Math.max(0, Math.min(1920 - t.w, t.x))); t.y = Math.round(Math.max(0, Math.min(1080 - t.w * 9 / 16, t.y)));
+    plTelaCfg = t; plPreviaAtualizar();
+  });
+  const fim = () => { arr = null; }; M.addEventListener('pointerup', fim); M.addEventListener('pointercancel', fim);
 }
 addEventListener('resize', () => plPreviaAtualizar());
 { const l = new URL('avatar.html', location.href.split(/[?#]/)[0]).href;
@@ -1055,7 +1096,7 @@ async function carregarTudo() {
   if (ehDono()) { try { mods = await rpc('meme_mods_listar'); } catch { mods = []; } }
   const rr = await sb.from('meme_roletas').select('*').eq('sala', CFG.SALA).order('criado_em'); roletas = rr.error ? [] : rr.data;
   tudo();
-  liveTwitch();
+  await liveTwitch(); if (!$('aba-plateia').classList.contains('oculto')) plLive();
 }
 function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); renderRoletas(); renderPlateia(); }
 

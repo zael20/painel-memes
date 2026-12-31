@@ -1936,10 +1936,11 @@ alter table public.meme_estado add column if not exists plateia jsonb not null d
 
 create or replace function public.meme_plateia_set(p_token text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare m public.meme_mods := public.meme__mod(p_token); o jsonb; n jsonb; v jsonb;
+declare m public.meme_mods := public.meme__mod(p_token); o jsonb; n jsonb; v jsonb; tw numeric;
 begin
   select coalesce(plateia, '{}'::jsonb) into o from public.meme_estado where id = 1;
   v := o || coalesce(p, '{}'::jsonb);   -- o que não veio continua como estava
+  tw := greatest(320, least(1920, coalesce((v->'tela'->>'w')::numeric, 1920)));
   n := jsonb_build_object(
     'ligada',   coalesce((v->>'ligada')::boolean, false),
     'lugares',  greatest(4,  least(24,  coalesce((v->>'lugares')::numeric::int, 16))),
@@ -1947,6 +1948,9 @@ begin
     'x',        greatest(0,   least(1920, coalesce((v->>'x')::numeric::int, 960))),    -- meio da plateia
     'y',        greatest(100, least(1080, coalesce((v->>'y')::numeric::int, 1080))),   -- parte de baixo dela
     'jogar',    coalesce((v->>'jogar')::boolean, false),   -- !ovo !tomate !flor !pular
+    -- onde a fonte do overlay aparece na cena do OBS (só para a prévia do painel bater com a live)
+    'tela',     jsonb_build_object('w', tw::int, 'x', greatest(0, least(1920 - tw, coalesce((v->'tela'->>'x')::numeric, 0)))::int,
+                                   'y', greatest(0, least(1080 - tw * 9 / 16, coalesce((v->'tela'->>'y')::numeric, 0)))::int),
     'balao',    coalesce((v->>'balao')::boolean, true),
     'palco',    coalesce((v->>'palco')::boolean, true),
     'espera',   greatest(0, least(600, coalesce((v->>'espera')::numeric::int, 8))),
