@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Plateia do chat</title>
+<!--
+  PLATEIA DO CHAT: quem fala no chat ganha um lugar na parte de baixo da live.
+  Quem abre esta página é o overlay.html (dentro dele, atrás dos memes) e a prévia do painel.
+  Não precisa criar outra fonte no OBS: liga e desliga na aba "Plateia" do painel.
+  Lê o chat da Twitch sem login (só leitura).
+
+  OPÇÕES NO LINK (depois do ?), separadas por &
+    canal=nome          canal da Twitch
+    lugares=16          quantos bonecos cabem (4 a 24)
+    tamanho=55          tamanho dos bonecos em % (30 a 130)
+    posicao=centro      centro, esquerda ou direita
+    camera=17,96,420,236   onde fica a câmera (x,y,largura,altura): o ovo cai aí
+    espera=8            segundos entre um arremesso e outro da mesma pessoa
+    sair=15             minutos calado até perder o lugar
+    balao=0             desliga o balão com a mensagem
+    palco=0             tira o palco e deixa só os bonecos
+    ignorar=bot1,bot2   nomes que não entram na plateia
+    teste=1             chat de mentira, para ver funcionando sem live
+
+  COMANDOS DO CHAT
+    !sentar  !sentar 5   entra ou troca de lugar     !sair      sai da plateia
+    !ovo  !tomate  !flor           joga na streamer
+    !ovo @nome                     joga em outra pessoa
+    !pular  !virar                 pula / vira de frente
+    !look 3k20a154                 usa o boneco montado na página avatar.html (fica salvo)
+    !cor azul  !cabelo 3  !acessorio 2     muda só uma coisa (fica salvo)
+  SÓ DONO E MODS
+    !plateia off   !plateia on   !plateia limpar   !tirar @nome
+-->
+<style>
+  html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:transparent; }
+  canvas { position:absolute; left:0; top:0; display:block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="avatar.js?v=1"></script>
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search);
+const A = window.AVATAR;
+const lim = (v, padrao, min, max) => { v = parseFloat(v); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : padrao; };
+const nao = v => v === false || v === '0' || v === 'false';
+const BOTS = 'nightbot,streamelements,streamlabs,moobot,fossabot,wizebot,sery_bot,';
+function lerCfg(o) {
+  const c = String(o.camera || '').split(',').map(Number), temCam = c.length === 4 && c.every(Number.isFinite) && c[2] > 0 && c[3] > 0;
+  return {
+    lugares: Math.round(lim(o.lugares, 16, 4, 24)), tamanho: lim(o.tamanho, 55, 30, 130) / 100,
+    posicao: ['esquerda', 'direita'].includes(o.posicao) ? o.posicao : 'centro',
+    camera: temCam ? { x: c[0], y: c[1], w: c[2], h: c[3] } : { x: 560, y: 200, w: 800, h: 450 },
+    espera: lim(o.espera, 8, 0, 600) * 1000, sair: lim(o.sair, 15, 1, 600) * 60000,
+    balao: !nao(o.balao), palco: !nao(o.palco),
+    ignorar: new Set((BOTS + (o.ignorar || '')).toLowerCase().split(/[\s,]+/).map(s => s.replace(/^@/, '')).filter(Boolean))
+  };
+}
+let CFG = lerCfg(Object.fromEntries(Q));
+const CANAL = (Q.get('canal') || '').toLowerCase().replace(/[^a-z0-9_]/g, ''), TESTE = Q.get('teste') === '1';
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const MAX_OBJETOS = 40;
+
+// ---------------- aparência ----------------
+// Bonecos editados ficam salvos no navegador do OBS: nome -> código do !look
+const salvos = new Map();
+try { const v = JSON.parse(localStorage.getItem('plateia_looks') || '[]'); if (Array.isArray(v)) for (const [n, c] of v) if (A.ler(c)) salvos.set(n, c); } catch {}
+const lookDe = login => A.ler(salvos.get(login)) || A.doNome(login);
+function salvarLook(login, look) {
+  if (TESTE) return;   // chat de mentira não grava nada
+  salvos.delete(login); salvos.set(login, A.codigo(look));   // vai para o fim: os mais antigos saem primeiro
+  while (salvos.size > 2000) salvos.delete(salvos.keys().next().value);
+  try { localStorage.setItem('plateia_looks', JSON.stringify([...salvos])); } catch {}
+}
+
+// ---------------- lugares ----------------
+// Duas fileiras; a da frente é maior e fica deslocada para não esconder a de trás.
+let LUGARES = [], AREA = { x: 0, w: 1920, larg: 1920, topo: 872 };
+function montarLugares() {
+  const tras = Math.ceil(CFG.lugares / 2), frente = CFG.lugares - tras;
+  // o grupo fica junto: só ocupa a largura que os bonecos precisam
+  const vagas = Math.max(tras, frente) + .5, larg = Math.min(1920 / vagas, Math.max(200 * CFG.tamanho, 125)), k = Math.min(CFG.tamanho, larg / 200);
+  const w = larg * vagas, x = CFG.posicao === 'esquerda' ? 0 : CFG.posicao === 'direita' ? 1920 - w : (1920 - w) / 2;
+  LUGARES = [];
+  for (let i = 0; i < tras; i++) LUGARES.push({ x: x + larg * (i + .5), y: 1080 - 120 * k, s: .86 * k, fila: 0 });
+  for (let i = 0; i < frente; i++) LUGARES.push({ x: x + larg * (i + 1), y: 1085, s: 1.08 * k, fila: 1 });
+  AREA = { x, w, larg, topo: 1080 - 208 * k };
+}
+montarLugares();
+const pessoas = new Map();   // login -> pessoa
+let lugar = new Array(LUGARES.length).fill(null);
+const expulsos = new Set();  // !sair ou !tirar: só volta com !sentar (tirado por mod não volta)
+const banidos = new Set();
+let ligado = true, visivel = true, objetos = [], manchas = [], agora = performance.now();
+
+function livre() { const vs = lugar.map((p, i) => p ? -1 : i).filter(i => i >= 0); return vs.length ? vs[Math.floor(Math.random() * vs.length)] : -1; }
+function sentar(login, nome, querido) {
+  let p = pessoas.get(login);
+  if (querido != null && (querido < 0 || querido >= lugar.length || (lugar[querido] && lugar[querido] !== p))) querido = null;
+  if (p) {
+    if (querido != null && querido !== p.lugar) { lugar[p.lugar] = null; p.lugar = querido; lugar[querido] = p; p.entrou = agora; }
+    return p;
+  }
+  let i = querido ?? livre();
+  if (i < 0) {   // lotado: sai quem está calado há mais tempo, se já passou 1 minuto
+    const velho = [...pessoas.values()].sort((a, b) => a.falou - b.falou)[0];
+    if (!velho || agora - velho.falou < 60000) return null;
+    i = velho.lugar; tirar(velho.login);
+  }
+  p = { login, nome, lugar: i, look: lookDe(login), entrou: agora, falou: agora, balao: null, frenteAte: 0, puloEm: -1e9, bracoEm: -1e9, golpeEm: -1e9, jogou: -1e9, manchas: [], fase: A.hash(login) % 1000 };
+  pessoas.set(login, p); lugar[i] = p; return p;
+}
+function tirar(login) {
+  const p = pessoas.get(login); if (!p) return;
+  lugar[p.lugar] = null; pessoas.delete(login);
+}
+const pos = p => { const l = LUGARES[p.lugar]; const t = (agora - p.puloEm) / 550; const pulo = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * 55 * l.s : 0; return { x: l.x, y: l.y - pulo, s: l.s, base: l.y }; };
+const cabeca = p => { const a = pos(p); return { x: a.x, y: a.y - 128 * a.s }; };
+
+// ---------------- arremessos ----------------
+const TIPOS = { ovo: { gotas: ['#fff', '#fff', '#ffc21a'] }, tomate: { gotas: ['#e23b2e', '#b3201a', '#ff6b57'] }, flor: { gotas: ['#ff8fc0', '#ffd34d', '#fff'] } };
+function arremessar(p, tipo, alvo, semEspera) {
+  if (!ligado || !visivel || objetos.length >= MAX_OBJETOS || (!semEspera && agora - p.jogou < CFG.espera)) return;
+  p.jogou = p.bracoEm = agora;
+  const o = cabeca(p), c = CFG.camera;
+  objetos.push({ tipo, x0: o.x, y0: o.y, alvo: alvo ? alvo.login : null, tx: c.x + c.w / 2 + (Math.random() - .5) * Math.min(220, c.w * .5), ty: c.y + c.h / 2 + (Math.random() - .5) * Math.min(160, c.h * .45), ini: agora, dur: alvo ? 650 : 850, giro: (Math.random() < .5 ? -1 : 1) * 9 });
+}
+function mancha(tipo, x, y, r) {
+  const gotas = [];
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * .4, d = r * (.7 + Math.random() * .8); gotas.push({ dx: Math.cos(a) * d, dy: Math.sin(a) * d, r: r * (.1 + Math.random() * .2), c: TIPOS[tipo].gotas[i % 3] }); }
+  return { tipo, x, y, r, gotas, em: agora, rot: Math.random() * 6.28 };
+}
+function acertou(o) {
+  const v = o.alvo && pessoas.get(o.alvo);
+  if (o.alvo && !v) return;   // saiu antes de o objeto chegar
+  if (v) {
+    const m = mancha(o.tipo, (Math.random() - .5) * 26, -128 + (Math.random() - .5) * 26, 19);
+    v.manchas.push(m); if (v.manchas.length > 4) v.manchas.shift();
+    v.golpeEm = agora; if (o.tipo === 'flor') v.puloEm = agora;
+  } else { manchas.push(mancha(o.tipo, o.tx, o.ty, Math.max(14, Math.min(46, CFG.camera.h * .18)))); if (manchas.length > 14) manchas.shift(); }
+}
+
+// ---------------- desenho ----------------
+const elip = (x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 6.2832); g.fill(); };
+const caixa = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+const esfera = (cor, x, y, r) => A.esfera(g, cor, x, y, r);
+
+function desenharMancha(m, vida) {
+  const f = Math.min(1, (agora - m.em) / 120), some = Math.max(0, Math.min(1, (vida - (agora - m.em)) / 900));
+  if (!some) return;
+  g.save(); g.globalAlpha *= some; g.translate(m.x, m.y + (m.tipo === 'flor' ? 0 : (agora - m.em) / vida * m.r * .7)); g.scale(f, f);
+  for (const q of m.gotas) { g.fillStyle = q.c; elip(q.dx * 1.15, q.dy * 1.15, q.r, q.r); }
+  g.rotate(m.rot);
+  if (m.tipo === 'flor') desenharObjeto('flor', m.r * .9);
+  else {
+    g.fillStyle = m.tipo === 'ovo' ? '#fffdf6' : '#d8342a'; g.beginPath();
+    for (let i = 0; i <= 20; i++) { const a = i / 20 * 6.2832, r = m.r * (i % 2 ? .72 : 1.05); g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+    g.lineJoin = 'round'; g.lineWidth = m.r * .28; g.strokeStyle = g.fillStyle; g.fill(); g.stroke();
+    g.fillStyle = m.tipo === 'ovo' ? '#ffb80f' : '#ff7a63'; elip(0, 0, m.r * .42, m.r * .42);
+    g.fillStyle = 'rgba(255,255,255,.7)'; elip(-m.r * .14, -m.r * .16, m.r * .11, m.r * .08);
+  }
+  g.restore();
+}
+function desenharObjeto(tipo, r) {
+  if (tipo === 'ovo') { g.fillStyle = '#fff6e6'; elip(0, 0, r * .78, r); g.fillStyle = '#fff'; elip(-r * .22, -r * .3, r * .2, r * .3); }
+  else if (tipo === 'tomate') { g.fillStyle = esfera('#e23b2e', 0, 0, r); elip(0, 0, r, r * .9); g.fillStyle = '#2f9e4f'; for (let i = 0; i < 5; i++) elip(Math.cos(i * 1.257) * r * .3, -r * .75 + Math.sin(i * 1.257) * r * .14, r * .26, r * .1, i * 1.257); }
+  else { g.fillStyle = '#ff8fc0'; for (let i = 0; i < 6; i++) elip(Math.cos(i * 1.047) * r * .62, Math.sin(i * 1.047) * r * .62, r * .44, r * .34, i * 1.047); g.fillStyle = '#ffd34d'; elip(0, 0, r * .36, r * .36); }
+}
+function desenharPessoa(p) {
+  const a = pos(p), frente = agora < p.frenteAte;
+  const chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1;
+  const tg = (agora - p.golpeEm) / 450, bravo = tg >= 0 && tg < 1, treme = bravo ? Math.sin(tg * 25) * 9 * (1 - tg) : 0;
+  const tb = (agora - p.bracoEm) / 420;
+  g.save(); g.translate(a.x, a.base); g.scale(a.s, a.s); A.pufe(g, p.lugar); g.restore();
+  g.save(); g.translate(a.x + treme * a.s, a.y); g.scale(a.s * mola, a.s * mola); g.rotate(treme * .008);
+  A.desenhar(g, p.look, {
+    frente, resp: Math.sin(agora / 620 + p.fase) * 1.6, sobe: tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0,
+    fechado: bravo || (agora + p.fase * 7) % 3600 < 130, fala: p.balao ? Math.abs(Math.sin(agora / 90)) : 0,
+    naCabeca: () => p.manchas.forEach(m => desenharMancha(m, 7000))
+  });
+  g.restore();
+}
+function cortar(t, larg) { if (g.measureText(t).width <= larg) return t; const v = [...t]; while (v.length && g.measureText(v.join('') + '…').width > larg) v.pop(); return v.join('') + '…'; }
+function desenharNome(p) {
+  const a = pos(p), l = LUGARES[p.lugar], f = l.fila;
+  const y = a.y - 128 * a.s - 84 * a.s, larg = AREA.larg - 10;
+  g.font = `700 ${Math.max(15, Math.round(20 * a.s))}px "Segoe UI",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const t = cortar(p.nome, larg - 20), w = g.measureText(t).width + 20;
+  g.fillStyle = p.balao ? '#ffcf33' : 'rgba(17,19,36,.86)'; caixa(a.x - w / 2, y - 14, w, 28, 14);
+  g.fillStyle = p.balao ? '#17182a' : '#fff'; g.fillText(t, a.x, y + 1);
+  p.yNome = y;
+}
+let ocupados = [];
+function desenharBalao(p) {
+  const b = p.balao; if (!b) return;
+  const a = pos(p), t = agora - b.em, alfa = Math.min(1, t / 150, (b.ate - agora) / 350); if (alfa <= 0) return;
+  g.save(); g.globalAlpha = alfa; g.font = '600 24px "Segoe UI",Arial,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  if (!b.linhas) {   // até 2 linhas
+    b.linhas = []; let at = '';
+    for (const pal of b.texto.split(/\s+/)) { const n = at ? at + ' ' + pal : pal; if (g.measureText(n).width > 380 && at) { b.linhas.push(at); at = pal; } else at = n; }
+    b.linhas.push(at); if (b.linhas.length > 2) b.linhas = [b.linhas[0], b.linhas.slice(1).join(' ')];
+    b.linhas = b.linhas.map(x => cortar(x, 380)); b.w = Math.max(...b.linhas.map(x => g.measureText(x).width)) + 36;
+  }
+  const h = b.linhas.length * 30 + 20, x = Math.max(10, Math.min(1910 - b.w, a.x - b.w / 2)), x2 = x + b.w;
+  let y = p.yNome - 30 - h;
+  // sobe o balão enquanto ele bater em outro já desenhado
+  for (let i = 0; i < 8; i++) { const c = ocupados.find(o => x < o.x2 && x2 > o.x && y < o.y2 && y + h > o.y); if (!c) break; y = c.y - h - 8; }
+  ocupados.push({ x: x - 6, x2: x2 + 6, y: y - 6, y2: y + h + 6 });
+  g.fillStyle = '#fff'; caixa(x, y, b.w, h, 20); g.beginPath(); g.moveTo(a.x - 11, y + h - 2); g.lineTo(a.x + 11, y + h - 2); g.lineTo(a.x, y + h + 13); g.fill();
+  g.fillStyle = '#17182a'; b.linhas.forEach((ln, i) => g.fillText(ln, x + 18, y + 25 + i * 30)); g.restore();
+}
+function palco() {
+  const { x, w, topo } = AREA, q = g.createLinearGradient(0, topo, 0, 1080); q.addColorStop(0, '#2a1d5c'); q.addColorStop(1, '#15102f');
+  g.fillStyle = q; g.fillRect(x, topo, w, 1080 - topo); g.fillStyle = '#8b5cf6'; g.fillRect(x, topo, w, 6);
+}
+let limpo = false;
+function quadro() {
+  requestAnimationFrame(quadro);
+  agora = performance.now();
+  // OBS a 30/60 fps: quando não há nada para mostrar, não gasta processamento
+  if (!ligado || (!pessoas.size && !objetos.length && !manchas.length)) { if (!limpo) { g.clearRect(0, 0, 1920, 1080); limpo = true; } return; }
+  limpo = false; g.clearRect(0, 0, 1920, 1080);
+  if (CFG.palco) palco();
+  manchas = manchas.filter(m => agora - m.em < 5000); manchas.forEach(m => desenharMancha(m, 5000));
+  for (const p of pessoas.values()) { p.manchas = p.manchas.filter(m => agora - m.em < 7000); if (p.balao && agora > p.balao.ate) p.balao = null; }
+  const ordem = [...pessoas.values()].sort((a, b) => LUGARES[a.lugar].fila - LUGARES[b.lugar].fila);
+  for (const f of [0, 1]) { const da = ordem.filter(p => LUGARES[p.lugar].fila === f); da.forEach(desenharPessoa); da.forEach(desenharNome); }
+  objetos = objetos.filter(o => {
+    const t = (agora - o.ini) / o.dur; let tx = o.tx, ty = o.ty;
+    if (o.alvo) { const v = pessoas.get(o.alvo); if (!v) return false; const c = cabeca(v); tx = c.x; ty = c.y; }
+    if (t >= 1) { acertou(o); return false; }
+    const arco = o.alvo ? 230 : 150;
+    g.save(); g.translate(o.x0 + (tx - o.x0) * t, o.y0 + (ty - o.y0) * t - Math.sin(t * Math.PI) * arco); g.rotate(t * o.giro); desenharObjeto(o.tipo, o.alvo ? 17 : 17 + t * 12); g.restore();
+    return true;
+  });
+  ocupados = []; ordem.slice().reverse().forEach(desenharBalao);
+}
+
+// ---------------- controle pelo painel (o overlay chama) ----------------
+function limpar() { [...pessoas.keys()].forEach(tirar); objetos = []; manchas = []; }
+function aplicar(o) {   // muda as opções sem recarregar e sem tirar quem está sentado
+  CFG = lerCfg(o); montarLugares();
+  const antes = [...pessoas.values()];
+  for (const p of antes) if (CFG.ignorar.has(p.login)) pessoas.delete(p.login);
+  const ficam = [...pessoas.values()].sort((a, b) => b.falou - a.falou);
+  ficam.splice(LUGARES.length).forEach(p => pessoas.delete(p.login));   // diminuiu: sai quem está calado há mais tempo
+  lugar = new Array(LUGARES.length).fill(null);
+  const semLugar = [];
+  for (const p of ficam) if (p.lugar < lugar.length) lugar[p.lugar] = p; else semLugar.push(p);
+  for (const p of semLugar) { p.lugar = lugar.indexOf(null); lugar[p.lugar] = p; }
+  if (!CFG.balao) for (const p of ficam) p.balao = null;
+  limpo = false;
+}
+function mostrar(v) { visivel = v; if (!v) { objetos = []; manchas = []; } }
+
+// ---------------- regras do chat ----------------
+const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const acharPessoa = t => { const n = (t || '').replace(/^@/, '').toLowerCase(); return n ? pessoas.get(n) || [...pessoas.values()].find(p => p.nome.toLowerCase() === n) : null; };
+function mudar(p, campo, v) {
+  if (!(v >= 0 && v < A.OPCOES[campo].length)) return;
+  p.look = { ...p.look, [campo]: v }; p.frenteAte = agora + 3000; salvarLook(p.login, p.look);
+}
+function mensagem({ login, nome, texto, id, mod }) {
+  agora = performance.now();
+  if (CFG.ignorar.has(login) || banidos.has(login)) return;
+  const partes = texto.trim().split(/\s+/), cmd = semAcento(partes[0] || '').toLowerCase(), arg = partes[1];
+  if (mod && cmd === '!plateia') {
+    const o = (arg || '').toLowerCase();
+    if (o === 'off') ligado = false; else if (o === 'on') ligado = true; else if (o === 'limpar') limpar();
+    return;
+  }
+  if (mod && cmd === '!tirar') { const v = (arg || '').replace(/^@/, '').toLowerCase(); if (v) { const p = acharPessoa(v); const l = p ? p.login : v; tirar(l); banidos.add(l); } return; }
+  if (cmd === '!sair') { tirar(login); expulsos.add(login); return; }
+  if (cmd === '!look') {   // vale mesmo sem lugar: o boneco fica guardado para quando a pessoa sentar
+    const look = A.ler(arg); if (!look) return;
+    salvarLook(login, look);
+    const p = pessoas.get(login) || (expulsos.has(login) ? null : sentar(login, nome, null));
+    if (p) { p.look = look; p.falou = agora; p.nome = nome; p.frenteAte = agora + 4000; p.puloEm = agora; }
+    return;
+  }
+  if (cmd === '!sentar') expulsos.delete(login);
+  if (expulsos.has(login)) return;
+  const n = parseInt(arg, 10), p = sentar(login, nome, cmd === '!sentar' && n > 0 ? n - 1 : null);
+  if (!p) return;
+  p.falou = agora; p.nome = nome;
+  switch (cmd) {
+    case '!sentar': return;
+    case '!ovo': case '!tomate': case '!flor': {
+      if (arg && arg.startsWith('@')) { const v = acharPessoa(arg); if (v && v !== p) arremessar(p, cmd.slice(1), v, mod); }
+      else arremessar(p, cmd.slice(1), null, mod);
+      return;
+    }
+    case '!pular': p.puloEm = agora; return;
+    case '!virar': p.frenteAte = agora + 6000; return;
+    case '!cor': { const c = A.NOMES_COR.indexOf(semAcento(arg || '').toLowerCase()); if (c >= 0) mudar(p, 'cor', c); return; }
+    case '!cabelo': mudar(p, 'cabelo', n - 1); return;
+    case '!acessorio': mudar(p, 'acessorio', n - 1); return;
+  }
+  if (cmd.startsWith('!')) return;   // comando de outro bot
+  if (CFG.balao) {
+    const limpoTxt = texto.replace(/\S+\.(com|net|org|gg|tv|br|io|me|ly|link)\S*/gi, '[link]').replace(/https?:\/\/\S+/gi, '[link]').slice(0, 160);
+    const ms = Math.min(8000, 3500 + limpoTxt.length * 45);
+    p.balao = { texto: limpoTxt, id, em: agora, ate: agora + ms }; p.frenteAte = agora + ms;
+  } else p.frenteAte = agora + 2500;
+}
+setInterval(() => { agora = performance.now(); for (const p of [...pessoas.values()]) if (agora - p.falou > CFG.sair) tirar(p.login); }, 10000);
+
+// ---------------- Twitch (chat anônimo, só leitura) ----------------
+const desfaz = v => v.replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\');
+function linhaTwitch(l, sock) {
+  if (l.startsWith('PING')) { sock.send('PONG :tmi.twitch.tv'); return; }
+  if (/^:\S+ RECONNECT/.test(l)) { sock.close(); return; }
+  const m = l.match(/^(?:@(\S+) )?:(\S+) (PRIVMSG|CLEARCHAT|CLEARMSG) #\S+(?: :(.*))?$/); if (!m) return;
+  const tags = Object.fromEntries((m[1] || '').split(';').map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; }));
+  if (m[3] === 'CLEARCHAT') {   // ban ou timeout: some da plateia. Sem nome: chat limpo inteiro
+    if (m[4]) tirar(m[4].toLowerCase()); else for (const p of pessoas.values()) p.balao = null;
+    return;
+  }
+  if (m[3] === 'CLEARMSG') { for (const p of pessoas.values()) if (p.balao && p.balao.id === tags['target-msg-id']) p.balao = null; return; }
+  if (tags['source-room-id'] && tags['source-room-id'] !== tags['room-id']) return;   // chat compartilhado: mensagem de outro canal
+  const login = m[2].split('!')[0].toLowerCase();
+  const acao = (m[4] || '').match(/^\u0001ACTION (.*)\u0001$/);
+  mensagem({ login, nome: desfaz(tags['display-name'] || '') || login, texto: acao ? acao[1] : m[4] || '', id: tags.id, mod: tags.mod === '1' || /(^|,)(broadcaster|moderator|lead_moderator)\//.test(tags.badges || '') });
+}
+let espera = 2000;
+function conectar() {
+  const s = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  s.onopen = () => { espera = 2000; s.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); s.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000)); s.send('JOIN #' + CANAL); };
+  s.onmessage = e => String(e.data).split('\r\n').forEach(l => l && linhaTwitch(l, s));
+  s.onclose = () => { setTimeout(conectar, espera); espera = Math.min(60000, espera * 2); };
+}
+
+// ---------------- modo teste ----------------
+function modoTeste() {
+  const ns = ['Bia_Gamer', 'zeca77', 'LuaCheia', 'TioDoPave', 'nando_br', 'Pipoca', 'MariFPS', 'caju', 'RexGamer', 'dudinha', 'Trovao', 'jubileu', 'KakaPlays', 'nina', 'Batata', 'GuiZ', 'Sofia', 'leo99', 'Mandioca', 'tati', 'Xande', 'Pudim', 'vivi', 'Bento'];
+  const fs = ['kkkkkkk', 'boa noite chat', 'joga muito!', 'que susto foi esse', 'F', 'essa fase é difícil demais, eu demorei três dias para passar', 'gg', 'cuidado atrás de você'];
+  const diz = (n, texto, mod) => mensagem({ login: n.toLowerCase(), nome: n, texto, id: String(Math.random()), mod });
+  const um = v => v[Math.floor(Math.random() * v.length)];
+  ns.slice(0, CFG.lugares).forEach((n, i) => setTimeout(() => diz(n, '!sentar'), i * 60));
+  setInterval(() => {
+    const n = um(ns), r = Math.random();
+    if (r < .4) diz(n, um(fs)); else if (r < .62) diz(n, um(['!ovo', '!tomate', '!flor'])); else if (r < .85) diz(n, um(['!ovo', '!tomate', '!flor']) + ' @' + um(ns)); else diz(n, '!pular');
+  }, 700);
+}
+window.__plateia = { aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
+quadro();
+if (TESTE) modoTeste(); else if (CANAL) conectar();
+</script>
+</body>
+</html>
