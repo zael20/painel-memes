@@ -2016,5 +2016,7 @@ begin
   end loop;
 end $$;
 grant all on public.meme_twitch_conta, public.meme_twitch_msgs to service_role;
+-- o bloco acima tira o acesso das funções meme__*; esta é usada pelas regras de sala, sem ela o login não funciona
+grant execute on function public.meme__sala() to anon, authenticated, meme_exec;
 
 select 'Painel de memes instalado. Agora publique a Edge Function meme-arquivos (veja o LEIA-ME).' as resultado;
