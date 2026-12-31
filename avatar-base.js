@@ -90,8 +90,8 @@
       }
       const L = []; for (let k = 0; k < cap; k++) { const a = k / cap * PI / 2, l = linhas[0]; L.push([V.soma(l[0], l[1], -cos(a) * l[4] * (o.bico || 1)), l[1], l[2], l[3], sin(a) * l[4], 0]); }
       L.push(...linhas); for (let k = cap - 1; k >= 0; k--) { const a = k / cap * PI / 2, l = linhas[nv]; L.push([V.soma(l[0], l[1], cos(a) * l[4] * (o.bico || 1)), l[1], l[2], l[3], sin(a) * l[4], 1]); }
-      const ach = o.ach || 1, su = o.sulco, n = L.length - 1, fc = typeof cor === 'function' ? (u, v, q) => cor(L[Math.round(v * n)][5], u, q) : cor;
-      return this.sup((u, v) => { const l = L[Math.round(v * n)], a = u * 2 * PI + (o.torce || 0) * 2 * PI * l[5], r = l[4] * (su ? 1 + su.a * cos((su.v ? l[5] * su.v * 2 * PI : a * su.n)) : 1); return V.soma(V.soma(l[0], l[3], sin(a) * r), l[2], cos(a) * r * ach); }, nu, n, fc, { mat: o.mat, uv: o.uv ? (u, v) => o.uv(u, L[Math.round(v * n)][5]) : null });
+      const ach = o.ach || 1, su = o.sulco, fi = o.fios, n = L.length - 1, fc = typeof cor === 'function' ? (u, v, q) => cor(L[Math.round(v * n)][5], u, q) : cor;
+      return this.sup((u, v) => { const l = L[Math.round(v * n)], a = u * 2 * PI + (o.torce || 0) * 2 * PI * l[5], r = l[4] * (fi ? fi(a, l[5]) : su ? 1 + su.a * cos((su.v ? l[5] * su.v * 2 * PI : a * su.n)) : 1); return V.soma(V.soma(l[0], l[3], sin(a) * r), l[2], cos(a) * r * ach); }, nu, n, fc, { mat: o.mat, uv: o.uv ? (u, v) => o.uv(u, L[Math.round(v * n)][5]) : null });
     }
     // peça de torno: perfil [[raio, altura], ...] girado em volta do eixo y
     torno(perfil, cor, o = {}) { const n = o.reto ? perfil.length - 1 : (o.nv || (perfil.length - 1) * 4), fc = typeof cor === 'function' ? cor : cor, f = o.reto ? v => perfil[Math.round(v * n)] : v => curva(perfil, v); return this.sup((u, v) => { const [r, y] = f(v), a = u * 2 * PI, q = max(0, r) * (o.onda ? 1 + o.onda.a * cos(a * o.onda.n) : 1); return [q * sin(a) * (o.ex || 1), y, q * cos(a) * (o.ez || 1)]; }, o.nu || 22, n, fc, { mat: o.mat }); }
@@ -100,6 +100,50 @@
     // placa recortada: forma = THREE.Shape ou lista de pontos; grossura prof, com a borda arredondada
     placa(forma, prof, cor, mat, o = {}) { let s = forma; if (Array.isArray(forma)) { s = new T.Shape(); forma.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); } const b = o.borda == null ? min(.04, prof * .45) : o.borda; const g = new T.ExtrudeGeometry(s, { depth: max(.001, prof - 2 * b), bevelEnabled: b > 0, bevelThickness: b, bevelSize: b * .8, bevelOffset: -b * .4, bevelSegments: 2, curveSegments: o.n || 8 }); return this.em({ z: -prof / 2 + b }, () => this.geo(g, cor, mat)); }
   }
+  /* ---------- argila ----------
+     Junta várias formas simples numa peça só, sem emenda, como massa de modelar. formas = lista de { d(x, y, z): distância até a forma (negativo = dentro), cor, mat }.
+     o.passo = tamanho do quadradinho, o.caixa = [[x, y, z] menor, maior], o.une = quanto uma forma se funde na outra, o.corta(x, y, z, d) = muda a distância no fim (vinco, furo, corte reto),
+     o.cor(p, n, i) = cor do ponto (i = forma mais perto), o.uv(p, n) = lugar na tela da estampa (só para material 'r'; a volta da tela é emendada sozinha) */
+  const raiz = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);   // bem mais rápido que Math.hypot
+  // com this.adiar = lista, o trabalho não é feito na hora: fica guardado para quem vai fazendo aos poucos (a live não pode engasgar)
+  Malha.prototype.argila = function (formas, o) { const g = this.passosArgila(formas, o, this.p[this.p.length - 1]); if (this.adiar) this.adiar.push(g); else for (const _ of g); return this; };
+  Malha.prototype.passosArgila = function* (formas, o, mt) {
+    const h = o.passo || .045, [A, Z] = o.caixa, nx = Math.ceil((Z[0] - A[0]) / h) + 1, ny = Math.ceil((Z[1] - A[1]) / h) + 1, nz = Math.ceil((Z[2] - A[2]) / h) + 1, N = formas.length, K = o.une == null ? .08 : o.une, corta = o.corta;
+    // união macia: longe uma da outra é a mais perto; perto, uma escorre para dentro da outra
+    const campo = (x, y, z) => { let d = formas[0].d(x, y, z); for (let i = 1; i < N; i++) { const f = formas[i], e = f.d(x, y, z), k = f.une == null ? K : typeof f.une === 'function' ? f.une(x, y, z) : f.une, q = max(k - abs(d - e), 0) / k; d = min(d, e) - q * q * k * .25; } return corta ? corta(x, y, z, d) : d; };
+    const F = new Float32Array(nx * ny * nz), at = (i, j, k) => (k * ny + j) * nx + i, BL = 5, perto = h * BL * .5 * 1.7321 * 1.45, blocos = [];
+    // primeiro olha bloco a bloco: longe da superfície não precisa de conta (é o que deixa rápido)
+    for (let c = 0; c < nz; c += BL) for (let b = 0; b < ny; b += BL) for (let a = 0; a < nx; a += BL) { const m = (BL - 1) / 2, d = campo(A[0] + (a + m) * h, A[1] + (b + m) * h, A[2] + (c + m) * h), longe = abs(d) > perto; if (!longe) blocos.push([a, b, c]); const i1 = min(nx, a + BL), j1 = min(ny, b + BL), k1 = min(nz, c + BL); for (let k = c; k < k1; k++) for (let j = b; j < j1; j++) for (let i = a, q = at(a, j, k); i < i1; i++, q++) F[q] = longe ? d : campo(A[0] + i * h, A[1] + j * h, A[2] + k * h); if (!longe && blocos.length % 12 === 0) yield; }
+    const vi = new Int32Array(nx * ny * nz).fill(-1), P = [], Nn = [], qual = [], C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], cv = new Float32Array(8), e = h * .35;
+    const fim = (a, n) => min(n - 1, a + BL), ini = a => max(0, a - 1); let conta = 0;
+    for (const [ba, bb, bc] of blocos) { if (++conta % 12 === 0) yield; for (let k = ini(bc); k < fim(bc, nz); k++) for (let j = ini(bb); j < fim(bb, ny); j++) for (let i = ini(ba); i < fim(ba, nx); i++) {
+      if (vi[at(i, j, k)] >= 0) continue; let mk = 0; for (let c = 0; c < 8; c++) { const f = cv[c] = F[at(i + C[c][0], j + C[c][1], k + C[c][2])]; if (f < 0) mk |= 1 << c; } if (!mk || mk === 255) continue;
+      let x = 0, y = 0, z = 0, n = 0; for (const [a, b] of E) { const p = cv[a], q = cv[b]; if ((p < 0) === (q < 0)) continue; const t = p / (p - q); x += mix(C[a][0], C[b][0], t); y += mix(C[a][1], C[b][1], t); z += mix(C[a][2], C[b][2], t); n++; }
+      x = A[0] + (i + x / n) * h; y = A[1] + (j + y / n) * h; z = A[2] + (k + z / n) * h; const f0 = campo(x, y, z), gx = campo(x + e, y, z) - f0, gy = campo(x, y + e, z) - f0, gz = campo(x, y, z + e) - f0, gl = raiz(gx, gy, gz) || 1e-9, g = gl > 1e-7 ? [gx / gl, gy / gl, gz / gl] : [0, 0, 1], s = lim(f0 * e / gl, -h * .5, h * .5); x -= g[0] * s; y -= g[1] * s; z -= g[2] * s;   // puxa o ponto para cima da superfície
+      let m = 1e9, w = 0; for (let f = 0; f < N; f++) { const d = formas[f].d(x, y, z); if (d < m) { m = d; w = f; } }
+      vi[at(i, j, k)] = P.length; P.push([x, y, z]); Nn.push(g); qual.push(w);
+    } }
+    yield;
+    // cada ponto entra uma vez em cada material que usa
+    const me = mt.elements, neg = mt.determinant() < 0, nm = m4.copy(mt).invert().transpose().elements.slice(), feito = new Map(), poe = (i, mat, volta) => {
+      const ch = i + mat + volta; let r = feito.get(ch); if (r != null) return r; const g = this.grupo(mat), p = P[i], n = Nn[i], f = formas[qual[i]]; r = g.p.length / 3; feito.set(ch, r);
+      g.p.push(me[0] * p[0] + me[4] * p[1] + me[8] * p[2] + me[12], me[1] * p[0] + me[5] * p[1] + me[9] * p[2] + me[13], me[2] * p[0] + me[6] * p[1] + me[10] * p[2] + me[14]); const l = V.norm([nm[0] * n[0] + nm[4] * n[1] + nm[8] * n[2], nm[1] * n[0] + nm[5] * n[1] + nm[9] * n[2], nm[2] * n[0] + nm[6] * n[1] + nm[10] * n[2]]); g.n.push(...l);
+      const c = rgb(mat[0] === 'r' && !o.corR ? '#ffffff' : o.cor ? o.cor(p, n, qual[i]) : f.cor); g.c.push(c[0], c[1], c[2]); const u = o.uv && mat[0] === 'r' ? o.uv(p, n, qual[i]) : [0, 0]; g.u.push(u[0] + volta, u[1]); return r;
+    };
+    const tri = (a, b, c) => { const ms = [a, b, c].map(i => formas[qual[i]].mat || o.mat || 'f'), mat = ms[0] === ms[1] ? ms[0] : ms[2]; let v = [0, 0, 0]; if (mat[0] === 'r' && o.uv) { const u = [a, b, c].map(i => o.uv(P[i], Nn[i], qual[i])[0]), M = max(...u); v = u.map(x => M - x > .5 ? 1 : 0); } const g = this.grupo(mat), t = [poe(a, mat, v[0]), poe(b, mat, v[1]), poe(c, mat, v[2])]; if (neg) t.reverse(); g.i.push(...t); };
+    const S = [1, nx, nx * ny], D = [[1, 2], [2, 0], [0, 1]];
+    for (const [ba, bb, bc] of blocos) for (let k = max(1, bc); k < fim(bc, nz); k++) for (let j = max(1, bb); j < fim(bb, ny); j++) for (let i = max(1, ba); i < fim(ba, nx); i++) { const q = at(i, j, k), f = F[q] < 0; for (let a = 0; a < 3; a++) { if ((F[q + S[a]] < 0) === f) continue; const u = S[D[a][0]], w = S[D[a][1]], v0 = vi[q - u - w], v1 = vi[q - w], v2 = vi[q], v3 = vi[q - u]; if (v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0) continue; if (f) { tri(v0, v1, v2); tri(v0, v2, v3); } else { tri(v0, v2, v1); tri(v0, v3, v2); } } }
+    yield;
+  };
+  // distâncias prontas para a argila
+  const D = {
+    bola: (cx, cy, cz, rx, ry = rx, rz = rx) => (x, y, z) => { x = (x - cx) / rx; y = (y - cy) / ry; z = (z - cz) / rz; const a = raiz(x, y, z), b = raiz(x / rx, y / ry, z / rz); return b < 1e-6 ? -min(rx, ry, rz) : a * (a - 1) / b; },
+    // tubo por uma curva; raio pode mudar no caminho (t de 0 a 1). ini/fim = corte reto na ponta em vez de arredondado
+    tubo: (ps, raio, o = {}) => { const n = o.n || 8, R = typeof raio === 'function' ? raio : () => raio, L = Array.from({ length: n + 1 }, (_, i) => { const q = i / n, t = mix(o.de || 0, o.ate == null ? 1 : o.ate, q); return [...curva(ps, t), R(q)]; }), S = L.slice(1).map((b, i) => { const a = L[i], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; return [a, d, 1 / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1), b[3] - a[3]]; });
+      const plano = (p, q) => { const d = V.norm(V.sub(p, q)); return [p, d]; }, F1 = o.fim ? plano(L[n], L[n - 1]) : null, F0 = o.ini ? plano(L[0], L[1]) : null, bx = (j, s) => s * max(...L.map(a => s * a[j] + a[3])), x0 = bx(0, -1), x1 = bx(0, 1), y0 = bx(1, -1), y1 = bx(1, 1), z0 = bx(2, -1), z1 = bx(2, 1);
+      return (x, y, z) => { const fx = max(x0 - x, 0, x - x1), fy = max(y0 - y, 0, y - y1), fz = max(z0 - z, 0, z - z1); if (fx + fy + fz > .3) return raiz(fx, fy, fz) + .02; let m = 1e9; for (const [a, d, k, r] of S) { const px = x - a[0], py = y - a[1], pz = z - a[2], t = lim((px * d[0] + py * d[1] + pz * d[2]) * k), q = raiz(px - d[0] * t, py - d[1] * t, pz - d[2] * t) - a[3] - r * t; if (q < m) m = q; }
+        for (const P of [F0, F1]) if (P) { const q = (x - P[0][0]) * P[1][0] + (y - P[0][1]) * P[1][1] + (z - P[0][2]) * P[1][2], k = .035, e = max(k - abs(m - q), 0) / k; m = max(m, q) + e * e * k * .25; } return m; }; }
+  };
   // formas prontas para placa()
   const F = {
     coracao(s) { const h = new T.Shape(); h.moveTo(0, -s * .9); h.bezierCurveTo(-s * .35, -s * .55, -s, -s * .1, -s, s * .35); h.bezierCurveTo(-s, s * .95, -s * .2, s * .95, 0, s * .4); h.bezierCurveTo(s * .2, s * .95, s, s * .95, s, s * .35); h.bezierCurveTo(s, -s * .1, s * .35, -s * .55, 0, -s * .9); return h; },
@@ -131,5 +175,5 @@
     return { P, D: D3, N, ang, naFrente, W, H, Prof: D, queixo, topo: P(0, PI / 2)[1], fundo: P(0, -PI / 2)[1] };
   }
 
-  Object.assign(B, { T, PI, G, lim, mix, suave, sp, sino, acaso, rgb, mistura, tom, claro, css, V, curva, Malha, F, cabeca });
+  Object.assign(B, { T, PI, G, lim, mix, suave, sp, sino, acaso, rgb, mistura, tom, claro, css, V, curva, Malha, F, D, cabeca });
 })();

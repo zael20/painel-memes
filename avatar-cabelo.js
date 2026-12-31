@@ -3,7 +3,7 @@
    longo (mechas que caem), franja, cachos, crespo, dread, trança e puxado (preso). Todas seguem o formato da cabeça. */
 (function () {
   'use strict';
-  const B = window.AV3, { T, PI, G, mix, lim, suave, acaso, rgb, mistura, tom, V, F, de, v, cor } = B, { sin, cos, abs, min, max, pow, hypot, atan2, asin, sqrt } = Math;
+  const B = window.AV3, { T, PI, G, mix, lim, suave, acaso, rgb, mistura, tom, V, F, de, v, cor } = B, { sin, cos, abs, min, max, pow, hypot, atan2, asin, sqrt, exp } = Math;
   const dir = (az, el) => [sin(az * G) * cos(el * G), sin(el * G), cos(az * G) * cos(el * G)];   // graus
   const giraAte = (a, b, t) => { const c = lim(V.dot(a, b), -1, 1), w = Math.acos(c); if (w < 1e-3) return b; const s = sin(w); return V.soma(a.map(x => x * sin((1 - t) * w) / s), b, sin(t * w) / s); };
   // linha do cabelo: altura (graus) onde ele termina na testa, na lateral e na nuca
@@ -30,7 +30,7 @@
   // lateral raspada: some aos poucos na pele
   function degrade(m, H, o = {}) {
     const b = o.borda || linha(o.f || 38, 2, o.nuca || -22), alto = o.alto || 46, c = H.tinta(.6, null, 0), forca = o.forca == null ? .96 : o.forca, ini = o.ini || .1;
-    m.sup((u, v) => { const az = u * 360, e = b(az); return H.C.D(dir(az, mix(max(e + 2, alto), e, v)), .014 * (1 - v)); }, 72, 14, (u, v) => { const az = u * 360, e = b(az), el = mix(max(e + 2, alto), e, v), a = abs(((az + 180) % 360 + 360) % 360 - 180), r = o.risca && abs(az - 62 - (el - 20) * .55) < 3 && el > 12 ? 0 : 1; return mistura(H.pele, tom(c, .85), r * forca * (a < 60 && !o.tudo ? suave(0, .22, 1 - v) : suave(0, 1, (el - e) / (max(e + 2, alto) - e) * (o.nitido || 1.25) + ini))); }, { mat: 'f' });
+    m.sup((u, v) => { const az = u * 360, e = b(az); return H.C.D(dir(az, mix(max(e + 2, alto), e, v)), .014 * (1 - v) + .008); }, 72, 14, (u, v) => { const az = u * 360, e = b(az), el = mix(max(e + 2, alto), e, v), a = abs(((az + 180) % 360 + 360) % 360 - 180), r = o.risca && abs(az - 62 - (el - 20) * .55) < 3 && el > 12 ? 0 : 1; return mistura(H.pele, tom(c, .85), r * forca * (a < 60 && !o.tudo ? suave(0, .22, 1 - v) : suave(0, 1, (el - e) / (max(e + 2, alto) - e) * (o.nitido || 1.25) + ini))); }, { mat: 'f' });
   }
   /* mechinhas espalhadas. dentro(az, el): onde nascem; fluxo(d): para onde deitam; comp: comprimento em graus; sobe: quanto a ponta levanta */
   function tufos(m, H, o) {
@@ -51,37 +51,65 @@
     const f = (t - k) / (1 - k), ab = 1 + (o.abre || 0) * f, aperta = o.fecha ? 1 - o.fecha * suave(.35, 1, f) : 1, tr = z < 0 ? 1 - .16 * suave(0, .7, f) : 1;
     return [nc[0] * ab * aperta, nc[1] - queda * f, (nc[2] * ab * tr + (z > -.1 && z < .5 ? (o.frente || 0) * f : 0)) * (o.fecha ? 1 - o.fecha * .6 * suave(.35, 1, f) : 1)];
   }
+  /* mecha esculpida: fita grossa com vincos de fio que correm até a ponta. id muda o desenho dos vincos */
+  function mecha(m, H, ps, r, id, o = {}) {
+    const k = o.k || 3, f1 = acaso(id * 2.7 + 1) * 3, f2 = acaso(id * 4.1 + 2) - .5, vinco = (a, t) => { const x = 1 - abs(sin(a * k / 2 + f1 + f2 * 1.6 * t)); return x * x * x * suave(.02, .2, t) * (.35 + .65 * suave(-.2, .5, cos(a))); }, T1 = o.tinta || H.tinta;
+    return m.tubo(ps, r, (t, u, p) => tom(T1(t, p, id), 1.04 - .34 * vinco(u * 2 * PI, t)), { mat: 'p', nu: 20, nv: 16, ach: .55, fora: q => H.C.N(...q), ...o, fios: (a, t) => 1.03 - (o.fundoVinco || .2) * vinco(a, t) });
+  }
   function longo(m, H, o) {
-    const de0 = o.de || 58, n = o.n || 26, esq = o.so, vol = (o.vol || .13) * H.vol, r = o.r || .135, fim = o.nv || 18; o = { ...o, vol };
-    if (o.fundo !== false) m.sup((u, v) => fio(H, o, esq ? mix(esq[0], esq[1], u) : mix(de0, 360 - de0, u), v * .97, vol * .55), 44, 20, (u, v, p) => tom(H.tinta(v, p, Math.floor(u * n)), .72), { mat: 'p' });
-    for (let i = 0; i < n; i++) {
-      const u = (i + .5) / n, az = esq ? mix(esq[0], esq[1], u) : mix(de0, 360 - de0, u), s = acaso(i + 4), s2 = acaso(i * 3 + 8), ps = [], W = o.onda || 0, tg = [cos(az * G), 0, -sin(az * G)], ot = [sin(az * G), 0, cos(az * G)], C = o.cacho, q = C ? 40 : 11, corta = 1 - s * (o.pontas == null ? .05 : o.pontas);
+    const de0 = o.de || 58, n = o.n || 26, esq = o.so, vol = (o.vol || .13) * H.vol, r = o.r || .135, fora = (p, t) => V.norm([p[0], t < .4 ? p[1] : 0, p[2]]); o = { ...o, vol };
+    const az0 = esq ? esq[0] : de0, az1 = esq ? esq[1] : 360 - de0, C = o.cacho, cam = o.camadas == null ? .3 : o.camadas; let id = 0;
+    if (o.fundo !== false) m.sup((u, v) => fio(H, o, mix(az0, az1, u), v * .93, vol * .4), 44, 20, (u, v, p) => tom(H.tinta(v, p, Math.floor(u * n)), .66), { mat: 'p' });
+    const linhaDe = (az, sai, corta, s, q) => {
+      const ps = [], W = o.onda || 0, tg = [cos(az * G), 0, -sin(az * G)], ot = [sin(az * G), 0, cos(az * G)], fr = o.freq || 12, on = az * .035;   // vizinhas ondulam juntas
       for (let j = 0; j <= q; j++) {
-        const t = j / q * corta; let p = fio(H, o, az, t, vol + (s2 - .5) * .05); const w = suave(.22, .5, t);
-        if (W) p = V.soma(V.soma(p, tg, sin(t * (o.freq || 13) + s * 1.2 + (i % 2) * .7) * W * w), ot, cos(t * (o.freq || 13) + s * 1.2) * W * .5 * w);
+        const t = j / q * corta; let p = fio(H, o, az, t, sai); const w = suave(.2, .5, t);
+        p = V.soma(p, tg, sin(t * 5 + on * 2 + s * 2) * .025 * w); if (W) p = V.soma(V.soma(p, tg, sin(t * fr + on + s * .5) * W * w), ot, cos(t * fr + on + s * .5) * W * .7 * w);
         if (C) { const g = t * C.v * 2 * PI + s * 6; p = V.soma(V.soma(p, tg, sin(g) * C.a * w), ot, cos(g) * C.a * w); }
         ps.push(p);
+      } return ps;
+    };
+    if (C) { for (let i = 0; i < n; i++) { const s = acaso(i + 4), s2 = acaso(i * 3 + 8); m.tubo(linhaDe(mix(az0, az1, (i + .5) / n), vol + (s2 - .5) * .05, 1 - s * (o.pontas == null ? .05 : o.pontas), s, 40), t => r * (1 - pow(t, 5) * (o.bico == null ? .6 : o.bico)) * (.9 + s * .2), (t, u, p) => tom(H.tinta(t, p, i), .9 + .14 * cos(u * 2 * PI)), { mat: 'p', nu: 7, nv: 60, fora }); } return; }
+    // duas camadas de mechas de larguras diferentes: a de baixo chega na ponta, a de cima para antes, cada uma num lugar
+    for (const [c, qtd, lg] of [[0, .5, 1.75], [1, .46, 1.45]]) {
+      const N = max(3, Math.round(n * qtd)), larg = Array.from({ length: N }, (_, i) => .7 + acaso(i * 5 + c * 31 + 3) * .75), tot = larg.reduce((a, b) => a + b); let soma = 0;
+      for (let i = 0; i < N; i++) {
+        const u = (soma + larg[i] / 2) / tot, s = acaso(i + 4 + c * 17), L = r * lg * larg[i] * (N ? 1 : 1), bei = min(u, 1 - u) * N; soma += larg[i]; id++;
+        const corta = c ? 1 - cam * (.25 + s * .75) : 1 - s * (o.pontas == null ? .07 : o.pontas * 1.3), fino = o.bico == null ? .9 : max(.55, o.bico * 1.5);
+        mecha(m, H, linhaDe(mix(az0, az1, u), vol * (c ? 1.02 : .72) + (acaso(i * 3 + c) - .5) * .03, corta, s, 11), t => L * (.5 + .5 * suave(0, .25, t)) * (1 - pow(t, c ? 2.6 : 3.4) * fino), id, { nv: 20, fora, ach: .42, k: larg[i] > 1 ? 4 : 3, tinta: (t, p, i) => tom(H.tinta(t * corta, p, i), c ? 1 : .93) });
       }
-      m.tubo(ps, t => r * (C ? 1 : (.55 + .45 * suave(0, .22, t))) * (1 - pow(t, 5) * (o.bico == null ? .6 : o.bico)) * (.9 + s * .2), (t, u, p) => H.tinta(t, p, i), { mat: 'p', nu: C ? 6 : 8, nv: C ? 60 : fim, ach: C ? 1 : .55, fora: (p, t) => V.norm([p[0], t < .4 ? p[1] : 0, p[2]]) });
     }
   }
   // mechas na testa. fim(az): altura onde param; varre: inclinação para o lado
   function franja(m, H, o = {}) {
-    const n = o.n || 11, a0 = o.de == null ? -60 : o.de, a1 = o.ate == null ? 60 : o.ate, r = o.r || .135, vol = (o.vol || .11) * H.vol;
+    const n0 = o.n || 11, a0 = o.de == null ? -60 : o.de, a1 = o.ate == null ? 60 : o.ate, r = o.r || .135, vol = (o.vol || .11) * H.vol, n = r < .09 ? n0 : max(2, Math.round(n0 * .8)), larg = Array.from({ length: n }, (_, i) => .75 + acaso(i * 7 + n) * .6), tot = larg.reduce((a, b) => a + b, 0); let soma = 0;
     for (let i = 0; i < n; i++) {
-      const u = n > 1 ? i / (n - 1) : .5, az = mix(a0, a1, u), s = acaso(i + 31), e = (typeof o.fim === 'function' ? o.fim(az, u) : o.fim == null ? 17 : o.fim) + (s - .5) * (o.solto == null ? 5 : o.solto), d0 = V.norm([(o.parte || 0) + sin(az * G) * .3, 1, .22]), d1 = dir(az + (o.varre || 0), e), ps = [];
-      for (let j = 0; j <= 8; j++) { const t = j / 8; ps.push(H.C.D(V.norm(giraAte(d0, d1, t)), vol * (.5 + .75 * sin(min(1, t * 1.1) * PI * .72)) + (i % 2) * .012)); }
-      m.tubo(ps, t => r * (.6 + .4 * suave(0, .3, t)) * (1 - pow(t, 4) * (o.bico == null ? .55 : o.bico)), (t, w, p) => H.tinta(t * .85, p, i + 40), { mat: 'p', nu: 8, nv: 12, ach: .55, fora: q => H.C.N(...q) });
+      const u = (soma + larg[i] / 2) / tot, az = mix(a0 - 4, a1 + 4, u), s = acaso(i + 31), e = (typeof o.fim === 'function' ? o.fim(az, u) : o.fim == null ? 17 : o.fim) + (s - .5) * (o.solto == null ? 5 : o.solto), d0 = V.norm([(o.parte || 0) + sin(az * G) * .3, 1, .22]), ps = [], L = r * 1.18 * larg[i], cv = (s - .5) * 7 + (o.varre || 0) * .3; soma += larg[i];
+      for (let j = 0; j <= 8; j++) { const t = j / 8, d1 = dir(az + (o.varre || 0) + cv * t * t, e); ps.push(H.C.D(V.norm(giraAte(d0, d1, t)), vol * (.5 + .75 * sin(min(1, t * 1.1) * PI * .72)) + (i % 2) * .022)); }
+      mecha(m, H, ps, t => L * (.6 + .4 * suave(0, .3, t)) * (1 - pow(t, 3) * min(.95, (o.bico == null ? .55 : o.bico) * 1.35)), i + 40, { nv: 13, ach: .5, tinta: (t, p, i) => H.tinta(t * .85, p, i) });
     }
   }
   function mola(m, H, c, d, r, t, id, voltas = 1.7) {   // cachinho: uma mola pequena em pé na cabeça
     const n = V.norm(d), a = V.norm(V.cruz(n, abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), b = V.cruz(n, a), g = acaso(id) * 6, ps = []; for (let j = 0; j <= 14; j++) { const k = j / 14, w = g + k * voltas * 2 * PI, R = r * (.72 + .28 * sin(k * PI)); ps.push(V.soma(V.soma(V.soma(c, a, sin(w) * R), b, cos(w) * R), n, (k - .5) * r * 1.5)); }
-    m.tubo(ps, k => t * (1 - .45 * pow(abs(k - .5) * 2, 3)), (k, u, p) => H.tinta(.35 + k * .6, p, id), { mat: 'p', nu: 6, nv: 15 });
+    m.tubo(ps, k => t * (1 - .45 * pow(abs(k - .5) * 2, 3)), (k, u, p) => tom(H.tinta(.35 + k * .6, p, id), .8 + .26 * k), { mat: 'p', nu: 7, nv: 15 });
   }
   const espalha = (N, ate, fn) => { for (let i = 0; i < N; i++) { const y = 1 - (i + .5) / N * ate, a = i * 2.39996, h = sqrt(max(0, 1 - y * y)), d = [sin(a) * h, y, cos(a) * h]; fn(d, i, atan2(d[0], d[2]) / G, asin(y) / G); } };
   function cachos(m, H, o) { const b = o.borda; capa(m, H, { borda: b, vol: (o.vol || .14) * .75 }); espalha(o.n || 110, o.ate || 1.4, (d, i, az, el) => { if (el < b(az) + (o.margem || 3)) return; mola(m, H, H.C.D(d, (o.vol || .14) * H.vol * (1 + .6 * H.cres) * (.85 + acaso(i) * .35)), d, (o.r || .1) * (.85 + acaso(i + 9) * .35), o.t || .05, i); }); }
-  // crespo: bolinhas bem juntas sobre uma base
-  function crespo(m, H, o) { const b = o.borda, vol = az => typeof o.vol === 'function' ? o.vol : () => o.vol, f0 = vol(), f = (a, e) => f0(a, e) * (1 + .45 * H.cres); m.sup((u, w) => { const az = u * 360, e = mix(90, b(az), min(1, w / .94)), k = sqrt(max(0, 1 - pow(min(1, w / .94), 6))); return H.C.D(dir(az, e), f(az, e) * H.vol * k * .92 - (w > .95 ? .03 : 0)); }, 40, 18, (u, w, p) => H.tinta(1 - w * .5, p, 0), { mat: 'p' }); espalha(o.n || 260, o.ate || 1.5, (d, i, az, el) => { if (el < b(az) - 2) return; const k = suave(-6, 22, el - b(az)), p = H.C.D(d, f(az, el) * H.vol * (.25 + .75 * k)), r = (o.r || .085) * (.8 + acaso(i) * .45); m.bola(p[0], p[1], p[2], r, r, r, H.tinta(.4 + k * .5, p, i % 5), 'p', { nu: 7, nv: 5 }); }); }
+  // crespo: superfície fofa com gominhos irregulares de dois tamanhos (0 = fundo do vinco, 1 = topo do gominho)
+  const H3 = (x, y, z, k) => { const n = sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 53.3) * 43758.5453; return n - Math.floor(n); };
+  function gomos(x, y, z) {
+    const a = Math.floor(x - .5), b = Math.floor(y - .5), c = Math.floor(z - .5); let m1 = 9, m2 = 9;
+    for (let i = a; i <= a + 1; i++) for (let j = b; j <= b + 1; j++) for (let k = c; k <= c + 1; k++) { const X = i + .5 + (H3(i, j, k, 1) - .5) * .7 - x, Y = j + .5 + (H3(i, j, k, 2) - .5) * .7 - y, Z = k + .5 + (H3(i, j, k, 3) - .5) * .7 - z, d = X * X + Y * Y + Z * Z; if (d < m1) { m2 = m1; m1 = d; } else if (d < m2) m2 = d; }
+    const w = lim((sqrt(m2) - sqrt(m1)) * 2.2, 0, 1); return w * (2 - w);
+  }
+  const fofo = (p, g) => .62 * gomos(p[0] / g, p[1] / g, p[2] / g) + .38 * gomos(p[0] / g * 2.1 + 7, p[1] / g * 2.1, p[2] / g * 2.1);
+  function crespo(m, H, o) {
+    const b = o.borda, f0 = typeof o.vol === 'function' ? o.vol : () => o.vol, g = (o.r || .085) * 2.5, alt = g * .42; let ult = 0;
+    m.sup((u, w) => {
+      const az = u * 360, t = min(1, w / .96), e = mix(90, b(az), t), d = dir(az, e), q = H.C.D(d, f0(az, e) * (1 + .45 * H.cres) * H.vol * sqrt(max(0, 1 - pow(t, 6)))); if (w > .97) { ult = 0; return H.C.D(d, -.03); }
+      ult = fofo(q, g); return V.soma(q, d, (ult - .75) * alt * (.35 + .65 * suave(1, .8, t)));
+    }, o.nu || 170, o.nv || 66, (u, w, p) => tom(H.tinta(.35 + ult * .55, p, 0), .62 + .46 * ult), { mat: 'p' });
+  }
   function dread(m, H, ps, r, i) { m.tubo(ps, t => r * (.92 + .1 * cos(t * 60)) * (1 - pow(t, 8) * .5), (t, u, p) => tom(H.tinta(t, p, i), .9 + .14 * cos(t * 60)), { mat: 'p', nu: 7, nv: 26 }); }
   // trança: dois fios de gominhos cruzados
   function tranca(m, H, ps, r, i0 = 0, prende) { const n = Math.max(5, Math.round(ps.reduce((s, p, i) => i ? s + hypot(...V.sub(p, ps[i - 1])) : 0, 0) / (r * .95))); for (let i = 0; i < n; i++) { const t = i / n, p = B.curva(ps, t), q = B.curva(ps, min(1, t + .02)), d = V.norm(V.sub(q, p)), l = V.norm(V.cruz(d, V.norm([p[0] * .2, .1, p[2] || 1]))), s = i % 2 ? 1 : -1, k = r * (1 - .35 * t), c = V.soma(p, l, s * k * .42); m.tubo([V.soma(V.soma(c, d, -k * .8), l, s * k * .35), c, V.soma(V.soma(c, d, k * .8), l, -s * k * .45)], w => k * (.45 + .35 * sin(w * PI)), (w, u, z) => H.tinta(t, z, i0 + i % 2), { mat: 'p', nu: 7, nv: 6 }); } const f = ps[ps.length - 1], a = ps[ps.length - 2], d = V.norm(V.sub(f, a)); m.bola(...f, r * .62, r * .5, r * .62, prende || '#ec5fa3', 'b'); m.tubo([f, V.soma(f, d, r * 1.1), V.soma(f, d, r * 2)], w => r * .55 * (1 - w * .75), (w, u, p) => H.tinta(1, p, i0), { mat: 'p' }); }
@@ -98,11 +126,11 @@
   const CAB = {
     curto: (m, H) => { degrade(m, H); capa(m, H, { borda: linha(37, 31, 24), vol: .1 }); tufos(m, H, { n: 215, ate: .92, dentro: topo(linha(33, 27, 21)), fluxo: frente, comp: 21, r: .088, sobe: .1, base: .06, solto: .7 }); },
     'curto arredondado': (m, H) => { const b = linha(38, 5, -24); capa(m, H, { borda: b, vol: .13 }); tufos(m, H, { n: 190, ate: 1.4, dentro: topo(linha(43, 12, -18)), fluxo: doRedemoinho, comp: 30, r: .115, sobe: .05, base: .085, ach: .6, solto: .25 }); },
-    'ondulado curto': (m, H) => { const b = linha(38, 7, -22); capa(m, H, { borda: b, vol: .13 }); tufos(m, H, { n: 170, ate: 1.4, dentro: topo(linha(46, 16, -16)), fluxo: doRedemoinho, comp: 34, r: .105, sobe: .1, base: .1, onda: .1, solto: .6 }); },
-    'cachinhos curtos': (m, H) => { degrade(m, H); cachos(m, H, { borda: linha(35, 28, 20), vol: .15, n: 150, ate: .95, r: .092, t: .052 }); },
+    'ondulado curto': (m, H) => { const b = linha(38, 7, -22); capa(m, H, { borda: b, vol: .13 }); tufos(m, H, { n: 135, ate: 1.4, dentro: topo(linha(46, 16, -16)), fluxo: doRedemoinho, comp: 38, r: .135, sobe: .1, base: .1, onda: .085, solto: .5 }); },
+    'cachinhos curtos': (m, H) => { degrade(m, H); cachos(m, H, { borda: linha(35, 28, 20), vol: .15, n: 125, ate: .95, r: .085, t: .07 }); },
     raspado: (m, H) => degrade(m, H, { alto: 89, forca: .82, nitido: 3.2, tudo: 1, ini: .02 }),
     'raspado com risca': (m, H) => degrade(m, H, { alto: 89, forca: .82, nitido: 3.2, tudo: 1, ini: .02, risca: 1 }),
-    topete: (m, H) => { degrade(m, H); capa(m, H, { borda: linha(38, 30, 22), vol: .12 }); const A = 1 + .65 * H.cres; for (let i = 0; i < 17; i++) { const u = i / 16, a = mix(-52, 52, u), s = acaso(i), k = cos(a * G * 1.2), ps = [H.C.D(dir(a, 35), .02), H.C.D(dir(a * .96, 45), .2 * k * A + .07), H.C.D(dir(a * .9, 62), (.42 * k * A + .08) * H.vol), H.C.D(V.norm([sin(a * G) * .62, 1, -.12]), (.4 * k * A + .07) * H.vol), H.C.D(V.norm([sin(a * G) * .62, .85, -.62]), .2 * k + .08), H.C.D(V.norm([sin(a * G) * .6, .6, -.95]), .05)]; m.tubo(ps, t => .125 * (.55 + .5 * sin(min(1, t * 1.4) * PI * .8)) * (.9 + s * .2), (t, w, p) => H.tinta(t, p, i), { mat: 'p', nu: 8, nv: 18, ach: .62, fora: q => H.C.N(...q) }); } },
+    topete: (m, H) => { degrade(m, H); capa(m, H, { borda: linha(38, 30, 22), vol: .12 }); const A = 1 + .65 * H.cres; for (let i = 0; i < 17; i++) { const u = i / 16, a = mix(-52, 52, u), s = acaso(i), k = cos(a * G * 1.2), ps = [H.C.D(dir(a, 35), .02), H.C.D(dir(a * .96, 45), .2 * k * A + .07), H.C.D(dir(a * .9, 62), (.42 * k * A + .08) * H.vol), H.C.D(V.norm([sin(a * G) * .62, 1, -.12]), (.4 * k * A + .07) * H.vol), H.C.D(V.norm([sin(a * G) * .62, .85, -.62]), .2 * k + .08), H.C.D(V.norm([sin(a * G) * .6, .6, -.95]), .05)]; mecha(m, H, ps, t => .14 * (.55 + .5 * sin(min(1, t * 1.4) * PI * .8)) * (.9 + s * .3), i, { nv: 18, ach: .6 }); } },
     'bagunçado': (m, H) => { capa(m, H, { borda: linha(38, 4, -24), vol: .14 }); tufos(m, H, { n: 165, ate: 1.42, dentro: topo(linha(36, 10, -20)), fluxo: (d, a, e, i) => V.soma(doRedemoinho(d), [acaso(i) - .5, acaso(i + 40) * .5, acaso(i + 80) - .5], 1.5), comp: 32, r: .115, sobe: .24, base: .08, pe: 1, solto: 1, ponta: .95 }); },
     mullet: (m, H) => { longo(m, H, { de: 116, y: -1.42, n: 15, vol: .1, onda: .035, abre: .04, preso: 1 }); capa(m, H, { borda: linha(37, 12, -18), vol: .12 }); tufos(m, H, { n: 165, ate: 1.25, dentro: topo(linha(43, 18, -8)), fluxo: doRedemoinho, comp: 27, r: .11, sobe: .15, base: .08, solto: .6 }); },
     'crespo curto': (m, H) => { degrade(m, H); crespo(m, H, { borda: linha(37, 26, 16), vol: .12, r: .072, n: 420 }); },
@@ -115,8 +143,8 @@
     'liso longo': (m, H) => { longo(m, H, { de: 50, y: -2.05, n: 29, parte: -.25, abre: .03 }); franja(m, H, { de: -30, ate: 62, parte: -.25, n: 9, varre: 8, fim: a => 36 - (a + 30) * .52 }); franja(m, H, { de: -64, ate: -34, parte: -.25, n: 4, fim: a => 6 + (a + 64) * .9 }); },
     'liso longo repartido': (m, H) => { longo(m, H, { de: 46, y: -2.05, n: 29, abre: .03 }); for (const s of [-1, 1]) franja(m, H, { de: s * 14, ate: s * 64, n: 6, fim: a => 44 - abs(a) * .62 }); },
     'ondulado longo': (m, H) => { longo(m, H, { de: 50, y: -2.0, n: 27, parte: -.25, onda: .075, vol: .16, abre: .06, r: .145 }); franja(m, H, { de: -30, ate: 62, parte: -.25, n: 9, varre: 8, vol: .13, fim: a => 36 - (a + 30) * .52 }); franja(m, H, { de: -64, ate: -34, parte: -.25, n: 4, vol: .13, fim: a => 6 + (a + 64) * .9 }); },
-    'cacheado longo': (m, H) => { longo(m, H, { de: 52, y: -1.9, n: 26, vol: .2, cacho: { v: 7, a: .085 }, r: .072, abre: .08 }); capa(m, H, { borda: linha(36, 8, -10), vol: .15 }); tufos(m, H, { n: 120, ate: 1.1, dentro: topo(linha(52, 28, 12)), fluxo: doRedemoinho, comp: 40, r: .085, onda: .13, sobe: .12, base: .13 }); },
-    cacheado: (m, H) => { longo(m, H, { de: 54, y: -.95, n: 22, vol: .22, cacho: { v: 4, a: .1 }, r: .078, abre: .1 }); cachos(m, H, { borda: linha(32, 10, -14), vol: .22, n: 170, ate: 1.25, r: .115, t: .058 }); },
+    'cacheado longo': (m, H) => { longo(m, H, { de: 52, y: -1.9, vol: .2, cacho: { v: 6, a: .07 }, n: 21, r: .108, abre: .08 }); capa(m, H, { borda: linha(36, 8, -10), vol: .15 }); tufos(m, H, { n: 90, ate: 1.1, dentro: topo(linha(52, 28, 12)), fluxo: doRedemoinho, comp: 40, r: .115, onda: .11, sobe: .12, base: .13 }); },
+    cacheado: (m, H) => { longo(m, H, { de: 54, y: -.95, n: 19, vol: .22, cacho: { v: 3.6, a: .08 }, r: .11, abre: .1 }); cachos(m, H, { borda: linha(32, 10, -14), vol: .22, n: 120, ate: 1.25, r: .115, t: .092 }); },
     'black power': (m, H) => crespo(m, H, { borda: linha(36, -4, -28), vol: (a, e) => .5 + .14 * sin(max(0, e) * G), r: .1, n: 560 }),
     'black com faixa': (m, H) => { crespo(m, H, { borda: linha(46, 12, -24), vol: (a, e) => .5 * suave(0, 30, e - linha(46, 12, -24)(a)) + .06, r: .1, n: 540 }); const c = cor('corAcessorio', H.l); m.sup((u, w) => H.C.D(dir(u * 360, linha(42, 10, -26)(u * 360) + (w - .5) * 15), .07 * sqrt(max(0, 1 - pow(abs(w * 2 - 1), 4))) + .005), 50, 8, c); m.em({ y: 1.0, z: 1.02, rx: 20, s: 1.25 }, () => { for (const s of [-1, 1]) m.bola(s * .15, .05, 0, .16, .1, .07, c, 'f', { gz: s * 25 }); m.bola(0, .03, .03, .07, .07, .07, c); }); },
     'dreads longos': (m, H) => { capa(m, H, { borda: linha(37, 6, -20), vol: .1 }); const o = { y: -1.65, vol: .14, solta: 2 }; let k = 0; for (const [n, d0, s, y] of [[23, 56, .15, -1.7], [17, 66, .23, -1.45]]) for (let i = 0; i < n; i++) { const az = mix(d0, 360 - d0, i / (n - 1)), q = { ...o, y: y - acaso(k) * .25, abre: .06 + acaso(k + 5) * .06 }, ps = []; for (let j = 0; j <= 9; j++) ps.push(fio(H, q, az, j / 9, s * H.vol)); dread(m, H, ps, .078, k++); } for (let i = 0; i < 7; i++) { const az = mix(-52, 52, i / 6), ps = []; for (let j = 0; j <= 6; j++) ps.push(H.C.D(V.norm(giraAte([0, 1, .1], dir(az * 1.25, 28 - abs(az) * .55 + acaso(i) * 6), j / 6)), .17 * H.vol)); dread(m, H, ps, .078, k++); } },
@@ -126,10 +154,10 @@
     careca: () => {},
     moicano: (m, H) => { degrade(m, H, { alto: 60, forca: .7 }); for (let i = 0; i < 15; i++) { const w = mix(34, 206, i / 14), s = acaso(i), al = (.42 + .2 * sin(i / 14 * PI)) * H.vol * (1 + .6 * H.cres); for (const x of [-.09, .09]) { const d = V.norm([x, sin(w * G), cos(w * G)]), a = H.C.D(d, -.02), n = V.norm([d[0] * .3, d[1], d[2]]), f = [0, -cos(w * G) * -.2, -.12]; m.tubo([a, V.soma(a, n, al * .5), V.soma(V.soma(a, n, al * (.95 + s * .18)), f, .9)], t => .125 * (1 - pow(t, 2.2) * .85), (t, u, p) => H.tinta(t, p, i), { mat: 'p', nu: 8, nv: 9, ach: .8 }); } } },
     'dois coques': (m, H) => { puxado(m, H, [.62, .84, -.1], { dois: 1 }); for (const s of [-1, 1]) coque(m, H, H.C.D(V.norm([s * .62, .84, -.1]), .2), .29, s > 0 ? 0 : 1); },
-    'rabo de cavalo': (m, H) => { puxado(m, H, [0, .62, -.85]); const p = H.C.D(V.norm([0, .62, -.85]), .12); m.em({ x: p[0], y: p[1], z: p[2], rx: -48 }, () => m.anel(0, 0, 0, .13, .055, cor('corAcessorio', H.l), 'b', { gx: 90 })); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = i ? .1 : 0, x = sin(a) * r, y = cos(a) * r, s = acaso(i); m.tubo([V.soma(p, [x * .6, y * .6, .02]), V.soma(p, [x * 1.5, .1 + y, -.3]), V.soma(p, [x * 2, -.35 * H.comp + y, -.5 - s * .08]), V.soma(p, [x * 2.1 + (s - .5) * .1, -1.0 * H.comp, -.42]), V.soma(p, [x * 1.1, (-1.62 - s * .15) * H.comp, -.26])], t => .125 * (.6 + .5 * sin(min(1, t * 1.5) * PI * .7)) * (1 - pow(t, 4) * .8), (t, u, q) => H.tinta(.2 + t * .8, q, i), { mat: 'p', nu: 8, nv: 18 }); } },
-    'marias-chiquinhas': (m, H) => { puxado(m, H, [.93, .2, -.32], { dois: 1 }); franja(m, H, { fim: 20, n: 9, de: -44, ate: 44, vol: .09 }); for (const s of [-1, 1]) { const p = H.C.D(V.norm([s * .93, .2, -.32]), .1); m.bola(p[0], p[1], p[2], .11, .11, .11, cor('corAcessorio', H.l), 'b'); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? .1 : 0, x = sin(a) * r, z = cos(a) * r, k = acaso(i + 3); m.tubo([p, V.soma(p, [s * (.22 + x), .06, z]), V.soma(p, [s * (.36 + x * 1.6), -.45 * H.comp, z * 1.7]), V.soma(p, [s * (.3 + x * 1.6), -1.0 * H.comp, z * 1.6 + .05]), V.soma(p, [s * (.2 + x * .7), (-1.5 - k * .12) * H.comp, z + .1])], t => .125 * (.55 + .55 * sin(min(1, t * 1.6) * PI * .68)) * (1 - pow(t, 4) * .8), (t, u, q) => H.tinta(.2 + t * .8, q, i), { mat: 'p', nu: 8, nv: 16 }); } } },
+    'rabo de cavalo': (m, H) => { puxado(m, H, [0, .62, -.85]); const p = H.C.D(V.norm([0, .62, -.85]), .12); m.em({ x: p[0], y: p[1], z: p[2], rx: -48 }, () => m.anel(0, 0, 0, .13, .055, cor('corAcessorio', H.l), 'b', { gx: 90 })); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = i ? .1 : 0, x = sin(a) * r, y = cos(a) * r, s = acaso(i); mecha(m, H, [V.soma(p, [x * .6, y * .6, .02]), V.soma(p, [x * 1.5, .1 + y, -.3]), V.soma(p, [x * 2, -.35 * H.comp + y, -.5 - s * .08]), V.soma(p, [x * 2.1 + (s - .5) * .1, -1.0 * H.comp, -.42]), V.soma(p, [x * 1.1, (-1.62 - s * .15) * H.comp, -.26])], t => .125 * (.6 + .5 * sin(min(1, t * 1.5) * PI * .7)) * (1 - pow(t, 4) * .8), i, { ach: 1, nv: 18, tinta: (t, q, i) => H.tinta(.2 + t * .8, q, i) }); } },
+    'marias-chiquinhas': (m, H) => { puxado(m, H, [.93, .2, -.32], { dois: 1 }); franja(m, H, { fim: 20, n: 9, de: -44, ate: 44, vol: .09 }); for (const s of [-1, 1]) { const p = H.C.D(V.norm([s * .93, .2, -.32]), .1); m.bola(p[0], p[1], p[2], .11, .11, .11, cor('corAcessorio', H.l), 'b'); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? .1 : 0, x = sin(a) * r, z = cos(a) * r, k = acaso(i + 3); mecha(m, H, [p, V.soma(p, [s * (.22 + x), .06, z]), V.soma(p, [s * (.36 + x * 1.6), -.45 * H.comp, z * 1.7]), V.soma(p, [s * (.3 + x * 1.6), -1.0 * H.comp, z * 1.6 + .05]), V.soma(p, [s * (.2 + x * .7), (-1.5 - k * .12) * H.comp, z + .1])], t => .125 * (.55 + .55 * sin(min(1, t * 1.6) * PI * .68)) * (1 - pow(t, 4) * .8), i, { ach: 1, tinta: (t, q, i) => H.tinta(.2 + t * .8, q, i) }); } } },
     'tranças': (m, H) => { puxado(m, H, [.8, -.12, -.5], { dois: 1 }); for (const s of [-1, 1]) { const p = H.C.D(V.norm([s * .8, -.12, -.5]), .06); tranca(m, H, [p, V.soma(p, [s * .16, -.32 * H.comp, .06]), V.soma(p, [s * .2, -.85 * H.comp, .2]), V.soma(p, [s * .14, -1.5 * H.comp, .32])], .17, 0, cor('corAcessorio', H.l)); } },
-    'dois puffs crespos': (m, H) => { puxado(m, H, [.72, .74, -.1], { dois: 1 }); for (const s of [-1, 1]) { const c = H.C.D(V.norm([s * .72, .74, -.1]), .3 * H.vol); m.bola(...c, .36, .36, .36, H.tinta(.3, c, 0), 'p'); espalha(90, 2, (d, i) => { const p = V.soma(c, d, .35), r = .08 + acaso(i) * .035; m.bola(...p, r, r, r, H.tinta(.4 + acaso(i + 2) * .5, p, i % 5), 'p', { nu: 7, nv: 5 }); }); m.anel(...H.C.D(V.norm([s * .72, .74, -.1]), .03), .2, .045, cor('corAcessorio', H.l), 'b', { gx: 62, gy: s * 12 }); } },
+    'dois puffs crespos': (m, H) => { puxado(m, H, [.72, .74, -.1], { dois: 1 }); for (const s of [-1, 1]) { const c = H.C.D(V.norm([s * .72, .74, -.1]), .3 * H.vol); let q = 0; m.sup((u, w) => { const d = dir(u * 360, 90 - w * 180), a = V.soma(c, d, .38); q = fofo(a, .19); return V.soma(a, d, (q - .6) * .08); }, 70, 38, (u, w, p) => tom(H.tinta(.35 + q * .55, p, 0), .62 + .46 * q), { mat: 'p' }); m.anel(...H.C.D(V.norm([s * .72, .74, -.1]), .03), .2, .045, cor('corAcessorio', H.l), 'b', { gx: 62, gy: s * 12 }); } },
     'espetado de anime': (m, H) => { capa(m, H, { borda: linha(38, 2, -26), vol: .13 }); tufos(m, H, { n: 74, ate: 1.4, dentro: topo(linha(40, 8, -18)), fluxo: d => [d[0] * .7, .55, d[2] * .4 - .5], comp: 26, r: .21, sobe: .62, base: .02, pe: 1, solto: .5, ponta: .985, fino: 1.15, ach: .75 }); franja(m, H, { n: 7, de: -50, ate: 50, r: .17, fim: (a, u) => 22 - (Math.round(u * 6) % 2) * 12, vol: .15, bico: .96, solto: 3 }); },
     chamas: (m, H) => { const f0 = H.tinta; const T2 = (t, p, i) => mistura(mistura(f0(t, p, i), '#ffd23f', suave(.35, .75, t) * .75), '#fff6cf', suave(.85, 1, t) * .5); capa(m, H, { borda: linha(38, 4, -24), vol: .14 }); const H2 = { ...H, tinta: T2 }; tufos(m, H2, { n: 82, ate: 1.35, dentro: topo(linha(36, 8, -16)), fluxo: d => [-d[0] * .25, 1, -d[2] * .2 - .12], comp: 30, r: .19, sobe: .6, base: .04, pe: 1, solto: .35, ponta: .985, fino: 1.2, onda: .09 }); }
   };
@@ -171,26 +199,40 @@
   };
 
   // ---------- nariz, orelha, brinco ----------
-  function nariz(m, H, l) {
-    const n = de('nariz', l).n; if (n === 'sem nariz') return;
-    const p = H.C.naFrente(0, -.13 - v('altNariz', l) * .1), s = 1 + .45 * v('tamNariz', l), L = 1 + .45 * v('largNariz', l), c = mistura(H.pele, '#ff5a4a', .06), e = tom(H.pele, .45);
-    const furos = (x, y, z, r) => m.dois(() => m.bola(x, y, z, r, r * .7, r * .5, e, 'f', { nu: 8, nv: 6 }));
-    m.em({ x: p[0], y: p[1], z: p[2], sx: s * L, sy: s, sz: s }, () => ({
-      normal: () => { m.bola(0, 0, .02, .088, .078, .1, c); m.dois(() => m.bola(.07, -.02, .0, .045, .042, .05, c)); }, 'botãozinho': () => m.bola(0, 0, .012, .062, .055, .066, c), redondo: () => m.bola(0, 0, .035, .105, .1, .11, c), fino: () => { m.tubo([[0, .16, -.03], [0, .05, .03], [0, -.03, .055]], t => .035 + t * .02, c); m.dois(() => m.bola(.04, -.035, .02, .03, .03, .035, c)); },
-      largo: () => { m.bola(0, .0, .03, .1, .08, .09, c); m.dois(() => m.bola(.105, -.02, .0, .065, .058, .06, c)); furos(.06, -.055, .06, .024); }, arrebitado: () => { m.bola(0, .02, .05, .075, .068, .085, c, 'f', { gx: -25 }); m.dois(() => m.bola(.055, -.015, .015, .04, .038, .045, c)); furos(.03, -.02, .105, .015); }, pontudo: () => m.tubo([[0, .1, -.04], [0, .02, .05], [0, -.03, .2]], t => .075 * (1 - t * .75), c),
-      'com ossinho': () => { m.tubo([[0, .2, -.05], [0, .11, .045], [0, .0, .05], [0, -.05, .075]], t => .046 + .02 * sin(t * 6) + t * .02, c); m.dois(() => m.bola(.055, -.05, .02, .04, .036, .045, c)); }, batata: () => { m.bola(0, -.01, .055, .13, .115, .12, mistura(c, '#e0483f', .12)); m.dois(() => m.bola(.12, -.03, .02, .06, .055, .06, c)); }, comprido: () => { m.tubo([[0, .16, -.04], [0, .02, .06], [0, -.13, .11]], t => .05 + t * .035, c); m.dois(() => m.bola(.05, -.11, .05, .04, .04, .045, c)); },
-      'só dois furinhos': () => furos(.032, 0, .004, .017), 'de palhaço': () => m.bola(0, 0, .1, .15, .15, .15, '#ee2f36', 'b'), 'de porquinho': () => { m.bola(0, 0, .03, .15, .115, .09, '#ff9db5', 'f', { ex: .7 }); m.dois(() => m.bola(.05, 0, .115, .026, .042, .012, '#c4506e')); }, 'de gatinho': () => { m.em({ z: .03, y: -.01 }, () => m.placa(F.suave([[-.07, .045], [0, .05], [.07, .045], [0, -.05]]), .05, '#ff8fae', 'b')); },
-      'com piercing': () => { m.bola(0, 0, .02, .088, .078, .1, c); m.dois(() => m.bola(.07, -.02, .0, .045, .042, .05, c)); m.anel(.075, -.045, .045, .036, .009, '#e9edf5', 'm', { gy: 60 }); }
-    })[n]());
+  /* o nariz nasce do rosto: a lista diz onde ficam a ponta, as abas e a ponte, e a cabeça é esticada até lá sem emenda.
+     [x, y, z, largura, altura, fundo]; x diferente de zero vale para os dois lados. ponte = [altura, grossura, quanto sai] */
+  const NAR = {
+    normal: { p: [[0, 0, .035, .08, .07, .09], [.066, -.022, .0, .045, .04, .055]], ponte: [.2, .042, .012] }, 'botãozinho': { p: [[0, 0, .03, .062, .056, .07]] }, redondo: { p: [[0, 0, .05, .105, .098, .11]] }, fino: { p: [[0, -.01, .05, .05, .055, .085], [.045, -.03, .01, .03, .03, .045]], ponte: [.24, .034, .03] },
+    largo: { p: [[0, 0, .035, .1, .075, .09], [.108, -.022, -.005, .062, .055, .065]], ponte: [.17, .055, .0], furos: [.06, -.06, .05, .022] }, arrebitado: { p: [[0, .02, .07, .066, .058, .08], [.052, -.012, .015, .038, .036, .05]], ponte: [.17, .036, .0], furos: [.028, -.03, .1, .014] },
+    pontudo: { p: [[0, -.01, .08, .05, .05, .15], [.05, -.02, .0, .035, .033, .04]], ponte: [.18, .034, .02] }, 'com ossinho': { p: [[0, -.02, .05, .062, .058, .085], [.055, -.045, .005, .038, .034, .045], [0, .1, .035, .04, .06, .05]], ponte: [.24, .042, .025] }, batata: { p: [[0, -.01, .06, .122, .108, .12], [.115, -.03, .01, .058, .053, .065]], ponte: [.16, .055, .0] },
+    comprido: { p: [[0, -.09, .07, .062, .062, .09], [.052, -.1, .03, .038, .037, .05], [0, .0, .035, .045, .1, .06]], ponte: [.24, .042, .03] }, 'com piercing': { p: [[0, 0, .035, .08, .07, .09], [.066, -.022, .0, .045, .04, .055]], ponte: [.2, .042, .012] }
+  };
+  const centroNariz = (C, l) => C.naFrente(0, -.13 - v('altNariz', l) * .1), escNariz = l => { const s = 1 + .45 * v('tamNariz', l); return [s * (1 + .45 * v('largNariz', l)), s, s]; };
+  // devolve quanto o ponto p do rosto (na direção d) precisa sair para formar o nariz e o relevo da face
+  B.relevo = (C, l) => {
+    const N = NAR[de('nariz', l).n], c = centroNariz(C, l), e = escNariz(l), F = [], dx = (.365 + v('distOlhos', l) * .1) * min(1.1, C.W), yo = -(.02 + v('altOlhos', l) * .13), yb = -.4 - (C.queixo || 0) * .35 - v('altBoca', l) * .1, g = (x, y, a, b) => exp(-((x / a) ** 2) - (y / b) ** 2);
+    if (N) { for (const [x, y, z, a, b, k] of N.p) for (const s of x ? [-1, 1] : [1]) F.push(B.D.bola(c[0] + s * x * e[0], c[1] + y * e[1], c[2] + z * e[2], a * e[0], b * e[1], k * e[2])); if (N.ponte) { const [h, r, o] = N.ponte, q = C.naFrente(0, c[1] + h * e[1]); F.push(B.D.tubo([[0, c[1] + h * e[1], q[2] - r * .75], [0, c[1] + h * .5 * e[1], (q[2] + c[2]) / 2 + o * e[2] - r * .2], [0, c[1], c[2] + .03 * e[2]]], r * e[0], { n: 4 })); } }
+    const alc = .3 * max(...e), K = .055;
+    return p => {
+      const x = abs(p[0]), y = p[1]; let t = -.03 * g(x - dx, y - yo - .02, .2, .15) + .022 * g(x - dx * 1.35, y - yo + .27, .2, .15) + .02 * g(x, y - yb - .02, .24, .13) - .012 * g(x, y - yb + .13, .16, .045) + .012 * g(x - dx, y - yo - .26, .24, .06); if (p[2] < .1) t *= suave(0, .1, p[2]);
+      if (!F.length || x > alc || y > c[1] + .4 * e[1] || y < c[1] - .25 * e[1]) return t;
+      const d = V.norm(p), f = q => { const X = p[0] + d[0] * q, Y = p[1] + d[1] * q, Z = p[2] + d[2] * q; let m = 1e9; for (const w of F) { const a = w(X, Y, Z), k = max(.02 - abs(m - a), 0) / .02; m = min(m, a) - k * k * .005; } const h = q - t, k = max(K - abs(h - m), 0) / K; return min(h, m) - k * k * K * .25; };
+      let a = t - .01, q = .32 * e[2]; while (q > a && f(q) > 0) q -= .02; if (q <= a) return t; let lo = q, hi = q + .02; for (let i = 0; i < 5; i++) { const z = (lo + hi) / 2; if (f(z) > 0) hi = z; else lo = z; } return lo;
+    };
+  };
+  function nariz(m, H, l) {   // só o que não é do rosto: narinas, piercing e os narizes de brincadeira
+    const n = de('nariz', l).n; if (n === 'sem nariz') return; const N = NAR[n], p = centroNariz(H.C, l), [sx, sy, sz] = escNariz(l), e = tom(H.pele, .45), furos = (x, y, z, r) => m.dois(() => m.bola(x, y, z, r, r * .7, r * .5, e, 'f', { nu: 10, nv: 7 }));
+    m.em({ x: p[0], y: p[1], z: p[2], sx, sy, sz }, () => { if (N) { if (N.furos) furos(...N.furos); if (n === 'com piercing') m.anel(.075, -.045, .055, .036, .009, '#e9edf5', 'm', { gy: 60 }); return; }
+      ({ 'só dois furinhos': () => furos(.032, 0, .004, .017), 'de palhaço': () => m.bola(0, 0, .1, .15, .15, .15, '#ee2f36', 'b'), 'de porquinho': () => { m.bola(0, 0, .03, .15, .115, .09, '#ff9db5', 'f', { ex: .7 }); m.dois(() => m.bola(.05, 0, .115, .026, .042, .012, '#c4506e')); }, 'de gatinho': () => { m.em({ z: .03, y: -.01 }, () => m.placa(F.suave([[-.07, .045], [0, .05], [.07, .045], [0, -.05]]), .05, '#ff8fae', 'b')); } })[n]();
+    });
   }
   function orelha(m, H, l) {
-    const n = de('orelha', l).n, s = (1 + .45 * v('tamOrelha', l)) * (n === 'pequena' ? .72 : 1), p = H.C.D(dir(92, -4), -.03), c = mistura(H.pele, '#ff5a4a', .06), e = mistura(tom(H.pele, .72), '#c8424a', .18), X = m.orelhaX = { x: p[0] + .06 * s, y: p[1] - .2 * s, z: p[2] + .02, s };
-    if (n === 'escondida') return;
-    m.dois(() => m.em({ x: p[0], y: p[1], z: p[2], ry: n === 'de abano' ? -50 : -20, rz: n === 'de abano' ? -8 : -6, s }, () => {
-      const alto = { 'de elfo': 1, comprida: 1.42 }[n] || 1.12;
-      if (n === 'de elfo') { m.tubo([[.0, -.12, 0], [.08, .02, -.02], [.2, .22, -.08], [.34, .44, -.14]], t => .13 * (1 - pow(t, 1.4) * .88), c, { ach: .45, fora: () => [.3, 0, 1], nu: 10 }); m.tubo([[.04, -.08, .05], [.1, .05, .035], [.19, .2, -.02]], t => .06 * (1 - t * .7), e, { ach: .4, fora: () => [.3, 0, 1] }); return; }
-      m.sup((u, w) => { const a = u * 2 * PI, b = w * PI, r = sin(b); return [.05 + .125 * r * sin(a) * .95, .17 * alto * cos(b) + (alto > 1.3 ? -.03 : 0), .058 * r * cos(a) + .03 * cos(b)]; }, 16, 12, c); m.anel(.062, .015, .018, .092, .026, c, 'f', { sy: alto * 1.25, n: 18, nr: 6 }); m.bola(.06, .0, .042, .062, .1 * alto, .02, e);
-    }));
+    const n = de('orelha', l).n, s = (1 + .45 * v('tamOrelha', l)) * (n === 'pequena' ? .72 : 1), p = H.C.D(dir(92, -4), -.03), c = mistura(H.pele, '#ff5a4a', .04), e = mistura(tom(H.pele, .72), '#c8424a', .18), X = m.orelhaX = { x: p[0] + .06 * s, y: p[1] - .2 * s, z: p[2] + .02, s };
+    if (n === 'escondida') return; const alto = { 'de elfo': 1, comprida: 1.35 }[n] || 1.1, D = B.D, elfo = n === 'de elfo', y = alto - 1;
+    // concha: a borda dá a volta, por dentro é funda, embaixo tem o lóbulo
+    const borda = elfo ? [[-.02, .1, .05], [.1, .2, .02], [.33, .43, -.12], [.19, .16, -.07], [.06, -.1, -.04]] : [[-.01, .04, .075], [.05, .15 + y * .16, .06], [.12, .16 + y * .2, -.0], [.13, .03, -.045], [.075, -.12 - y * .1, -.01]];
+    const formas = [{ d: D.tubo(borda, t => .034 + .01 * sin(t * PI), { n: 9 }) }, { d: D.bola(.045, elfo ? .04 : .02, -.015, .075, elfo ? .16 : .15 * alto, .05) }, { d: D.bola(.055, -.135 - y * .12, .02, .045, .05, .035) }, { d: D.tubo([[.0, .02, .03], [.055, .01, .05], [.075, -.06, .035]], .024, { n: 3 }), une: .03 }], fundo = elfo ? D.tubo([[.07, .02, .04], [.17, .2, -.0]], .04, { n: 2 }) : D.bola(.082, .035, .035, .042, .075 * alto, .042);
+    m.dois(() => m.em({ x: p[0], y: p[1], z: p[2], ry: n === 'de abano' ? -44 : -16, rz: n === 'de abano' ? -8 : -6, s }, () => m.argila(formas, { passo: .021, une: .04, caixa: [[-.1, -.25 - y * .14, -.2], [elfo ? .42 : .22, elfo ? .52 : .26 + y * .3, .17]], corta: (x, y, z, d) => { const f = -fundo(x, y, z), k = max(.025 - abs(d - f), 0) / .025; return max(d, f) + k * k * .0063; }, cor: q => mistura(c, e, suave(.02, -.012, fundo(q[0], q[1], q[2]) - .004)) })));
   }
   const BRI = {
     pontinho: (m, c) => m.bola(0, 0, .02, .034, .034, .034, c, 'm'), argola: (m, c) => m.anel(0, -.08, 0, .075, .016, c, 'm', { gy: 65 }), 'argola grande': (m, c) => m.anel(0, -.15, 0, .15, .02, c, 'm', { gy: 65 }), gota: (m, c) => { m.bola(0, 0, .02, .02, .02, .02, '#f4d27a', 'm'); m.torno([[0, 0], [.02, -.04], [.055, -.12], [.045, -.17], [0, -.19]], c, { mat: 'b', nu: 10 }); },

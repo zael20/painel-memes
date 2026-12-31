@@ -47,7 +47,7 @@
     }
     return g;
   }
-  const textura = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; return t; };
+  const textura = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = T.RepeatWrapping; return t; };
   // o que precisa ser refeito quando um campo muda: rosto pintado, corpo, assento ou cabeça
   const SO_CARA = new Set('olhos,corOlhos,tamOlhos,abreOlhos,giroOlhos,cilios,sombra,sobrancelha,corSobr,tamSobr,grossSobr,distSobr,altSobr,giroSobr,marcas,pintura'.split(',')), SO_CORPO = new Set('peso,corRoupa,corRoupa2,estampa,roupa,baixo,corBaixo,calcado,corCalcado,costas,corCostas,pescoco,corPescoco,mao,corMao'.split(',')), SO_BANCO = new Set(['assento', 'corAssento', 'corAssento2']), GERAL = new Set(['pele', 'bicho', 'corBicho', 'lugarBicho']);
   const limpaGrupo = g => g && g.traverse(x => { if (x.geometry) { x.geometry.dispose(); if (x.material.map) x.material.dispose(); } });
@@ -64,16 +64,19 @@
     cabeca() {
       if (this.cab) return this.cab;
       const l = this.l, m = new Malha(), C = this.C = B.cabeca(l, de('forma', l)), H = { l, C, pele: rgb(cor('pele', l)) }, K = 1 / 2.3, pt = (u, w, a, b) => C.P(mix(a, b, u), mix(PI / 2 - .004, -PI / 2 + .004, w));
-      m.sup((u, w) => pt(u, w, -PI / 2, PI / 2), 40, 36, '#ffffff', { mat: 'cara', uv: (u, w, p) => [p[0] * K + .5, p[1] * K + .5] }); m.sup((u, w) => pt(u, w, PI / 2, PI * 1.5), 30, 30, H.pele);
+      const rel = B.relevo(C, l), aperta = x => x < .5 ? .5 - .5 * Math.pow(1 - 2 * x, .72) : .5 + .5 * Math.pow(2 * x - 1, .72), sai = p => { const t = rel(p), k = t / Math.hypot(...p); return p.map(x => x + x * k); };   // mais pontos no meio, onde fica o nariz
+      m.sup((u, w) => sai(pt(aperta(u), w, -PI / 2, PI / 2)), 88, 96, '#ffffff', { mat: 'cara', uv: (u, w, p) => [p[0] * K + .5, p[1] * K + .5] }); m.sup((u, w) => pt(u, w, PI / 2, PI * 1.5), 44, 40, H.pele);
       const tampa = B.tampaDe(l, H); if (tampa !== 'tudo') B.orelha(m, H, l); B.nariz(m, H, l); B.cabelo(m, H, l, tampa); if (tampa !== 'tudo') B.brinco(m, H, l);
       B.chapeu(m, H, l); B.oculos(m, H, l); B.boca3d(m, H, l); if (de('bicho', l).n !== 'nenhum' && !l.lugarBicho) B.bichoNaCabeca(m, H, l);
       return this.cab = paraGrupo(m, { cara: this.cara('normal') });
     }
     cara(n) { if (!this.caras[n]) this.caras[n] = textura(B.rosto(this.l, { fechado: n === 'fechado', fala: n === 'fala' }, this.C || B.cabeca(this.l, de('forma', this.l)))); return this.caras[n]; }
-    corpo(nome) {
-      if (this.poses[nome]) return this.poses[nome];
-      const m = new Malha(), l = this.l, r = B.corpo(m, l, nome); B.costas(m, r, l); B.pescoco(m, r, l); B.mao(m, r, l, nome); if (de('bicho', l).n !== 'nenhum' && l.lugarBicho) B.bichoNoOmbro(m, r, l);
-      this.tRoupa = this.tRoupa || textura(B.telaRoupa(l)); return this.poses[nome] = paraGrupo(m, { r: this.tRoupa });
+    corpo(nome) { for (const _ of this.passosCorpo(nome)); return this.poses[nome]; }
+    *passosCorpo(nome) {   // monta o corpo aos poucos
+      if (this.poses[nome]) return;
+      const m = new Malha(); m.adiar = []; const l = this.l, r = B.corpo(m, l, nome); B.costas(m, r, l); B.pescoco(m, r, l); B.mao(m, r, l, nome); if (de('bicho', l).n !== 'nenhum' && l.lugarBicho) B.bichoNoOmbro(m, r, l);
+      for (const g of m.adiar) { yield; yield* g; } yield;
+      this.tRoupa = this.tRoupa || textura(B.telaRoupa(l)); this.poses[nome] = paraGrupo(m, { r: this.tRoupa });
     }
     banco() { if (!this.bc) { const m = new Malha(); B.assento(m, this.l); this.bc = paraGrupo(m, {}); } return this.bc; }
     /* o: pose (pe, sentado, aceno, pulo), cara (normal, fechado, fala), banco (mostra o assento), so ('cabeca', 'corpo' ou 'banco'), giro, ny (cabeça virada) */
@@ -83,7 +86,7 @@
       const p = new T.Group();
       if (o.so !== 'corpo') { const c = this.cabeca(); c.traverse(x => { if (x.name === 'cara') x.material.map = this.cara(o.cara || 'normal'); }); c.scale.setScalar(this.sc); c.position.y = CAB_Y * this.alt + (this.sc - 1) * .85; c.rotation.set(o.nx || 0, o.ny || 0, o.nz || 0); p.add(c); }
       if (o.so !== 'cabeca') { const c = this.corpo(pose); c.scale.set(1, this.alt, 1); p.add(c); }
-      const A = B.lugarAssento(this.l), a = o.giro || 0; if (sent) p.position.set(sin(a) * A[1], A[0], cos(a) * A[1]); else p.position.y = o.y == null ? 1.3 * this.alt : o.y; p.rotation.y = a; g.add(p); return g;
+      const A = B.lugarAssento(this.l), a = o.giro || 0; if (sent) p.position.set(sin(a) * A[1], A[0], cos(a) * A[1]); else p.position.y = 1.3 * this.alt + (o.y || 0); p.rotation.y = a; g.add(p); return g;
     }
     solta() { limpaGrupo(this.cab); limpaGrupo(this.bc); for (const g of Object.values(this.poses)) limpaGrupo(g); for (const t of [...Object.values(this.caras), this.tRoupa]) t && t.dispose(); this.poses = {}; this.caras = {}; this.cab = this.bc = this.tRoupa = null; }
   }
@@ -115,10 +118,11 @@
   const U = 43, EL = 11, QUADRO = { x: 2.35, baixo: .75, alto: 6.1 }, FRENTE = 1.5;   // FRENTE = quanto ele anda para a frente quando levanta
   const VISTAS = {
     costas: d => ({ pose: 'sentado', banco: 1, giro: PI + d.vira, giroBanco: PI, ny: d.olha }), banco: () => ({ so: 'banco', giro: PI }),
-    frente: () => ({ pose: 'pe' }), fala: () => ({ pose: 'pe', cara: 'fala' }), fechado: () => ({ pose: 'pe', cara: 'fechado' }), aceno: () => ({ pose: 'aceno' }), acenoFala: () => ({ pose: 'aceno', cara: 'fala' }),
-    giro1: d => ({ pose: 'pulo', giro: d.lado * PI * .75 }), giro2: d => ({ pose: 'pulo', giro: d.lado * PI * .5 }), giro3: d => ({ pose: 'pulo', giro: d.lado * PI * .25 })
+    frente: () => ({ pose: 'pe' }), fala: () => ({ pose: 'pe', cara: 'fala' }), fechado: () => ({ pose: 'pe', cara: 'fechado' }), aceno: () => ({ pose: 'aceno' }), aceno2: () => ({ pose: 'aceno2', nz: -.05 }), gesto: () => ({ pose: 'gesto', nz: .05 }), gestoFala: () => ({ pose: 'gesto', cara: 'fala', nz: .05 }), pousa: () => ({ pose: 'pousa', y: -.24, nx: .1 }), acenoFala: () => ({ pose: 'aceno', cara: 'fala' }),
+    // no giro a cabeça vai na frente do corpo
+    ...Object.fromEntries([.86, .66, .46, .27, .1].map((a, i) => ['giro' + (i + 1), d => ({ pose: 'pulo', giro: d.lado * PI * a, ny: -d.lado * min(.5, a * 1.1) })]))
   };
-  const ORDEM = ['costas', 'banco', 'giro1', 'giro2', 'giro3', 'frente', 'fala', 'fechado', 'aceno', 'acenoFala'];
+  const ORDEM = ['costas', 'banco', 'giro1', 'giro2', 'giro3', 'giro4', 'giro5', 'pousa', 'frente', 'fala', 'fechado', 'gesto', 'gestoFala', 'aceno', 'aceno2', 'acenoFala'];   // reserva.webp tem uma coluna por nome
   let fila = [], ritmo = { n: 10, ms: 0 }, atual = null; const bancos = new Map();
   const pxDe = escala => max(12, Math.ceil(escala * U * 1.5 / 4) * 4);   // nitidez das imagens: pixels por unidade
   function guardaFoto(px, im) { const c = B.tela(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); c.px = px; return c; }
@@ -132,9 +136,10 @@
       if (!atual) {
         fila.sort((a, b) => a.peso - b.peso); const j = fila.shift(); if (!j) return false; if (j.b.morto) continue;
         const k = j.vista === 'banco' && [j.b.look.assento, j.b.look.corAssento, j.b.look.corAssento2, j.px].join(); if (k && bancos.has(k)) { j.b.fotos.banco = bancos.get(k); continue; }
-        const t0 = performance.now(); j.k = k; j.b.modelo = j.b.modelo || new Modelo(j.b.look); j.g = j.b.modelo.grupo(VISTAS[j.vista](j.b.jeito)); j.q = quadroDe(j.px); j.i = 0; j.N = ritmo.n; j.t = 0; atual = j; preparar(j.q); if (performance.now() - t0 > ms) return true;   // montar já gastou a vez
+        const t0 = performance.now(); j.k = k; j.b.modelo = j.b.modelo || new Modelo(j.b.look); const o = VISTAS[j.vista](j.b.jeito); j.monta = o.so ? null : j.b.modelo.passosCorpo(o.pose || 'pe'); j.i = 0; j.t = 0; atual = j; if (performance.now() - t0 > ms) return true;   // montar já gastou a vez
       }
-      const j = atual, t1 = performance.now(); passada(j.g, j.q, fora(j.i, j.N), j.N); j.i++;
+      const j = atual, t1 = performance.now(); if (j.monta) { if (j.monta.next().done) j.monta = null; continue; }
+      if (!j.g) { j.g = j.b.modelo.grupo(VISTAS[j.vista](j.b.jeito)); j.q = quadroDe(j.px); j.N = ritmo.n; preparar(j.q); continue; } passada(j.g, j.q, fora(j.i, j.N), j.N); j.i++;
       if (j.i >= j.N) {
         const im = guardaFoto(j.px, revelar(j.N)); j.b.fotos[j.vista] = im; if (j.k) { if (bancos.size > 60) bancos.clear(); bancos.set(j.k, im); } atual = null; j.t += performance.now() - t1;
         ritmo.ms = ritmo.ms ? ritmo.ms * .7 + j.t / j.N * .3 : j.t / j.N; ritmo.n = B.lento || ritmo.ms > 25 ? 4 : ritmo.ms > 12 ? 6 : 12;   // computador fraco: menos passadas por foto
@@ -153,11 +158,11 @@
     prepara(escala, urgente) {
       if (this.reserva != null) return; const px = pxDe(escala);
       if (this.px !== px) { this.px = px; fila = fila.filter(f => f.b !== this); ORDEM.forEach((vista, i) => fila.push({ b: this, vista, px, peso: (i < 2 ? 0 : 100) + i })); }
-      if (urgente) for (const f of fila) if (f.b === this && f.peso >= 20) f.peso = 10 + f.peso % 10;
+      if (urgente) for (const f of fila) if (f.b === this && f.peso >= 20) f.peso = 10 + f.peso % 100;
     }
     foto(v) { return this.reserva != null ? RES.fotos[this.reserva] && RES.fotos[this.reserva][v] : this.fotos[v]; }
     get pronto() { return !!(this.foto('costas') && this.foto('banco')); }
-    get prontoFrente() { return !!(this.foto('giro1') && this.foto('giro2') && this.foto('giro3') && this.foto('frente') && this.foto('fala') && this.foto('fechado')); }
+    get prontoFrente() { return ORDEM.slice(2, 11).every(v => this.foto(v)); }
     // altura do desenho, do chão até a ponta de cima, em pixels na escala 1
     topo(vista) {
       const f = this.foto(vista); if (!f) return 0; if (f.topo) return f.topo; const w = f.width, h = f.height, d = f.getContext('2d').getImageData(0, 0, w, h).data; let y = 0; while (y < h && !linhaCheia(d, y, w)) y++;
@@ -176,7 +181,7 @@
   // evita dois bonecos iguais enquanto houver um da reserva sem uso
   const vagoRes = i => { const u = RES.uso, m = min(...u); while (u[i] > m) i = (i + 1) % RES.n; u[i]++; return i; };
   function pedeReserva() {
-    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp';
+    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp?v=7';
   }
 
   // sombreado redondo, usado nos objetos arremessados

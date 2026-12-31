@@ -44,14 +44,14 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="vendor/three-avatar.min.js?v=6"></script>
-<script src="avatar-base.js?v=6"></script>
-<script src="avatar-opcoes.js?v=6"></script>
-<script src="avatar-rosto.js?v=6"></script>
-<script src="avatar-cabelo.js?v=6"></script>
-<script src="avatar-roupa.js?v=6"></script>
-<script src="avatar-coisas.js?v=6"></script>
-<script src="avatar.js?v=6"></script>
+<script src="vendor/three-avatar.min.js?v=7"></script>
+<script src="avatar-base.js?v=7"></script>
+<script src="avatar-opcoes.js?v=7"></script>
+<script src="avatar-rosto.js?v=7"></script>
+<script src="avatar-cabelo.js?v=7"></script>
+<script src="avatar-roupa.js?v=7"></script>
+<script src="avatar-coisas.js?v=7"></script>
+<script src="avatar.js?v=7"></script>
 <script>
 'use strict';
 const Q = new URLSearchParams(location.search);
@@ -207,28 +207,44 @@ function desenharObjeto(tipo, r) {
   else if (tipo === 'tomate') { g.fillStyle = esfera('#e23b2e', 0, 0, r); elip(0, 0, r, r * .9); g.fillStyle = '#2f9e4f'; for (let i = 0; i < 5; i++) elip(Math.cos(i * 1.257) * r * .3, -r * .75 + Math.sin(i * 1.257) * r * .14, r * .26, r * .1, i * 1.257); }
   else { g.fillStyle = '#ff8fc0'; for (let i = 0; i < 6; i++) elip(Math.cos(i * 1.047) * r * .62, Math.sin(i * 1.047) * r * .62, r * .44, r * .34, i * 1.047); g.fillStyle = '#ffd34d'; elip(0, 0, r * .36, r * .36); }
 }
-/* Sentado de costas. Quando fala: pula da almofada girando, fica em pé de frente, e depois volta a sentar.
+/* Sentado de costas. Quando fala: se encolhe, pula da almofada girando, cai com os joelhos dobrados e fica em pé de frente; depois volta a sentar.
    p.pe vai de 0 (sentado) a 1 (em pé); no meio do caminho aparecem as fotos do giro */
-const VIRA = 620;
+const VIRA = 780, GIROS = 5, limite = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), macio = (a, b, x) => { x = limite((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mola2 = (t, dur, forca, voltas = 2) => t < 0 || t > dur ? 0 : Math.sin(t / dur * Math.PI * voltas) * forca * (1 - t / dur) ** 2;   // balança e para
+// a boca abre e fecha em tempos diferentes, com pausas, como quem fala de verdade
+const bocaAberta = (t, f) => Math.sin(t / 62 + f) + Math.sin(t / 101 + f * 2) * .8 + Math.sin(t / 420 + f) * .5 > .15;
+function troca(g, p, vista, dy, dz) {   // muda de uma pose de pé para outra misturando as duas por um instante
+  if (p.vista !== vista) { p.antes = p.vista; p.vista = vista; p.trocou = agora; }
+  const k = (agora - p.trocou) / 90, pose = v => v.replace('Fala', '').replace(/^(fala|fechado)$/, 'frente');
+  if (k < 1 && p.antes && pose(p.antes) !== pose(vista)) { p.boneco.desenha(g, p.antes, dy, dz); g.globalAlpha = limite(k); p.boneco.desenha(g, vista, dy, dz); g.globalAlpha = 1; } else p.boneco.desenha(g, vista, dy, dz);
+}
 function desenharPessoa(p) {
   const s = LUGARES[p.lugar].s; if (p.novo) { p.novo.prepara(s); if (p.novo.pronto && (p.pe === 0 || p.novo.prontoFrente)) { if (p.boneco === p.novo) p.entrou = agora; else p.boneco.solta(); p.boneco = p.novo; p.novo = null; } }   // o desenho novo só entra quando está pronto
   const b = p.boneco; b.prepara(s, agora < p.frenteAte); if (!b.pronto) return;
   const quer = agora < p.frenteAte && b.prontoFrente ? 1 : 0, dt = Math.min(60, agora - (p.visto || agora)) / VIRA; p.visto = agora;
-  if (p.pe !== quer) { p.pe = Math.max(0, Math.min(1, p.pe + (quer ? dt : -dt))); if (p.pe === 1) p.chegou = agora; }
-  const a = pos(p), chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1, v = p.pe;
+  if (p.pe !== quer) { p.pe = Math.max(0, Math.min(1, p.pe + (quer ? dt : -dt))); if (p.pe === 1) p.chegou = agora; if (p.pe === 0) p.sentou = agora; }
+  const a = pos(p), chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1, v = p.pe, sobe = quer === 1;
   const tg = (agora - p.golpeEm) / 450, bravo = tg >= 0 && tg < 1, treme = bravo ? Math.sin(tg * 25) * 9 * (1 - tg) : 0;
-  const tb = (agora - p.bracoEm) / 420, joga = tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0, resp = Math.sin(agora / 620 + p.fase);
+  const tb = (agora - p.bracoEm) / 420, joga = tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0, resp = Math.sin(agora / 620 + p.fase), balanco = Math.sin(agora / 1450 + p.fase * 1.7), tp = (agora - p.puloEm) / 550, noAr = tp >= 0 && tp < 1 ? Math.cos(tp * Math.PI * 2) * -.05 : mola2(agora - p.puloEm - 550, 320, .07);
+  const chao = A.FRENTE * .19 * A.U, SAI = .2, CAI = .86;   // SAI: até aqui se encolhe; depois de CAI já tocou no chão
   g.save(); g.translate(a.x + treme * a.s, a.y - joga * 10 * a.s); g.scale(a.s * mola, a.s * mola);
-  if (v < .1) {   // sentado (e o impulso antes de pular)
-    const amassa = 1 - v * .9 + resp * .005; g.rotate(resp * .006 + joga * .05); g.scale(2 - amassa, amassa); b.desenha(g, 'costas');
-  } else if (v < 1) {
-    const t = (v - .1) / .9, arco = Math.sin(t * Math.PI) * .95, vista = t < .3 ? 'giro1' : t < .62 ? 'giro2' : t < .9 ? 'giro3' : 'frente', dz = -b.hip[1] + (A.FRENTE + b.hip[1]) * t, dy = arco + (1 - t) * (b.hip[0] + .25 - 1.3 * b.alt);
-    if (t < .34) { b.desenha(g, vista, dy, dz); b.desenha(g, 'banco'); } else { b.desenha(g, 'banco'); b.desenha(g, vista, dy, dz); }
+  if (v < SAI) {   // sentado: respira e balança de leve; antes de pular afunda na almofada; ao voltar, ela amortece
+    const baque = v ? 0 : mola2(agora - (p.sentou || -1e9), 520, .1), e = 1 - (sobe ? .1 * macio(0, SAI * .75, v) - .06 * macio(SAI * .75, SAI, v) : .05 * macio(0, SAI, v)) - baque + resp * .006 - noAr;
+    g.rotate(balanco * .012 + joga * .05); g.scale(2 - e, e); b.desenha(g, 'costas');
+  } else if (v < CAI) {   // no ar, girando
+    const t = (v - SAI) / (CAI - SAI), alto = 4 * t * (1 - t), k = macio(0, 1, t) * .6 + t * .4, vista = 'giro' + Math.min(GIROS, 1 + Math.floor(k * GIROS)), dz = -b.hip[1] + (A.FRENTE + b.hip[1]) * t, dy = alto * 1.02 + (1 - t) * (b.hip[0] + .25 - 1.3 * b.alt), estica = Math.abs(1 - 2 * t) * .075 - .02;
+    const boneco = () => { const y = (dy - dz * .19) * A.U; g.save(); g.translate(0, -y); g.rotate(b.jeito.lado * Math.sin(t * Math.PI) * .07 * (sobe ? 1 : -1)); g.scale(1 - estica * .7, 1 + estica); g.translate(0, y); b.desenha(g, vista, dy, dz); g.restore(); }, almofada = () => { const e = sobe ? mola2(t * 480, 480, -.13) : -.0; g.save(); g.scale(1 + e * .6, 1 - e); b.desenha(g, 'banco'); g.restore(); };
+    if (t < .34) { boneco(); almofada(); } else { almofada(); boneco(); }
   } else {
-    const t = agora - p.chegou, fala = p.balao && agora - p.balao.em < 3200 && Math.sin(agora / 75) > 0, pisca = bravo || (agora + p.fase * 7) % 3600 < 130, acena = t < 1500 && p.acena && b.foto('aceno') && b.foto('acenoFala');
-    const cai = t < 180 ? Math.sin(t / 180 * Math.PI) * .07 : 0; b.desenha(g, 'banco');   // amortece quando chega no chão
-    g.translate(0, A.FRENTE * .19 * A.U); g.rotate(joga * .06 + (acena ? Math.sin(t / 95) * .035 : resp * .006)); g.scale(1 + cai, 1 - cai + resp * .006); g.translate(0, -A.FRENTE * .19 * A.U);
-    b.desenha(g, acena ? fala ? 'acenoFala' : 'aceno' : pisca ? 'fechado' : fala ? 'fala' : 'frente', 0, A.FRENTE);
+    const t = v < 1 ? 0 : agora - p.chegou, f = p.balao ? agora - p.balao.em : 1e9, fala = v === 1 && f < Math.min(4200, 900 + 55 * (p.balao ? p.balao.texto.length : 0)) && bocaAberta(f, p.fase), pisca = bravo || (agora + p.fase * 7) % 3600 < 130 || (agora + p.fase * 7) % 9700 < 110;
+    const acena = t < 1700 && p.acena && b.foto('aceno') && b.foto('acenoFala'), gesto = !acena && f < 4200 && b.foto('gesto') && b.foto('gestoFala') && Math.sin(f / 520 + p.fase) > .1;
+    b.desenha(g, 'banco'); g.translate(0, chao);
+    if (v < 1) { const k = (v - CAI) / (1 - CAI); g.scale(1 + .05 * Math.sin(k * Math.PI), 1 - .07 * Math.sin(k * Math.PI)); g.translate(0, -chao); b.desenha(g, 'pousa', 0, A.FRENTE); p.vista = 'pousa'; p.trocou = -1e9; }   // joelhos dobrados
+    else {
+      const e = mola2(t, 460, -.075, 2.5) + noAr + resp * .007 + (fala ? .008 : 0), animado = f < 4200 ? Math.sin(f / 260) * .022 : 0;
+      g.rotate(joga * .06 + balanco * .014 + animado); g.scale(1 - e * .8, 1 + e); g.translate(0, -chao);
+      troca(g, p, acena ? Math.floor(t / 170) % 2 ? 'aceno2' : fala ? 'acenoFala' : 'aceno' : gesto ? fala ? 'gestoFala' : 'gesto' : fala ? 'fala' : pisca ? 'fechado' : 'frente', 0, A.FRENTE);
+    }
   }
   p.manchas.forEach(m => desenharMancha(m, 7000));
   g.restore();
