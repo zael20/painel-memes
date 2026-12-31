@@ -254,9 +254,12 @@ Depois, no painel, use **"Sou o dono e é a primeira vez"** de novo.
 | `overlay.html` | Vai no OBS (Fonte de Navegador 1920x1080). Mostra os alertas, toca os sons e cuida da fila. |
 | `plateia.html` | 🪑 Plateia do chat: quem fala no chat vira um boneco na parte de baixo da live. O overlay abre sozinho; liga na aba **Plateia** do painel. |
 | `avatar.html` | Página do `!avatar`: o público monta o boneco, digita o nick da Twitch e salva. O dono escolhe no painel quem pode usar (ninguém, só nicks de teste ou todo mundo). |
-| `avatar.js` | Monta o boneco (usado pela página e pela plateia). |
-| `avatar-desenhos.js` | Listas de opções do boneco. Para criar uma opção nova, coloque no **fim** da lista: a posição fica gravada nos bonecos salvos. |
-| `avatar-pecas.js` | Peças de base: [Avataaars](https://avataaars.com/), de Pablo Stanley (uso pessoal e comercial livre), via [DiceBear](https://www.dicebear.com/) (código MIT). |
+| `avatar-opcoes.js` | Listas de opções do boneco 3D. Para criar uma opção nova, coloque no **fim** da lista: a posição fica gravada nos bonecos salvos. |
+| `avatar-base.js`, `avatar-rosto.js`, `avatar-cabelo.js`, `avatar-roupa.js`, `avatar-coisas.js` | O desenho em 3D de cada opção. |
+| `avatar.js` | Junta tudo, ilumina e tira as fotos do boneco que a página e a plateia usam. |
+| `avatar-foto.js` | "Usar minha foto": lê o rosto no próprio aparelho (a foto não é enviada) e monta um boneco parecido. |
+| `avatar-reserva.webp` | Bonecos prontos, para computador sem placa de vídeo. |
+| `vendor/three-avatar.min.js` | [three.js](https://threejs.org/) (licença MIT), só com o que o boneco usa. |
 | `cardapio.html` | Página pública com os alertas e os preços em bits. |
 | `config.js` | Endereço do **seu** Supabase + chave pública. |
 | `setup.sql` | Cria tudo no banco (rode uma vez). No fim tem como desinstalar. |

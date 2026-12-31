@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monte o seu boneco da plateia</title>
-<meta name="description" content="Crie o seu boneco: rosto, cabelo, roupa, bichinho e banquinho. Ele aparece na plateia da live quando você fala no chat.">
+<meta name="description" content="Crie o seu boneco 3D: rosto, cabelo, roupa, bichinho e almofada. Ele aparece na plateia da live quando você fala no chat.">
 <!-- Página do !avatar. Sem login: a pessoa digita o nick da Twitch e o boneco fica guardado no banco (patch24).
      Quem salva primeiro fica dono do nick; outro aparelho só troca depois de confirmar no chat da Twitch. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,13 +22,19 @@
 
   .topo { position:sticky; top:0; z-index:5; background:var(--fundo); }
   .palco { position:relative; height:39vh; min-height:230px; max-height:430px; overflow:hidden; background:radial-gradient(ellipse 62% 74% at 50% 46%,#6a4bc4 0,#3c2a7e 52%,#22174a 100%); border-bottom:5px solid #8b5cf6; }
-  .palco::after { content:""; position:absolute; left:18%; right:18%; bottom:-26px; height:60px; border-radius:50%; background:#0004; }
-  #boneco { position:absolute; inset:0; z-index:1; } #boneco svg { width:100%; height:100%; display:block; }
+  #boneco { position:absolute; inset:0; z-index:1; width:100%; height:100%; display:block; cursor:grab; touch-action:pan-y; } #boneco:active { cursor:grabbing; } #boneco:focus-visible { outline-offset:-5px; }
+  .dica { position:absolute; right:10px; bottom:12px; z-index:2; margin:0; padding:5px 12px; border-radius:16px; background:#0f0a24b3; color:var(--sub); font-size:14px; white-space:nowrap; pointer-events:none; transition:opacity .4s; } .dica.fim { opacity:0; }
+  .minhafoto { position:absolute; right:10px; bottom:12px; z-index:2; width:84px; height:84px; padding:0; border:3px solid #ffffff; border-radius:16px; overflow:hidden; background:var(--caixa); } .minhafoto img { width:100%; height:100%; object-fit:cover; display:block; } .minhafoto[hidden] { display:none; }
   .titulo { position:absolute; left:14px; top:12px; z-index:2; max-width:46%; } .titulo p { display:none; margin:4px 0 0; font-size:15px; line-height:1.3; color:var(--sub); }
   .acoes { position:absolute; right:10px; top:10px; z-index:2; display:grid; gap:8px; }
   .acoes button { min-height:44px; padding:0 14px; border:0; border-radius:22px; background:#0f0a24b3; font-size:15px; font-weight:500; }
   .acoes button:disabled { opacity:.4; }
   .prontos { position:absolute; left:10px; bottom:12px; z-index:2; display:grid; gap:6px; }
+  #comfoto { background:var(--txt); }
+  dialog { width:min(440px,calc(100vw - 28px)); padding:20px; border:0; border-radius:22px; background:var(--caixa); color:var(--txt); } dialog::backdrop { background:#0b0718cc; }
+  dialog h2 { margin:0 0 6px; font-size:21px; font-weight:600; } dialog p { margin:0 0 14px; color:var(--sub); font-size:16px; }
+  .quadro { position:relative; aspect-ratio:1; margin:0 0 14px; border-radius:18px; overflow:hidden; background:var(--fundo); } .quadro[hidden] { display:none; } .quadro video, .quadro img { width:100%; height:100%; object-fit:cover; display:block; } .quadro video { transform:scaleX(-1); } .quadro [hidden] { display:none; }
+  .botoes { display:grid; gap:8px; } .botoes button { min-height:50px; border:0; border-radius:14px; background:var(--caixa2); font-weight:500; } .botoes .forte { background:var(--ouro); color:var(--tinta); font-weight:600; } .botoes button[hidden] { display:none; }
   .prontos button { min-height:40px; padding:0 14px; border:0; border-radius:20px; background:var(--ouro); color:var(--tinta); font-size:15px; font-weight:600; }
 
   .abas { display:flex; gap:6px; overflow-x:auto; padding:10px 12px; scrollbar-width:none; background:var(--fundo); } .abas::-webkit-scrollbar { display:none; }
@@ -39,7 +45,7 @@
   .grupo { margin:16px 0 26px; } .grupo > h2 { font-size:18px; font-weight:600; margin:0 0 10px; }
   .ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:8px; }
   .ops button { position:relative; aspect-ratio:1; padding:0; border:3px solid transparent; border-radius:16px; background:var(--caixa); overflow:hidden; }
-  .ops button svg { width:100%; height:100%; display:block; pointer-events:none; }
+  .ops button canvas { width:100%; height:100%; display:block; pointer-events:none; }
   .ops button[aria-pressed=true] { border-color:var(--ouro); background:var(--caixa2); }
   .cores { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr)); gap:6px; }
   .cores button { height:44px; border:3px solid transparent; border-radius:14px; background:var(--c); padding:0; box-shadow:inset 0 0 0 1px #ffffff2e; }
@@ -70,7 +76,7 @@
     .app { display:grid; grid-template-columns:minmax(380px,44%) 1fr; gap:0 26px; padding:20px 20px var(--barra); }
     .topo { display:contents; } .palco { position:sticky; top:20px; grid-area:1/1/4/2; height:calc(100vh - var(--barra) - 44px); max-height:none; border-radius:22px; border-bottom-width:8px; }
     .abas { position:sticky; top:0; z-index:4; grid-area:1/2; flex-wrap:wrap; padding:20px 0 12px; margin-top:-20px; } .lado { grid-area:2/2; } .painel { padding:0; } .ops { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); }
-    h1 { font-size:26px; } .titulo { left:22px; top:18px; } .prontos { left:20px; bottom:20px; } .acoes { right:18px; top:18px; }
+    h1 { font-size:26px; } .titulo { left:22px; top:18px; } .prontos { left:20px; bottom:20px; } .dica { right:auto; left:50%; bottom:20px; transform:translateX(-50%); } .minhafoto { right:18px; bottom:20px; width:128px; height:128px; } .acoes { right:18px; top:18px; }
   }
   @media (max-height:560px) and (max-width:899px) { .topo { position:static; } html { scroll-padding-top:0; } }
 </style>
@@ -79,16 +85,18 @@
 <div class="app">
   <div class="topo">
     <div class="palco">
-      <div id="boneco" role="img" aria-label="Seu boneco"></div>
-      <div class="titulo"><h1>Monte o seu boneco</h1><p>Ele senta na plateia da live quando você fala no chat.</p></div>
+      <canvas id="boneco" role="img" tabindex="0" aria-label="Seu boneco em 3D. As setas giram."></canvas>
+      <div class="titulo"><h1>Monte o seu boneco</h1><p>Ele senta na plateia da live e levanta quando você fala no chat.</p></div>
       <div class="acoes"><button type="button" id="virar">Ver de costas</button><button type="button" id="zoom">Ver inteiro</button><button type="button" id="desfazer" disabled>Desfazer</button></div>
-      <div class="prontos"><button type="button" data-pronto="ela">Feminino</button><button type="button" data-pronto="ele">Masculino</button><button type="button" data-pronto="doido">Maluco</button></div>
+      <div class="prontos"><button type="button" id="comfoto">Usar minha foto</button><button type="button" data-pronto="ela">Feminino</button><button type="button" data-pronto="ele">Masculino</button><button type="button" data-pronto="doido">Maluco</button></div>
+      <p class="dica" id="dica">Arraste para girar</p>
+      <button type="button" class="minhafoto" id="minhafoto" title="Tirar a foto da tela" aria-label="Tirar a foto da tela" hidden><img alt="Sua foto, para comparar"></button>
     </div>
     <div class="abas" role="tablist" aria-label="O que editar" id="abas"></div>
   </div>
   <div class="lado">
     <div class="painel" id="painel" role="tabpanel"></div>
-    <footer>Rosto, cabelos e roupas de base: <a href="https://avataaars.com/" target="_blank" rel="noopener">Avataaars</a>, de Pablo Stanley, via <a href="https://www.dicebear.com/styles/avataaars/" target="_blank" rel="noopener">DiceBear</a>.</footer>
+    <footer>Bonecos em 3D feitos com <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a>. Leitura da foto com <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker" target="_blank" rel="noopener">MediaPipe</a>, no seu aparelho.</footer>
   </div>
 </div>
 <div class="salvar"><form id="form" autocomplete="off">
@@ -96,41 +104,54 @@
   <input id="nick" name="nick" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="o mesmo do chat"><button id="ok">Salvar</button>
   <p id="aviso" role="status" aria-live="polite">Depois é só falar no chat que ele aparece.</p>
 </form></div>
+<dialog id="fotos" aria-labelledby="fotosT">
+  <h2 id="fotosT">Boneco pela sua foto</h2>
+  <p id="fotosP"></p>
+  <div class="quadro" id="fotosQ" hidden><video id="fotosV" playsinline muted hidden></video><img id="fotosI" alt="Foto escolhida" hidden></div>
+  <div class="botoes"><button type="button" class="forte" id="fotosTira" hidden>Tirar foto</button><button type="button" class="forte" id="fotosCam">Abrir a câmera</button><button type="button" id="fotosArq">Escolher uma foto</button><button type="button" id="fotosSair">Voltar</button></div>
+  <input type="file" accept="image/*" id="fotosF" hidden>
+</dialog>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="avatar-pecas.js?v=3"></script>
-<script src="avatar-desenhos.js?v=3"></script>
-<script src="avatar.js?v=3"></script>
+<script src="vendor/three-avatar.min.js?v=4"></script>
+<script src="avatar-base.js?v=4"></script>
+<script src="avatar-opcoes.js?v=4"></script>
+<script src="avatar-rosto.js?v=4"></script>
+<script src="avatar-cabelo.js?v=4"></script>
+<script src="avatar-roupa.js?v=4"></script>
+<script src="avatar-coisas.js?v=4"></script>
+<script src="avatar.js?v=4"></script>
 <script>
 'use strict';
-const A = window.AVATAR, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
+const A = window.AVATAR, B = window.AV3, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
 const guarda = { ler: k => { try { return localStorage.getItem(k); } catch { return null; } }, por: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
 // ---------- o que aparece em cada aba ----------
 // [campo, título] = lista ou cores; [campo, título, começo, fim] = régua; se = só mostra quando faz sentido
-const ROSTO = { x: 26, y: -46, w: 212, h: 236 }, INTEIRO = { x: -40, y: -70, w: 344, h: 430 }, CARA = { x: 56, y: 60, w: 152, h: 132 }, BUSTO = { x: 14, y: 176, w: 236, h: 180 };
+// quadro da miniatura: y e alto = altura do meio e tamanho do pedaço que aparece (o pé está em 0, o meio da cabeça em 3,4); az = de que lado olha
+const ROSTO = { so: 'cabeca', y: 3.38, alto: 2.75 }, CARA = { so: 'cabeca', y: 3.26, alto: 1.75 }, OLHO = { so: 'cabeca', y: 3.36, alto: 1.5 }, CABELO = i => ({ so: 'cabeca', az: 22, el: 12, ...(O.cabelo[i].longo ? { y: 2.95, alto: 3.6 } : { y: 3.55, alto: 2.95 }) }), MECHA = () => CABELO(look.cabelo), INTEIRO = { y: 2.6, alto: 5.7 }, BUSTO = { y: 1.62, alto: 2.35 };
 const tem = c => l => l[c] > 0;
 const ABAS = [
   { n:'Corpo', v:'corpo', g:[['pele','Cor da pele'], ['altura','Altura','baixo','alto'], ['peso','Corpo','magro','cheinho'], ['cabeca','Tamanho da cabeça','pequena','cabeção']] },
-  { n:'Rosto', v:'rosto', g:[['forma','Formato do rosto', ROSTO], ['larguraRosto','Largura','fino','largo'], ['testa','Testa','curta','alta'], ['bochecha','Bochecha','magra','cheia'], ['mandibula','Mandíbula','fina','quadrada'], ['queixo','Queixo','curto','comprido'], ['orelha','Orelha', ROSTO], ['tamOrelha','Tamanho da orelha','pequena','grande'], ['marcas','Marcas do rosto', CARA], ['pintura','Pintura', CARA]] },
-  { n:'Olhos', v:'rosto', g:[['olhos','Tipo de olho', CARA], ['corOlhos','Cor dos olhos'], ['tamOlhos','Tamanho','pequeno','grande'], ['abreOlhos','Abertura','fechado','aberto'], ['distOlhos','Distância','juntos','separados'], ['altOlhos','Posição','acima','abaixo'], ['giroOlhos','Inclinação','caído','puxado'], ['cilios','Cílios', CARA], ['sombra','Sombra']] },
-  { n:'Sobrancelha', v:'rosto', g:[['sobrancelha','Tipo de sobrancelha', CARA], ['corSobr','Cor'], ['grossSobr','Grossura','fina','grossa'], ['tamSobr','Tamanho','curta','comprida'], ['altSobr','Posição','acima','abaixo'], ['distSobr','Distância','juntas','separadas'], ['giroSobr','Inclinação','triste','brava']] },
-  { n:'Nariz', v:'rosto', g:[['nariz','Tipo de nariz', CARA], ['tamNariz','Tamanho','pequeno','grande'], ['largNariz','Largura','fino','largo'], ['altNariz','Posição','acima','abaixo']] },
-  { n:'Boca', v:'rosto', g:[['boca','Tipo de boca', CARA], ['corBoca','Cor dos lábios', null, l => O.boca[l.boca].labio], ['tamBoca','Tamanho','pequena','grande'], ['largBoca','Largura','estreita','larga'], ['altBoca','Posição','acima','abaixo']] },
-  { n:'Cabelo', v:'rosto', g:[['cabelo','Cabelo', { x: 2, y: -42, w: 260, h: 260 }], ['corCabelo','Cor do cabelo'], ['mecha','Segunda cor', { x: 2, y: -42, w: 260, h: 260 }], ['corMecha','Cor da mecha', null, l => l.mecha > 0 && l.mecha < 5], ['volume','Volume','baixo','cheio']] },
-  { n:'Barba', v:'rosto', g:[['barba','Barba e bigode', { x: 40, y: 56, w: 184, h: 176 }], ['corBarba','Cor da barba', null, tem('barba')]] },
+  { n:'Rosto', v:'rosto', g:[['forma','Formato do rosto', ROSTO], ['larguraRosto','Largura','fino','largo'], ['testa','Testa','curta','alta'], ['bochecha','Bochecha','magra','cheia'], ['mandibula','Mandíbula','fina','quadrada'], ['queixo','Queixo','curto','comprido'], ['orelha','Orelha', { so: 'cabeca', y: 3.3, alto: 2, az: 48 }], ['tamOrelha','Tamanho da orelha','pequena','grande'], ['marcas','Marcas do rosto', CARA], ['pintura','Pintura', CARA]] },
+  { n:'Olhos', v:'rosto', g:[['olhos','Tipo de olho', OLHO], ['corOlhos','Cor dos olhos'], ['tamOlhos','Tamanho','pequeno','grande'], ['abreOlhos','Abertura','fechado','aberto'], ['distOlhos','Distância','juntos','separados'], ['altOlhos','Posição','acima','abaixo'], ['giroOlhos','Inclinação','caído','puxado'], ['cilios','Cílios', OLHO], ['sombra','Sombra']] },
+  { n:'Sobrancelha', v:'rosto', g:[['sobrancelha','Tipo de sobrancelha', OLHO], ['corSobr','Cor'], ['grossSobr','Grossura','fina','grossa'], ['tamSobr','Tamanho','curta','comprida'], ['altSobr','Posição','acima','abaixo'], ['distSobr','Distância','juntas','separadas'], ['giroSobr','Inclinação','triste','brava']] },
+  { n:'Nariz', v:'rosto', g:[['nariz','Tipo de nariz', { so: 'cabeca', y: 3.2, alto: 1.4, az: 24 }], ['tamNariz','Tamanho','pequeno','grande'], ['largNariz','Largura','fino','largo'], ['altNariz','Posição','acima','abaixo']] },
+  { n:'Boca', v:'rosto', g:[['boca','Tipo de boca', { so: 'cabeca', y: 3.02, alto: 1.35 }], ['corBoca','Cor dos lábios', null, l => O.boca[l.boca].labio], ['tamBoca','Tamanho','pequena','grande'], ['largBoca','Largura','estreita','larga'], ['altBoca','Posição','acima','abaixo']] },
+  { n:'Cabelo', v:'rosto', g:[['cabelo','Cabelo', CABELO], ['corCabelo','Cor do cabelo'], ['mecha','Segunda cor', MECHA], ['corMecha','Cor da mecha', null, l => l.mecha > 0 && l.mecha < 5], ['volume','Volume','baixo','cheio']] },
+  { n:'Barba', v:'rosto', g:[['barba','Barba e bigode', { so: 'cabeca', y: 2.98, alto: 2.2, az: 14 }], ['corBarba','Cor da barba', null, tem('barba')]] },
   { n:'Roupa', v:'corpo', g:[['roupa','Roupa', BUSTO], ['corRoupa','Cor da roupa'], ['corRoupa2','Cor dos detalhes e da estampa'], ['estampa','Estampa', BUSTO, l => !O.roupa[l.roupa].semEstampa]] },
-  { n:'Calça e pés', v:'corpo', g:[['baixo','Parte de baixo', { x: 14, y: 236, w: 236, h: 122 }, l => !O.roupa[l.roupa].vestido], ['corBaixo','Cor', null, l => !O.roupa[l.roupa].vestido], ['calcado','Calçado', { x: 54, y: 262, w: 156, h: 96 }, l => !O.baixo[l.baixo].semPe], ['corCalcado','Cor do calçado', null, l => !O.baixo[l.baixo].semPe]] },
-  { n:'Cabeça', v:'rosto', g:[['acessorio','Na cabeça', { x: 6, y: -66, w: 252, h: 270 }], ['corAcessorio','Cor', null, tem('acessorio')]] },
-  { n:'Óculos e brinco', v:'rosto', g:[['oculos','Óculos', CARA], ['corOculos','Cor dos óculos', null, tem('oculos')], ['tamOculos','Tamanho dos óculos','pequeno','grande', tem('oculos')], ['altOculos','Posição dos óculos','acima','abaixo', tem('oculos')], ['brinco','Brinco', { x: 36, y: 86, w: 110, h: 96 }], ['corBrinco','Cor do brinco', null, tem('brinco')]] },
-  { n:'Enfeites', v:'corpo', g:[['mao','Na mão', { x: 126, y: 96, w: 200, h: 262 }], ['corMao','Cor', null, tem('mao')], ['costas','Nas costas', { x: -44, y: 100, w: 352, h: 256 }], ['corCostas','Cor', null, tem('costas')], ['pescoco','No pescoço', { x: 62, y: 160, w: 140, h: 116 }], ['corPescoco','Cor', null, tem('pescoco')]] },
-  { n:'Bichinho', v:'corpo', g:[['bicho','Bichinho', { x: 34, y: -86, w: 196, h: 196 }], ['corBicho','Cor', null, tem('bicho')], ['lugarBicho','Onde ele fica', INTEIRO, tem('bicho')]] },
-  { n:'Banquinho', v:'corpo', g:[['assento','Banquinho', { x: -34, y: 96, w: 332, h: 262 }], ['corAssento','Cor'], ['corAssento2','Cor dos detalhes']] }
+  { n:'Calça e pés', v:'corpo', g:[['baixo','Parte de baixo', { y: .62, alto: 1.75, az: 12 }, l => !O.roupa[l.roupa].vestido], ['corBaixo','Cor', null, l => !O.roupa[l.roupa].vestido], ['calcado','Calçado', { y: .3, alto: 1.15, az: 28, el: 16 }, l => !O.baixo[l.baixo].semPe], ['corCalcado','Cor do calçado', null, l => !O.baixo[l.baixo].semPe]] },
+  { n:'Cabeça', v:'rosto', g:[['acessorio','Na cabeça', { so: 'cabeca', y: 3.72, alto: 3.5, az: 20, el: 12 }], ['corAcessorio','Cor', null, tem('acessorio')]] },
+  { n:'Óculos e brinco', v:'rosto', g:[['oculos','Óculos', { so: 'cabeca', y: 3.34, alto: 1.9, az: 16 }], ['corOculos','Cor dos óculos', null, tem('oculos')], ['tamOculos','Tamanho dos óculos','pequeno','grande', tem('oculos')], ['altOculos','Posição dos óculos','acima','abaixo', tem('oculos')], ['brinco','Brinco', { so: 'cabeca', y: 2.98, alto: 1.35, az: 52 }], ['corBrinco','Cor do brinco', null, tem('brinco')]] },
+  { n:'Enfeites', v:'corpo', g:[['mao','Na mão', { y: 1.9, x: .5, alto: 3.5, az: 8 }], ['corMao','Cor', null, tem('mao')], ['costas','Nas costas', { y: 2, alto: 4, az: 152 }], ['corCostas','Cor', null, tem('costas')], ['pescoco','No pescoço', { y: 2.05, alto: 1.5 }], ['corPescoco','Cor', null, tem('pescoco')]] },
+  { n:'Bichinho', v:'corpo', g:[['bicho','Bichinho', { so: 'cabeca', y: 4.35, alto: 2.9, az: 18 }], ['corBicho','Cor', null, tem('bicho')], ['lugarBicho','Onde ele fica', INTEIRO, tem('bicho')]] },
+  { n:'Almofada', v:'sentado', g:[['assento','Onde ele senta', { so: 'banco', y: .85, alto: 2.9, az: 28, el: 16 }], ['corAssento','Cor'], ['corAssento2','Cor dos detalhes']] }
 ];
 const COR_DE = { acessorio: 'corAcessorio', bicho: 'corBicho', costas: 'corCostas', mao: 'corMao', assento: 'corAssento' };   // opções que já vêm com uma cor boa
 
 // ---------- estado ----------
-let look = A.ler(guarda.ler('avatar_look')) || A.sortear(), aba = 0, atras = false, inteiro = null, historia = [];
+let look = A.ler(guarda.ler('avatar_look')) || A.sortear(), aba = 0, inteiro = null, historia = [];
 function mudar(novo, junta) {   // junta: arrastar a régua conta como uma mudança só
   if (!junta) { historia.push(A.codigo(look)); if (historia.length > 60) historia.shift(); }
   look = novo; guarda.por('avatar_look', A.codigo(look)); pintar(); avisar('');
@@ -144,37 +165,90 @@ function escolher(campo, i) {
   mudar(n);
 }
 
-// ---------- desenho ----------
+// ---------- o boneco na tela ----------
+// Mexendo: imagem rápida. Parou: vai somando passadas de luz até ficar caprichado. Depois é a vez das miniaturas.
+const tela = $('boneco'), gt = tela.getContext('2d'), tem3d = A.tem3d(), FINO = B.lento ? 6 : 28;
+const vis = { az: 0, el: 9, y: 2.6, alto: 6 }, alvo = { az: 0, el: 9 }; let M = null, feito = 0, mexeu = true, gira = null, arrasto = null, foto = {}, piscaEm = 0, rapido = 3, noLoop = false;
+const modo = () => inteiro == null ? ABAS[aba].v : inteiro ? ABAS[aba].v === 'sentado' ? 'sentado' : 'corpo' : 'rosto';
+const alturaCab = () => { const alt = 1 + .1 * (look.altura - 10) / 10, sc = 1 + .16 * (look.cabeca - 10) / 10; return (1.3 + B.CAB_Y) * alt + (sc - 1) * .85; };
+const quadroDe = m => { const f = tela.clientWidth / Math.max(1, tela.clientHeight), cabe = (alto, larg) => Math.max(alto, larg / f); return m === 'rosto' ? { y: alturaCab() + .12, alto: cabe(innerWidth < 900 ? 4 : 3.5, 3.5) } : { y: m === 'sentado' ? 2.4 : 2.55, alto: cabe(5.9, 4.3) }; };   // larg = largura mínima que precisa caber
+const opcoesDe = cara => modo() === 'sentado' ? { pose: 'sentado', banco: true, cara } : { pose: 'pe', cara };
+function camera() { const r = tela.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2, 1280 / Math.max(r.width, r.height, 1)) * (B.lento ? .6 : 1), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); const lado = innerWidth < 900 ? -.07 * vis.alto : 0, a = vis.az * Math.PI / 180;   // no celular vai um pouco para a direita, longe dos botões
+  return { w, h, lado, az: vis.az, el: vis.el, x: Math.cos(a) * lado, z: -Math.sin(a) * lado, y: vis.y, alto: vis.alto, meio: 2 }; }
+function mostrar(im, q) {
+  if (tela.width !== q.w || tela.height !== q.h) { tela.width = q.w; tela.height = q.h; }
+  gt.clearRect(0, 0, q.w, q.h); const px = q.h / q.alto, y = q.h / 2 + q.y * Math.cos(q.el * Math.PI / 180) * px;   // sombra no chão
+  gt.save(); gt.translate(q.w / 2 - q.lado * px, y); gt.scale(1, .3); const s = gt.createRadialGradient(0, 0, 0, 0, 0, px * 1.35); s.addColorStop(0, '#0009'); s.addColorStop(.55, '#0005'); s.addColorStop(1, '#0000'); gt.fillStyle = s; gt.fillRect(-px * 1.4, -px * 1.4, px * 2.8, px * 2.8); gt.restore();
+  gt.drawImage(im, 0, 0);
+}
+const copia = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); return c; };
+const acorda = () => { if (!noLoop && tem3d) { noLoop = true; requestAnimationFrame(quadro); } };
+function quadro(t) {
+  noLoop = false; if (document.hidden) return; const fim = performance.now() + 10;
+  if (gira) { const u = Math.min(1, (t - gira.t) / 700), e = 1 - (1 - u) ** 3; vis.az = gira.de + (gira.ate - gira.de) * e; mexeu = true; if (u === 1) { alvo.az = vis.az = gira.fim; gira = null; } }
+  else { const d = alvo.az - vis.az, e = alvo.el - vis.el; if (Math.abs(d) > .2 || Math.abs(e) > .2) { vis.az += d * .35; vis.el += e * .35; mexeu = true; } }
+  const v = quadroDe(modo()); for (const c of ['y', 'alto']) { const d = v[c] - vis[c]; if (Math.abs(d) > .012) { vis[c] += d * .25; mexeu = true; } }
+  M = M ? M.l === look ? M : M.troca(look) : new B.Modelo(look);
+  const q = camera();
+  if (mexeu) { const t0 = performance.now(); mostrar(B.fotografar(M.grupo(opcoesDe('normal')), q, rapido), q); const ms = performance.now() - t0; rapido = B.lento ? 1 : ms > 24 ? 2 : ms < 9 ? 5 : 3; mexeu = false; feito = 0; foto = {}; return acorda(); }
+  // capricha: olho aberto e, depois, olho fechado (para piscar)
+  for (const cara of ['normal', 'fechado']) {
+    if (foto[cara]) continue; if (cara === 'fechado' && (minis.some(m => m.velha && m.perto))) break;
+    if (feito === 0) B.preparar(q); const g = M.grupo(opcoesDe(cara)); do { B.passada(g, q, feito * 11 % FINO, FINO); feito++; } while (feito < FINO && performance.now() < fim);
+    if (cara === 'normal' && (feito >= FINO || feito === 8)) mostrar(B.revelar(feito), q); if (feito >= FINO) { foto[cara] = copia(B.revelar(FINO)); foto.q = q; feito = 0; } return acorda();
+  }
+  if (miniaturas(fim)) return acorda();
+  if (foto.fechado && !arrasto) { const f = t % 3700 < 130 ? 'fechado' : 'normal'; if (f !== foto.agora) { foto.agora = f; mostrar(foto[f], foto.q); } setTimeout(acorda, f === 'fechado' ? 60 : 40); }
+}
+document.addEventListener('visibilitychange', acorda);
+B.aoVoltar = () => { mexeu = true; acorda(); };
+new ResizeObserver(() => { mexeu = true; acorda(); }).observe(tela);
+const rodopio = () => { const f = Math.round(alvo.az / 360) * 360; gira = { t: performance.now(), de: f - 360, ate: f, fim: 0 }; alvo.el = 9; acorda(); };
+const girou = () => { const c = Math.cos(alvo.az * Math.PI / 180) < 0; $('virar').textContent = c ? 'Ver de frente' : 'Ver de costas'; return c; };
+tela.onpointerdown = e => { if (e.button) return; arrasto = { x: e.clientX, y: e.clientY, az: alvo.az, el: alvo.el, toque: e.pointerType !== 'mouse' }; tela.setPointerCapture(e.pointerId); };
+tela.onpointermove = e => { if (!arrasto) return; gira = null; alvo.az = arrasto.az - (e.clientX - arrasto.x) * .55; if (!arrasto.toque) alvo.el = Math.max(-8, Math.min(40, arrasto.el + (e.clientY - arrasto.y) * .25)); if (Math.abs(e.clientX - arrasto.x) > 30) $('dica').classList.add('fim'); girou(); acorda(); };
+tela.onpointerup = tela.onpointercancel = () => { arrasto = null; acorda(); };
+tela.onkeydown = e => { const d = { ArrowRight: -20, ArrowLeft: 20 }[e.key]; if (d) { e.preventDefault(); alvo.az += d; girou(); acorda(); } };
+if (!tem3d) { $('dica').textContent = 'Este navegador está sem 3D. Abra no Chrome ou no Safari atualizado.'; $('dica').style.whiteSpace = 'normal'; }
+
 function pintar() {
-  const corpo = inteiro ?? ABAS[aba].v === 'corpo';
-  $('boneco').innerHTML = A.folha(A.completo(look, { costas: atras }), corpo ? { x: -60, y: -96, w: 384, h: 460 } : { x: -6, y: -58, w: 276, h: 290 }, ' aria-hidden="true"');
-  $('virar').textContent = atras ? 'Ver de frente' : 'Ver de costas'; $('zoom').textContent = corpo ? 'Ver o rosto' : 'Ver inteiro'; $('desfazer').disabled = !historia.length;
+  $('zoom').textContent = modo() === 'rosto' ? 'Ver inteiro' : 'Ver o rosto'; $('desfazer').disabled = !historia.length; girou();
   for (const g of $('painel').querySelectorAll('[data-se]')) g.hidden = !SE[g.dataset.se](look);
   for (const b of $('painel').querySelectorAll('button[data-c]')) b.setAttribute('aria-pressed', look[b.dataset.c] === +b.dataset.i);
   for (const r of $('painel').querySelectorAll('input[type=range]')) if (+r.value !== look[r.name]) r.value = look[r.name];
-  for (const m of minis) m.velha = true; agendar();
+  for (const m of minis) m.velha = true; mudouEm = performance.now(); mexeu = true; acorda();
 }
-// as miniaturas são o próprio boneco da pessoa com aquela opção; só as que estão na tela são desenhadas
-let minis = [], marcado = 0;
-const olheiro = new IntersectionObserver(es => { for (const e of es) e.target.mini.perto = e.isIntersecting; agendar(); }, { rootMargin: '200px' });
-const agendar = () => { if (!marcado) marcado = requestAnimationFrame(() => { marcado = 0; const fim = performance.now() + 12; for (const m of minis) if (m.velha && m.perto) { if (performance.now() > fim) return agendar(); m.velha = false; m.b.innerHTML = mini(m.campo, m.i, m.vista); } }); };
-const SEM = { marcas: ['oculos', 'pintura'], pintura: ['oculos'], olhos: ['oculos'], cilios: ['oculos'], sobrancelha: ['oculos', 'acessorio'], nariz: ['barba'], boca: ['barba'], cabelo: ['acessorio', 'bicho'], mecha: ['acessorio', 'bicho'], acessorio: ['bicho'], orelha: ['acessorio', 'bicho', 'brinco'], forma: ['acessorio', 'bicho'], brinco: [], roupa: ['costas', 'mao', 'pescoco'], estampa: ['costas', 'mao', 'pescoco'], pescoco: ['costas', 'mao'] };
-function mini(campo, i, vista) {   // tira da miniatura o que esconderia a opção
-  const l = { ...look, [campo]: i }, op = O[campo][i];
+// ---------- miniaturas ----------
+// são o próprio boneco da pessoa com aquela opção; só as que estão na tela são desenhadas
+let minis = [], mudouEm = 0, MM = null;
+const olheiro = new IntersectionObserver(es => { for (const e of es) e.target.mini.perto = e.isIntersecting; acorda(); }, { rootMargin: '160px' });
+function miniaturas(fim) {   // devolve true se ainda falta alguma
+  if (performance.now() - mudouEm < 160 && minis.some(m => m.chave)) return minis.some(m => m.velha && m.perto);   // espera a régua parar
+  for (const m of minis) if (m.velha && m.perto) {
+    if (performance.now() > fim) return true; m.velha = false; const l = lookMini(m.campo, m.i), k = A.codigo(l); if (m.chave === k) continue; m.chave = k;
+    if (!m.c) { m.c = document.createElement('canvas'); m.b.append(m.c); } const px = Math.round(Math.min(240, m.b.clientWidth * Math.min(devicePixelRatio || 1, 2)) * (B.lento ? .6 : 1)) || 160, v = typeof m.vista === 'function' ? m.vista(m.i) : m.vista;
+    MM = MM ? MM.troca(l) : new B.Modelo(l); const im = B.fotografar(MM.grupo({ pose: 'pe', so: v.so }), { w: px, h: px, az: v.az || 0, el: v.el == null ? 7 : v.el, x: v.x || 0, y: v.y, alto: v.alto, meio: 2 }, B.lento ? 2 : 8);
+    m.c.width = m.c.height = px; m.c.getContext('2d').drawImage(im, 0, 0);
+  }
+  return false;
+}
+const SEM = { marcas: ['oculos', 'pintura'], pintura: ['oculos'], olhos: ['oculos'], cilios: ['oculos'], sobrancelha: ['oculos', 'acessorio'], nariz: ['barba', 'oculos'], boca: ['barba'], cabelo: ['acessorio', 'bicho'], mecha: ['acessorio', 'bicho'], acessorio: ['bicho'], orelha: ['acessorio', 'bicho', 'brinco'], forma: ['acessorio', 'bicho'], brinco: ['acessorio'], roupa: ['costas', 'mao', 'pescoco'], estampa: ['costas', 'mao', 'pescoco'], pescoco: ['costas', 'mao'], costas: ['mao'], oculos: ['acessorio'] };
+const PRESO = O.cabelo.findIndex(c => c.n === 'coque'), FRANJA = new Set(['chanel com franja', 'liso com franja', 'bagunçado', 'espetado de anime'].map(n => O.cabelo.findIndex(c => c.n === n)));
+function lookMini(campo, i) {   // tira da miniatura o que esconderia a opção
+  const l = { ...look, [campo]: i, altura: 10, cabeca: 10 }, op = O[campo][i];
   for (const c of SEM[campo] || []) l[c] = 0;
   if (campo in COR_DE && op.cor != null && i !== look[campo]) l[COR_DE[campo]] = op.cor;
   if (campo === 'assento' && i !== look.assento) l.corAssento2 = op.det;
-  if (campo === 'orelha' || campo === 'brinco' || campo === 'forma') { l.cabelo = 25; l.barba = campo === 'forma' ? 0 : l.barba; }
-  if (campo === 'pescoco' && O.cabelo[l.cabelo].nuca && O.cabelo[l.cabelo].nuca[0] > 200) l.cabelo = 25;
-  if (['roupa', 'estampa', 'baixo', 'calcado', 'costas', 'pescoco'].includes(campo)) l.barba = O.barba[l.barba].n === 'barbão' ? 1 : l.barba;
-  const costas = campo === 'costas' || campo === 'assento' ? atras : false;
-  return A.folha(campo === 'assento' || vista.y > 90 ? A.completo(l, { costas }) : A.pessoa(l, { costas }), vista, ' aria-hidden="true"');
+  if (['orelha', 'brinco', 'forma'].includes(campo) || (['pescoco', 'costas', 'roupa', 'estampa'].includes(campo) && O.cabelo[l.cabelo].longo) || (campo === 'sobrancelha' && FRANJA.has(l.cabelo))) l.cabelo = PRESO;
+  if (campo === 'forma' || (['roupa', 'estampa', 'pescoco'].includes(campo) && ['barbão', 'viking com trança'].includes(O.barba[l.barba].n))) l.barba = 0;
+  if (campo === 'bicho') l.lugarBicho = 0;
+  return l;
 }
 
 // ---------- montagem da aba ----------
 let SE = {};
 function abrir(n, foco) {
-  aba = n; inteiro = null; SE = {}; olheiro.disconnect(); minis = [];
+  aba = n; inteiro = null; alvo.az = Math.cos(alvo.az * Math.PI / 180) < 0 || Math.abs(alvo.az) > 60 ? 0 : alvo.az; SE = {}; olheiro.disconnect(); minis = [];
   $('abas').replaceChildren(...ABAS.map((a, i) => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.textContent = a.n; b.setAttribute('aria-selected', i === n); b.tabIndex = i === n ? 0 : -1; b.onclick = () => abrir(i, true); return b; }));
   const abaEl = $('abas').children[n], fila = $('abas'); fila.scrollLeft = abaEl.offsetLeft - fila.clientWidth / 2 + abaEl.offsetWidth / 2; if (foco) abaEl.focus({ preventScroll: true });
   const saida = []; let reguas = null;
@@ -202,10 +276,37 @@ function abrir(n, foco) {
 function fecha(sec) { const b = document.createElement('button'); b.type = 'button'; b.className = 'zerar'; b.textContent = 'Voltar os ajustes para o normal'; const cs = [...sec.querySelectorAll('input')].map(i => i.name); b.onclick = () => mudar({ ...look, ...Object.fromEntries(cs.map(c => [c, A.NEUTRO])) }); sec.append(b); }
 $('abas').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); abrir((aba + d + ABAS.length) % ABAS.length, true); } };
 $('abas').addEventListener('click', () => { const y = $('painel').getBoundingClientRect().top - $('abas').getBoundingClientRect().bottom; if (y < 0) scrollBy(0, y); });
-$('virar').onclick = () => { atras = !atras; if (atras) inteiro = true; pintar(); };
-$('zoom').onclick = () => { inteiro = !(inteiro ?? ABAS[aba].v === 'corpo'); pintar(); };
+$('virar').onclick = () => { gira = null; alvo.az = girou() ? 0 : 180; if (alvo.az) inteiro = true; pintar(); };
+$('zoom').onclick = () => { inteiro = modo() === 'rosto'; pintar(); };
 $('desfazer').onclick = () => { const c = historia.pop(); if (c) { look = A.ler(c); guarda.por('avatar_look', c); pintar(); } };
-for (const b of document.querySelectorAll('[data-pronto]')) b.onclick = () => { inteiro = true; mudar(A.sortear(b.dataset.pronto)); };
+for (const b of document.querySelectorAll('[data-pronto]')) b.onclick = () => { inteiro = true; mudar(A.sortear(b.dataset.pronto)); rodopio(); };
+
+// ---------- boneco pela foto ----------
+// tudo acontece neste aparelho: a foto não é enviada nem guardada
+const TXT_FOTO = 'Olhe de frente, com o rosto bem iluminado. A foto não sai do seu aparelho: ela só serve para montar o boneco.'; let fotoMod = null, fluxo = null, fotoVez = 0;
+const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=4', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
+const dizer = t => { $('fotosP').textContent = t; }, mostra = (id, sim) => { $(id).hidden = !sim; };
+function fechaCam() { if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; $('fotosV').srcObject = null; }
+function telaFoto(e) { mostra('fotosQ', e !== 'inicio'); mostra('fotosV', e === 'camera'); mostra('fotosI', e === 'lendo'); mostra('fotosTira', e === 'camera'); mostra('fotosCam', e === 'inicio'); mostra('fotosArq', e !== 'lendo'); }
+$('comfoto').onclick = () => { dizer(TXT_FOTO); telaFoto('inicio'); $('fotos').showModal(); pegaMod().then(m => m.carregar()).catch(() => {}); };
+$('fotos').addEventListener('close', () => { fotoVez++; fechaCam(); $('fotosI').removeAttribute('src'); });
+$('fotosSair').onclick = () => $('fotos').close(); $('fotosArq').onclick = () => $('fotosF').click();
+$('fotosCam').onclick = async () => {
+  const vez = ++fotoVez;
+  try { const f = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); if (vez !== fotoVez) return f.getTracks().forEach(t => t.stop()); fluxo = f; const v = $('fotosV'); v.srcObject = f; telaFoto('camera'); await v.play(); }
+  catch { if (vez === fotoVez) { telaFoto('inicio'); dizer('Não consegui abrir a câmera. Libere a câmera no navegador ou escolha uma foto.'); } }
+};
+$('fotosTira').onclick = () => { const v = $('fotosV'); if (!v.videoWidth) return; const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); fechaCam(); lerFoto(c); };
+$('fotosF').onchange = async () => { const f = $('fotosF').files[0]; $('fotosF').value = ''; if (!f) return; fechaCam(); const u = URL.createObjectURL(f), i = new Image(); i.src = u; try { await i.decode(); await lerFoto(i); } catch { telaFoto('inicio'); dizer('Não consegui abrir essa foto. Tente outra, em JPG ou PNG.'); } URL.revokeObjectURL(u); };
+async function lerFoto(img) {
+  const vez = ++fotoVez, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  $('fotosI').src = c.toDataURL('image/jpeg', .85); telaFoto('lendo'); dizer('Montando o seu boneco. Na primeira vez demora um pouco mais.');
+  await new Promise(r => setTimeout(r, 60));   // deixa a foto aparecer antes do trabalho pesado
+  let m; try { const F = await pegaMod(); m = await F.medir(c); if (vez !== fotoVez) return; if (!m) { telaFoto('inicio'); return dizer('Não achei um rosto nessa foto. Tente uma de frente, com boa luz e só você.'); }
+    const l = F.montar(m, look); $('minhafoto').firstElementChild.src = m.recorte.toDataURL('image/jpeg', .85); mostra('minhafoto', true); $('dica').classList.add('fim'); $('fotos').close(); inteiro = null; abrir(1); mudar(l); rodopio(); avisar('Seu boneco está pronto. Ajuste o que quiser nas abas e salve.', 'bom');
+  } catch (e) { if (vez !== fotoVez) return; console.warn('foto', e); telaFoto('inicio'); dizer('Não consegui ler a foto agora. Confira a internet e tente de novo.'); }
+}
+$('minhafoto').onclick = () => { mostra('minhafoto', false); $('minhafoto').firstElementChild.removeAttribute('src'); };
 
 // ---------- salvar ----------
 // A chave deste aparelho prova que o boneco é da mesma pessoa nas próximas vezes. Ela nunca aparece na tela.

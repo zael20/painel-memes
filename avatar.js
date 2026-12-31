@@ -1,226 +1,185 @@
-/* BONECO DA PLATEIA: junta as opções do avatar-desenhos.js e monta o boneco.
-   Usado pela plateia (plateia.html) e pelo editor (avatar.html), para ficar igual nos dois lugares.
-   Ordem dos scripts: avatar-pecas.js, avatar-desenhos.js, avatar.js.
-
-   Código do boneco: "b" + uma letra/número por campo + 1 de conferência.
-   IMPORTANTE: campo novo só no FIM de CAMPOS, opção nova só no FIM da lista dela. Mudar a ordem troca o boneco de quem já editou. */
+/* BONECO 3D, parte 7: monta o boneco, ilumina e tira as "fotos" que a plateia e o editor usam.
+   Como fica leve: o 3D só trabalha uma vez por boneco. Depois a plateia copia imagens prontas. */
 (function () {
   'use strict';
-  const O = window.AVATAR_OPCOES, P = window.AVATAR_PECAS, { cam, risco, bola, cx, mov, dois, luz, tom, claro, ponta, PRETO, BASE, MANGA, texto } = O.f;
-  const VB = { x: -80, y: -118, w: 424, h: 476 }, MEIO = 132, CHAO = 352, S = .56;   // S = tamanho na plateia
-  const REGUA = 21, NEUTRO = 10;   // réguas vão de 0 a 20; 10 é o normal
+  const B = window.AV3, { T, PI, G, mix, lim, acaso, rgb, de, v, cor, Malha } = B, { sin, cos, max, min, sqrt } = Math;
+  const CAB_Y = 2.1;   // centro da cabeça, com o quadril em 0
 
-  // ---------- campos (a ordem daqui é a ordem no código) ----------
-  const r = 'regua', ALVO = {
-    pele: O.PELES, altura: r, peso: r, cabeca: r,
-    forma: O.FORMA, larguraRosto: r, testa: r, bochecha: r, mandibula: r, queixo: r, orelha: O.ORELHA, tamOrelha: r, marcas: O.MARCAS, pintura: O.PINTURA,
-    olhos: O.OLHOS, corOlhos: O.IRIS, tamOlhos: r, abreOlhos: r, distOlhos: r, altOlhos: r, giroOlhos: r, cilios: O.CILIOS, sombra: null,
-    sobrancelha: O.SOBR, corSobr: O.CABELOS, tamSobr: r, grossSobr: r, distSobr: r, altSobr: r, giroSobr: r,
-    nariz: O.NARIZ, tamNariz: r, largNariz: r, altNariz: r, boca: O.BOCA, corBoca: O.LABIOS, tamBoca: r, largBoca: r, altBoca: r,
-    barba: O.BARBA, corBarba: O.CABELOS, cabelo: O.CABELO, corCabelo: O.CABELOS, mecha: O.MECHA, corMecha: O.CABELOS, volume: r,
-    acessorio: O.CABECA, corAcessorio: O.CORES, oculos: O.OCULOS, corOculos: O.CORES, tamOculos: r, altOculos: r, brinco: O.BRINCO, corBrinco: O.CORES,
-    pescoco: O.PESCOCO, corPescoco: O.CORES, costas: O.COSTAS, corCostas: O.CORES, mao: O.MAO, corMao: O.CORES, bicho: O.BICHO, corBicho: O.CORES, lugarBicho: O.LUGAR,
-    roupa: O.ROUPA, corRoupa: O.CORES, corRoupa2: O.CORES, estampa: O.ESTAMPA, baixo: O.BAIXO, corBaixo: O.CORES, calcado: O.CALCADO, corCalcado: O.CORES,
-    assento: O.ASSENTO, corAssento: O.CORES, corAssento2: O.CORES
+  // ---------- luz e câmera ----------
+  let R = null, cena, cam, luzes, soma, foto1, foto2, quad, camQ, matSoma, matFim, mats, erro = false;
+  const MAX = 1280, SOMBRA = 1024;
+  function ligar() {
+    if (R || erro) return !erro;
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 8;
+      R = new T.WebGLRenderer({ canvas: c, alpha: true, antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+      R.setPixelRatio(1); R.setClearColor(0, 0); R.autoClear = false; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace;
+      const gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); B.lento = /swiftshader|llvmpipe|software|basic render/i.test(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '');
+      c.addEventListener('webglcontextrestored', () => B.aoVoltar && B.aoVoltar());
+    } catch (e) { erro = true; console.warn('boneco 3D: sem WebGL', e); return false; }
+    cena = new T.Scene(); cam = new T.PerspectiveCamera(20, 1, 1, 60);
+    // brilho dos materiais: um estúdio desenhado, com janela de luz em cima e nos lados
+    const e = B.tela(256, 128), g = e.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, '#d9d6ff'); q.addColorStop(.5, '#6f68a8'); q.addColorStop(1, '#2b2145'); g.fillStyle = q; g.fillRect(0, 0, 256, 128);
+    g.filter = 'blur(3px)'; g.fillStyle = '#ffffff'; g.fillRect(40, 18, 46, 30); g.fillRect(150, 24, 26, 26); g.fillStyle = '#ffd6ef'; g.fillRect(222, 30, 26, 44); const et = new T.CanvasTexture(e); et.mapping = T.EquirectangularReflectionMapping; et.colorSpace = T.SRGBColorSpace; cena.environment = et; cena.environmentIntensity = .34;
+    const sol = new T.DirectionalLight('#fff3e4', 1), ceu = new T.DirectionalLight('#ffffff', 1), l1 = new T.DirectionalLight('#8f9dff', .9), l2 = new T.DirectionalLight('#ff8fd8', .6);
+    for (const l of [sol, ceu]) { l.castShadow = true; l.shadow.mapSize.set(SOMBRA, SOMBRA); const c = l.shadow.camera; c.left = c.bottom = -3.1; c.right = c.top = 3.1; c.near = 1; c.far = 24; l.shadow.bias = -.0012; l.shadow.normalBias = .035; l.shadow.radius = 1.5; }
+    cena.add(sol, sol.target, ceu, ceu.target, l1, l1.target, l2, l2.target, luzes = new T.HemisphereLight('#cfd2ff', '#7d5c8c', .42)); luzes = { sol, ceu, l1, l2, hemi: luzes };
+    const alvo = () => new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, depthBuffer: true, magFilter: T.LinearFilter, minFilter: T.LinearFilter });
+    foto1 = alvo(); soma = alvo();
+    camQ = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+    const vs = 'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}';
+    matSoma = new T.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t;varying vec2 q;void main(){vec4 c=texture2D(t,q);gl_FragColor=vec4(min(c.rgb,vec3(6.)),c.a);}', blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, depthTest: false, depthWrite: false, transparent: true });
+    // revelação: média das passadas, contraste suave e cor de tela
+    matFim = new T.ShaderMaterial({ uniforms: { t: { value: null }, n: { value: 1 }, ex: { value: 1 } }, vertexShader: vs, blending: T.NoBlending, depthTest: false, depthWrite: false, fragmentShader: `uniform sampler2D t;uniform float n,ex;varying vec2 q;
+      vec3 curva(vec3 x){vec3 a=min(x,vec3(.62)),b=max(x-.62,vec3(0.));return a+.38*(1.-exp(-b/.38));}
+      void main(){vec4 c=texture2D(t,q)/n;float a=clamp(c.a,0.,1.);if(a<.002){gl_FragColor=vec4(0.);return;}vec3 r=curva(c.rgb/a*ex);float l=dot(r,vec3(.2126,.7152,.0722));r=clamp(mix(vec3(l),r,1.1),0.,1.);r=mix(r*12.92,1.055*pow(r,vec3(1./2.4))-.055,step(.0031308,r));gl_FragColor=vec4(r*a,a);}` });
+    const M = (o) => new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, ...o });
+    mats = { f: M({ roughness: .72 }), p: M({ roughness: .46 }), b: M({ roughness: .22, envMapIntensity: 1.5 }), m: M({ roughness: .24, metalness: .55, envMapIntensity: 3.2 }), v: M({ roughness: .06, transparent: true, opacity: .2, envMapIntensity: 2.4, depthWrite: false }), o: M({ roughness: .05, transparent: true, opacity: .09, envMapIntensity: 1.5, depthWrite: false }), l: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), r: o => M({ roughness: .78, ...o }), rb: o => M({ roughness: .3, envMapIntensity: 1.3, ...o }), rm: o => M({ roughness: .26, metalness: .5, envMapIntensity: 3, ...o }), cara: o => M({ roughness: .5, ...o }) };
+    return true;
+  }
+  const direcao = (az, el) => [sin(az * G) * cos(el * G), sin(el * G), cos(az * G) * cos(el * G)];
+
+  // ---------- boneco ----------
+  function paraGrupo(m, telas, nao) {
+    const g = new T.Group(); for (const k in m.b) {
+      const b = m.b[k]; if (!b.i.length) continue; const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); q.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); q.setIndex(b.i);
+      let mt = mats[k]; if (typeof mt === 'function') mt = mt({ map: telas[k[0] === 'r' ? 'r' : k] }); const o = new T.Mesh(q, mt); o.castShadow = !'vol'.includes(k); o.receiveShadow = k !== 'l'; if (k === 'v' || k === 'o') o.renderOrder = 5; o.name = k; g.add(o);
+    }
+    return g;
+  }
+  const textura = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; return t; };
+  // o que precisa ser refeito quando um campo muda: rosto pintado, corpo, assento ou cabeça
+  const SO_CARA = new Set('olhos,corOlhos,tamOlhos,abreOlhos,giroOlhos,cilios,sombra,sobrancelha,corSobr,tamSobr,grossSobr,distSobr,altSobr,giroSobr,marcas,pintura'.split(',')), SO_CORPO = new Set('peso,corRoupa,corRoupa2,estampa,roupa,baixo,corBaixo,calcado,corCalcado,costas,corCostas,pescoco,corPescoco,mao,corMao'.split(',')), SO_BANCO = new Set(['assento', 'corAssento', 'corAssento2']), GERAL = new Set(['pele', 'bicho', 'corBicho', 'lugarBicho']);
+  const limpaGrupo = g => g && g.traverse(x => { if (x.geometry) { x.geometry.dispose(); if (x.material.map) x.material.dispose(); } });
+  class Modelo {   // o boneco em 3D de um código. Guarda as partes prontas e refaz só a que mudou
+    constructor(l) { this.l = l; this.poses = {}; this.caras = {}; }
+    troca(l) {
+      const a = this.l; this.l = l; let cara, corpo, banco, cab;
+      for (const c of B.CAMPOS) if (a[c] !== l[c]) { if (SO_CARA.has(c)) cara = 1; else if (SO_CORPO.has(c)) { corpo = 1; if (B.capuzBicho(a) || B.capuzBicho(l)) cab = 1; } else if (SO_BANCO.has(c)) banco = 1; else if (GERAL.has(c)) cara = corpo = cab = 1; else if (c !== 'altura' && c !== 'cabeca') cab = cara = 1; }
+      if (cara) { for (const t of Object.values(this.caras)) t.dispose(); this.caras = {}; }
+      if (cab) { limpaGrupo(this.cab); this.cab = null; } if (corpo) { for (const g of Object.values(this.poses)) limpaGrupo(g); this.poses = {}; if (this.tRoupa) this.tRoupa.dispose(); this.tRoupa = null; } if (banco) { limpaGrupo(this.bc); this.bc = null; }
+      return this;
+    }
+    get sc() { return 1 + .16 * v('cabeca', this.l); } get alt() { return 1 + .1 * v('altura', this.l); }
+    cabeca() {
+      if (this.cab) return this.cab;
+      const l = this.l, m = new Malha(), C = this.C = B.cabeca(l, de('forma', l)), H = { l, C, pele: rgb(cor('pele', l)) }, K = 1 / 2.3, pt = (u, w, a, b) => C.P(mix(a, b, u), mix(PI / 2 - .004, -PI / 2 + .004, w));
+      m.sup((u, w) => pt(u, w, -PI / 2, PI / 2), 40, 36, '#ffffff', { mat: 'cara', uv: (u, w, p) => [p[0] * K + .5, p[1] * K + .5] }); m.sup((u, w) => pt(u, w, PI / 2, PI * 1.5), 30, 30, H.pele);
+      const tampa = B.tampaDe(l, H); if (tampa !== 'tudo') B.orelha(m, H, l); B.nariz(m, H, l); B.cabelo(m, H, l, tampa); if (tampa !== 'tudo') B.brinco(m, H, l);
+      B.chapeu(m, H, l); B.oculos(m, H, l); B.boca3d(m, H, l); if (de('bicho', l).n !== 'nenhum' && !l.lugarBicho) B.bichoNaCabeca(m, H, l);
+      return this.cab = paraGrupo(m, { cara: this.cara('normal') });
+    }
+    cara(n) { if (!this.caras[n]) this.caras[n] = textura(B.rosto(this.l, { fechado: n === 'fechado', fala: n === 'fala' }, this.C || B.cabeca(this.l, de('forma', this.l)))); return this.caras[n]; }
+    corpo(nome) {
+      if (this.poses[nome]) return this.poses[nome];
+      const m = new Malha(), l = this.l, r = B.corpo(m, l, nome); B.costas(m, r, l); B.pescoco(m, r, l); B.mao(m, r, l, nome); if (de('bicho', l).n !== 'nenhum' && l.lugarBicho) B.bichoNoOmbro(m, r, l);
+      this.tRoupa = this.tRoupa || textura(B.telaRoupa(l)); return this.poses[nome] = paraGrupo(m, { r: this.tRoupa });
+    }
+    banco() { if (!this.bc) { const m = new Malha(); B.assento(m, this.l); this.bc = paraGrupo(m, {}); } return this.bc; }
+    /* o: pose (pe, sentado, aceno, pulo), cara (normal, fechado, fala), banco (mostra o assento), so ('cabeca', 'corpo' ou 'banco'), giro, ny (cabeça virada) */
+    grupo(o = {}) {
+      const g = new T.Group(), pose = o.pose || 'pe', sent = pose === 'sentado';
+      if (o.banco || o.so === 'banco') { const b = this.banco(); b.rotation.y = o.giroBanco == null ? o.giro || 0 : o.giroBanco; g.add(b); if (o.so === 'banco') return g; }
+      const p = new T.Group();
+      if (o.so !== 'corpo') { const c = this.cabeca(); c.traverse(x => { if (x.name === 'cara') x.material.map = this.cara(o.cara || 'normal'); }); c.scale.setScalar(this.sc); c.position.y = CAB_Y * this.alt + (this.sc - 1) * .85; c.rotation.set(o.nx || 0, o.ny || 0, o.nz || 0); p.add(c); }
+      if (o.so !== 'cabeca') { const c = this.corpo(pose); c.scale.set(1, this.alt, 1); p.add(c); }
+      const A = B.lugarAssento(this.l), a = o.giro || 0; if (sent) p.position.set(sin(a) * A[1], A[0], cos(a) * A[1]); else p.position.y = o.y == null ? 1.3 * this.alt : o.y; p.rotation.y = a; g.add(p); return g;
+    }
+    solta() { limpaGrupo(this.cab); limpaGrupo(this.bc); for (const g of Object.values(this.poses)) limpaGrupo(g); for (const t of [...Object.values(this.caras), this.tRoupa]) t && t.dispose(); this.poses = {}; this.caras = {}; this.cab = this.bc = this.tRoupa = null; }
+  }
+
+  // ---------- fotografia ----------
+  /* q = { w, h, az, el, x, y, z (para onde olha), alto (altura do mundo que cabe na foto) }. Uma foto é a média de várias passadas, cada uma com a luz num lugar um pouco diferente: daí a sombra macia */
+  function preparar(q) {
+    const w = min(MAX, Math.round(q.w)), h = min(MAX, Math.round(q.h)); if (foto1.width !== w || foto1.height !== h) { foto1.setSize(w, h); soma.setSize(w, h); }
+    const c = R.domElement; if (c.width !== w || c.height !== h) R.setSize(w, h, false);
+    const dist = q.dist || 17, d = direcao(q.az || 0, q.el == null ? 9 : q.el); cam.fov = 2 * Math.atan(q.alto / 2 / dist) / G; cam.aspect = w / h; cam.position.set((q.x || 0) + d[0] * dist, q.y + d[1] * dist, (q.z || 0) + d[2] * dist); cam.lookAt(q.x || 0, q.y, q.z || 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    R.setRenderTarget(soma); R.clear();
+  }
+  function passada(g, q, i, N) {
+    // luz principal: em cima, um pouco à esquerda de quem olha; anda junto com a câmera
+    const az = q.az || 0, h = [acaso(i * 1.7 + .3), acaso(i * 2.9 + 5.1)], j = (i + .5) / N, a = i * 2.39996, r = sqrt(j) * 15, d = direcao(az - 32 + cos(a) * r, 46 + sin(a) * r);
+    const alvo = [q.x || 0, q.meio == null ? q.y : q.meio, q.z || 0], poe = (l, d, k) => { l.position.set(alvo[0] + d[0] * k, alvo[1] + d[1] * k, alvo[2] + d[2] * k); l.target.position.set(...alvo); l.target.updateMatrixWorld(); l.updateMatrixWorld(); };
+    poe(luzes.sol, d, 12); luzes.sol.intensity = 2.05;
+    const u = (i * .61803 + .37) % 1, el = Math.asin(sqrt((i + .5) / N)) / G, e2 = max(6, el), k = (e2 - 40) / 60; poe(luzes.ceu, direcao(az + u * 360, e2), 12); luzes.ceu.color.setRGB(.80 + k * .12, .80 + k * .1, 1); luzes.ceu.intensity = 1.55;
+    poe(luzes.l1, direcao(az - 142, 22), 10); poe(luzes.l2, direcao(az + 138, 12), 10); luzes.l1.intensity = 1.15; luzes.l2.intensity = .8;
+    const jx = (h[0] - .5) * 2 / foto1.width * 1.1, jy = (h[1] - .5) * 2 / foto1.height * 1.1, e = cam.projectionMatrix.elements; cam.updateProjectionMatrix(); e[8] += jx; e[9] += jy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cena.add(g); R.setRenderTarget(foto1); R.clear(); R.render(cena, cam); cena.remove(g);
+    quad.material = matSoma; matSoma.uniforms.t.value = foto1.texture; R.setRenderTarget(soma); R.render(quad, camQ);
+  }
+  function revelar(n) { quad.material = matFim; matFim.uniforms.t.value = soma.texture; matFim.uniforms.n.value = n; matFim.uniforms.ex.value = 1.16; R.setRenderTarget(null); R.clear(); R.render(quad, camQ); return R.domElement; }
+  const fora = (i, N) => N < 8 ? i : (i * 7) % N;   // ordem embaralhada: a foto já fica boa antes de terminar
+  function fotografar(g, q, N = 16) { preparar(q); for (let i = 0; i < N; i++) passada(g, q, i, N); return revelar(N); }
+
+  // ---------- plateia ---------- medidas: 1 unidade do boneco = U pixels da live quando a escala é 1. O ponto (0, 0) é o chão, no meio do assento
+  const U = 43, EL = 11, QUADRO = { x: 2.35, baixo: .75, alto: 6.1 }, FRENTE = 1.5;   // FRENTE = quanto ele anda para a frente quando levanta
+  const VISTAS = {
+    costas: d => ({ pose: 'sentado', banco: 1, giro: PI + d.vira, giroBanco: PI, ny: d.olha }), banco: () => ({ so: 'banco', giro: PI }),
+    frente: () => ({ pose: 'pe' }), fala: () => ({ pose: 'pe', cara: 'fala' }), fechado: () => ({ pose: 'pe', cara: 'fechado' }), aceno: () => ({ pose: 'aceno' }), acenoFala: () => ({ pose: 'aceno', cara: 'fala' }),
+    giro1: d => ({ pose: 'pulo', giro: d.lado * PI * .75 }), giro2: d => ({ pose: 'pulo', giro: d.lado * PI * .5 }), giro3: d => ({ pose: 'pulo', giro: d.lado * PI * .25 })
   };
-  ALVO.sombra = [{ n:'sem sombra' }, ...[7, 32, 6, 5, 27, 3, 18, 11, 9, 0].map(i => O.CORES[i])];
-  const CAMPOS = Object.keys(ALVO), OPCOES = {}, TIPO = {};
-  for (const c of CAMPOS) { TIPO[c] = ALVO[c] === r ? 'regua' : ALVO[c].some(o => o.cor && typeof o.cor === 'string') ? 'cor' : 'desenho'; OPCOES[c] = ALVO[c] === r ? Array.from({ length: REGUA }, (_, i) => ({ n: String(i - NEUTRO) })) : ALVO[c]; }
-  const REGUAS = CAMPOS.filter(c => TIPO[c] === 'regua');
-  const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), NOMES_COR = O.CORES.map(c => semAcento(c.n).replace(/ /g, '-'));
-
-  // ---------- código ----------
-  const digito = ns => ns.reduce((s, n, i) => s + (n + 1) * (i * 2 + 3), 7) % 36;
-  const vazio = c => TIPO[c] === 'regua' ? NEUTRO : 0;
-  function codigo(look) { const ns = CAMPOS.map(c => look[c] ?? vazio(c)); return 'b' + [...ns, digito(ns)].map(n => n.toString(36)).join(''); }
-  function ler(cod) {   // inválido = null; código antigo, com menos campos, completa com o normal
-    if (typeof cod !== 'string' || !/^b[0-9a-z]{40,110}$/i.test(cod)) return null;
-    const ns = [...cod.slice(1)].map(c => parseInt(c, 36)), conf = ns.pop();
-    if (conf !== digito(ns) || ns.length > CAMPOS.length) return null;
-    const look = {};
-    for (let i = 0; i < CAMPOS.length; i++) { const n = i < ns.length ? ns[i] : vazio(CAMPOS[i]); if (n >= OPCOES[CAMPOS[i]].length) return null; look[CAMPOS[i]] = n; }
-    return look;
-  }
-
-  // ---------- bonecos prontos ----------
-  function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function semente(n) { return () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  const acha = (campo, ns) => ns.split(',').map(n => { const i = OPCOES[campo].findIndex(o => o.n === n.trim()); if (i < 0) throw new Error(`avatar.js: não existe "${n}" em ${campo}`); return i; });
-  const monta = o => Object.fromEntries(Object.entries(o).map(([c, ns]) => [c, acha(c, ns)]));
-  const ELAS = monta({ cabelo: 'chanel,chanel com franja,médio,liso com franja,liso longo,liso longo repartido,ondulado longo,cacheado longo,cacheado,black power,black com faixa,dreads longos,coque,dois coques,rabo de cavalo,marias-chiquinhas,tranças,lateral raspada,dois puffs crespos',
-    olhos: 'redondo,amendoado,grandão,anime,puxado,ponto,feliz,felino', cilios: 'curtos,longos,boneca,delineado gatinho', sobrancelha: 'normal,natural,arqueada,arqueada natural', boca: 'sorriso,sorrisinho,lábios,lábios finos,sorriso com batom,língua de fora', pintura: 'nenhuma,nenhuma,blush,coraçãozinho', marcas: 'nenhuma,nenhuma,sardas,pinta', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,de grau,gatinho,coração',
-    acessorio: 'nada,nada,nada,nada,laço,flor,tiara,orelhas de gato,orelhas de coelho,fone de gatinho,coroa de flores', brinco: 'sem brinco,argola,gota,pontinho', roupa: 'camiseta,camiseta gola V,decote redondo,moletom com capuz,suéter com gola,regata,vestido,vestido de festa,jaqueta college,cropped,babado,macacão', baixo: 'calça,saia,saia longa,jeans,shortinho,calça rasgada', calcado: 'tênis,sapato,bota,chinelo' });
-  const ELES = monta({ cabelo: 'curto,curto arredondado,ondulado curto,cachinhos curtos,raspado,raspado com risca,topete,bagunçado,mullet,crespo curto,arrepiado,careca,moicano,black power,coque,dreads longos,espetado de anime',
-    olhos: 'ponto,redondo,amendoado,puxado,caído,fininho,feliz,desconfiado', cilios: 'nenhum', sobrancelha: 'normal,natural,reta,grossa,uma levantada natural', boca: 'sorriso,sorrisinho,séria,língua de fora,dentes,meio sorriso', pintura: 'nenhuma,nenhuma,nenhuma,curativo', marcas: 'nenhuma,nenhuma,sardas,cicatriz no olho', oculos: 'sem óculos,sem óculos,sem óculos,sem óculos,redondo,quadrado,escuro grande,aviador,pixel',
-    acessorio: 'nada,nada,nada,nada,boné,boné para trás,chapéu,gorro com pompom,fone de ouvido,cowboy,viking', brinco: 'sem brinco,sem brinco,sem brinco,pontinho', roupa: 'camiseta,camiseta gola V,moletom com capuz,suéter com gola,blazer com camisa,camisa e gravata,jaqueta college,jaqueta de couro,camisa de time,regata,polo,camisa aberta', baixo: 'calça,bermuda,calça rasgada,moletom,jeans', calcado: 'tênis,bota,sapato,chinelo' });
-  const NARIZES = acha('nariz', 'normal,botãozinho,redondo,fino,largo,arrebitado,batata,com ossinho'), BANCOS = O.ASSENTO.map((_, i) => i).filter(i => O.ASSENTO[i].n !== 'trono de porcelana');
-  // tipo: 'ela', 'ele', 'doido' (usa tudo, sem regra) ou nada. sorte: função que devolve 0..1
-  function sortear(tipo, sorte = Math.random) {
-    const ate = n => Math.floor(sorte() * n), um = v => v[ate(v.length)], l = {};
-    if (tipo === 'doido') { for (const c of CAMPOS) l[c] = TIPO[c] === 'regua' ? 5 + ate(11) : ate(OPCOES[c].length); return l; }
-    const T = tipo === 'ela' ? ELAS : tipo === 'ele' ? ELES : sorte() < .5 ? ELAS : ELES;
-    for (const c of CAMPOS) l[c] = vazio(c);
-    for (const c of ['larguraRosto', 'testa', 'bochecha', 'mandibula', 'queixo', 'tamOlhos', 'distOlhos', 'altOlhos', 'tamNariz', 'altNariz', 'tamBoca', 'altBoca', 'altura', 'peso', 'tamSobr']) l[c] = 7 + ate(7);
-    for (const c in T) l[c] = um(T[c]);
-    l.pele = ate(14); l.forma = ate(8); l.nariz = um(NARIZES); l.corOlhos = ate(9);
-    l.corCabelo = sorte() < .78 ? ate(8) : 10 + ate(26); l.corSobr = l.corBarba = l.corCabelo; l.mecha = sorte() < .15 ? 1 + ate(4) : 0; l.corMecha = 10 + ate(10);
-    l.barba = T === ELES && tipo && sorte() < .55 ? 1 + ate(OPCOES.barba.length - 1) : 0; l.corBoca = T === ELAS ? ate(6) : 0;
-    l.corAcessorio = ate(10); l.corOculos = 9; l.corBrinco = 18; l.corRoupa = ate(36); l.corRoupa2 = claro(O.CORES[l.corRoupa].cor) ? 9 : 8; l.estampa = sorte() < .45 ? 1 + ate(OPCOES.estampa.length - 1) : 0;
-    l.corBaixo = um([9, 14, 10, 5, 11, 12, 13, 34]); l.corCalcado = um([0, 8, 9, 5, 2, 7]); l.assento = um(BANCOS); const a = O.ASSENTO[l.assento]; l.corAssento = sorte() < .6 ? a.cor : ate(8); l.corAssento2 = a.det;
-    return l;
-  }
-  // quem não editou: boneco "aleatório", mas sempre o mesmo para cada nome (sem barba, porque não sabemos quem é)
-  const doNome = login => sortear(null, semente(hash(login)));
-
-  // ---------- montagem ----------
-  const TRONCO = 'M20 0H244V276Q244 292 228 292H36Q20 292 20 276Z';   // arredonda a parte de baixo do busto
-  const PESCOCO = 'M108 140V199h-4a72 72 0 0 0-72 72v20h200v-20a72 72 0 0 0-72-72h-4V140Z';
-  let conta = 0;
-  const de = (campo, l) => OPCOES[campo][l[campo]], v = (campo, l) => (l[campo] - NEUTRO) / NEUTRO, cor = (campo, l) => de(campo, l).cor, G = (t, s) => s ? `<g transform="${t}">${s}</g>` : '';
-  const pinta = (s, m) => s.replace(/\{(\w+)\}/g, (_, k) => m[k] == null ? '' : m[k]), em = (x, y, sx, sy = sx) => `translate(${x} ${y}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(${-x} ${-y})`;
-
-  function roupa(l, costas, id) {
-    const R = de('roupa', l), c = cor('corRoupa', l), c2 = cor('corRoupa2', l), e = de('estampa', l), pele = cor('pele', l), m = { clothes: c, c2, graphic: '' };
-    let s, area;
-    if (!costas) { s = (R.camisa ? cam(BASE, '{c2}') : '') + R.svg; area = O.f.areaRoupa(R); }
-    else if (R.braco === 'nua') { area = 'M78 40c8 20 24 28 54 28s46-8 54-28l12 5c-4 18 0 28 6 38v39H60V83c6-10 10-20 6-38Z'; s = cam(area, '{clothes}'); }
-    else {
-      area = 'M104 29C112 37 152 37 160 29A72 72 0 0 1 232 101V122H32v-21A72 72 0 0 1 104 29Z'; const t = R.tras;
-      s = cam(area, R.camisa ? '{c2}' : '{clothes}');
-      if (t === 'alcas') { area = 'M66 122V84h132v38Z'; s += cam(area, '{clothes}') + risco('M84 36l44 52M180 36l-44 52', '{clothes}', 13) + bola(132, 90, 7, '#f4f4f4'); }
-      if (t === 'colete') { area = 'M92 30q40 14 80 0l26 20v72H66V50Z'; s += cam(area, '{clothes}'); }
-      if (t === 'capuz') s += cam('M82 32c-6 44 16 62 50 62s56-18 50-62c-18 14-82 14-100 0Z', PRETO, ' fill-opacity=".2"') + cam('M90 36c-2 34 14 48 42 48s44-14 42-48c-16 10-68 10-84 0Z', '{clothes}');
-      if (t === 'blazer') s += risco('M132 58v64', PRETO, 3, ' stroke-opacity=".2"') + cam('M100 28c8 16 56 16 64 0l6 6c-8 22-68 22-76 0Z', PRETO, ' fill-opacity=".2"');
-      if (t === 'pelo') s += [90, 104, 118, 132, 146, 160, 174].map((x, i) => bola(x, 40 + Math.sin(i / 6 * 3.14) * 9, 14, '{c2}')).join('');
-      if (t === 'college' || t === 'time') s += MANGA('{c2}') + (t === 'time' ? texto('10', 132, 106, 52, '{c2}') : ponta(132, 84, 24, '{c2}'));
-      if (t === 'gola') s += cam('M102 26c8 14 52 14 60 0l6 8c-8 20-64 20-72 0Z', '{c2}'); else if (t !== 'pelo') s += risco('M102 30c10 11 50 11 60 0', PRETO, 5, ' stroke-opacity=".12"');
-    }
-    s = pinta(s, m);
-    if (e.rep && !R.semEstampa) s += `<clipPath id="r${id}"><path d="${area}"/></clipPath><g clip-path="url(#r${id})">${e.rep(c2)}</g>`;
-    if (e.fig && !costas && !R.semEstampa) s += pinta(e.fig, m);
-    const ante = R.braco === 'longa' ? cx(33, 104, 28, 7, 3, PRETO, ' fill-opacity=".14"') : R.braco === 'curta' ? cam('M36 80H63v44H32V100Z', pele) + cx(31, 78, 32, 5, 2, PRETO, ' fill-opacity=".12"') : '';
-    return s + dois(ante + risco('M66 74Q61 92 63 122', PRETO, 4, ' stroke-opacity=".16"') + bola(47, 116, 14, pele, 13));
-  }
-  function nuca(l, c, fundo) {   // cabelo visto de trás. fundo: a parte que aparece por trás do pescoço, de frente
-    const k = de('cabelo', l); if (!k.nuca) return '';
-    const [y, w] = k.nuca, x1 = 132 - w, x2 = 132 + w, b = Math.min(26, w * .6);
-    if (fundo && (k.calvo || k.tira)) return '';
-    if (k.calvo) return cam('M75 98q57 22 114 0v28q-4 30-57 34-53-4-57-34Z', c);
-    if (k.tira) return cam(`M112 40h40l-4 ${y - 40}q-16 8-32 0Z`, c) + risco(`M126 60v${y - 78}M139 60v${y - 78}`, PRETO, 3, ' stroke-opacity=".14"');
-    const longo = y > 175, d = longo ? `M72 92a60 60 0 0 1 120 0C194 130 ${x2} ${y - 60} ${x2} ${y - b}Q${x2} ${y} ${x2 - b} ${y}H${x1 + b}Q${x1} ${y} ${x1} ${y - b}C${x1} ${y - 60} 70 130 72 92Z` : `M73 92a59 59 0 0 1 118 0v26C191 142 ${x2} ${y} 132 ${y}S73 142 73 118Z`;
-    const f = longo ? risco(`M104 78C94 120 ${132 - w * .5} ${y - 60} ${132 - w * .5} ${y - 14}M132 74V${y - 12}M160 78C170 120 ${132 + w * .5} ${y - 60} ${132 + w * .5} ${y - 14}`, PRETO, 3.5, ' stroke-opacity=".13"') : risco(`M106 80q-8 30-2 58M132 76v${y - 92}M158 80q8 30 2 58`, PRETO, 3.5, ' stroke-opacity=".11"');
-    if (fundo) return longo ? cam(d, c) + cam(d, PRETO, ' fill-opacity=".3"') : '';
-    return cam(d, c) + f + risco('M92 70q14-20 38-22', '#fff', 7, ' stroke-opacity=".16"');
-  }
-  // cor do cabelo: lisa ou com mecha (degradê do SVG)
-  function tinta(l, id) {
-    const c = cor('corCabelo', l), m = cor('corMecha', l), t = de('mecha', l).n, fim = Math.max(110, (de('cabelo', l).nuca || [150])[0]), g = (x1, y1, x2, y2, ps, ex = '') => `<linearGradient id="h${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${ex}>${ps.map(([o, k]) => `<stop offset="${o}" stop-color="${k}"/>`).join('')}</linearGradient>`;
-    const longo = fim > 175, d = t === 'pontas' ? longo ? g(0, 100, 0, fim, [[0, c], [.7, m]]) : g(0, 62, 0, 14, [[0, c], [.7, m]]) : t === 'raiz' ? g(0, 20, 0, longo ? 130 : 80, [[.25, m], [1, c]]) : t === 'metade' ? g(0, 0, 266, 0, [[.5, c], [.5, m]]) : t === 'mechas' ? g(0, 0, 34, 6, [[.7, c], [.7, m]], ' spreadMethod="repeat"') : t === 'arco-íris' ? g(66, 0, 200, 0, [[0, '#ff4d5e'], [.2, '#ff9d2e'], [.4, '#ffd93b'], [.6, '#46c35f'], [.8, '#3f8cff'], [1, '#a04bf0']]) : '';
-    return { fill: d ? `url(#h${id})` : c, defs: d };
-  }
-  function contorno(l) {   // desenho do rosto: forma escolhida + réguas
-    const F = de('forma', l), w = F.w + 5 * v('bochecha', l), a = Math.max(6, F.a + 16 * v('mandibula', l)), b = Math.max(6, F.b + 16 * v('mandibula', l)), y = F.y + 9 * v('queixo', l), t = 12 * v('testa', l), x1 = 76 - w, x2 = 188 + w;
-    return { t, y, w, b, d: `M76 92A56 ${56 + t} 0 0 1 188 92C188 100 ${x2} 108 ${x2} 120C${x2} ${120 + a} ${132 + b} ${y} 132 ${y}C${132 - b} ${y} ${x1} ${120 + a} ${x1} 120C${x1} 108 76 100 76 92Z` };
-  }
-  function olho(l, lado, o, id) {   // lado: 1 = direita da tela, -1 = esquerda
-    const K = de('olhos', l), iris = cor('corOlhos', l), cil = de('cilios', l), pele = cor('pele', l), som = de('sombra', l).cor, esp = s => lado < 0 ? `<g transform="scale(-1 1)">${s}</g>` : s, w = K.w, h = K.h;
-    const escuro = '#241a1c', linhas = vs => vs.map(([x, y, dx, dy]) => `M${x * w} ${-y * h}l${dx} ${dy}`).join(''), extra = (som ? cam(`M${-w - 2} ${-h * .1}C${-w * .7} ${-h - 10} ${w * .7} ${-h - 11} ${w + 4} ${-h * .4}L${w} 0Q0 ${-h} ${-w - 2} ${-h * .1}Z`, som, ' fill-opacity=".6"') : '');
-    const pelos = (cil.v ? risco(linhas(cil.v), escuro, 2.6) : '') + (cil.gato ? cam(`M${w * .2} ${-h - 1}L${w + 11} ${-h * .9 - 5}L${w * .9} ${-h * .1}Z`, escuro) : '') + (cil.baixo ? risco(`M${w * .3} ${h}l1 4M${w * .7} ${h * .8}l3 3`, escuro, 2) : '');
-    if (o.fechado && !K.estrela) return esp(extra + risco(`M${-w} -1Q0 ${Math.max(6, h * .8)} ${w} -1`, escuro, 3.2) + (cil.v || cil.gato ? risco(`M${w * .6} 4l4 4M${w * .95} 1l6 2`, escuro, 2.4) : ''));
-    if (K.par) { const pr = K.par.replace(/fill="#000" fill-opacity="\.6"/g, `fill="${tom(iris, .55)}"`); return `<clipPath id="p${id}${lado}"><path d="${lado > 0 ? 'M56-20h80V90H56Z' : 'M-24-20h80V90H-24Z'}"/></clipPath>` + esp(extra) + `<g transform="translate(${lado > 0 ? -82 : -30} -22)" clip-path="url(#p${id}${lado})">${pr}</g>` + esp(pelos); }
-    if (K.ponto) return esp(extra) + bola(0, 0, K.ponto, tom(iris, .6), K.ponto + .6) + bola(-1.8, -2.2, 1.7, '#fff', 1.7, ' fill-opacity=".8"') + esp(pelos);
-    if (K.botao) return bola(0, 0, 11, tom(iris, .8)) + bola(0, 0, 8, iris) + [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]].map(([x, y]) => bola(x, y, 1.5, escuro)).join('') + esp(pelos);
-    if (K.robo) return cx(-14, -10, 28, 20, 4, '#20222b') + cx(-9, -5, 18, 10, 2, iris) + cx(-9, -5, 18, 3, 1, '#fff', ' fill-opacity=".5"');
-    if (K.estrela) return ponta(0, 1, 14, iris, 5, .5) + bola(-3, -3, 2.5, '#fff', 2.5, ' fill-opacity=".8"');
-    const ir = K.r, ry = K.ry || ir, dentro = bola(0, 0, ir, iris, ry) + bola(0, -ry * .35, ir, PRETO, ry * .7, ' fill-opacity=".16"') + (K.fenda ? bola(0, 0, 2.2, '#15121a', ry * .85) : bola(0, 0, ir * .5, '#15121a', ry * .5)) + (K.anime || K.brilho ? bola(0, ry * .5, ir * .6, '#fff', ry * .28, ' fill-opacity=".35"') : '') + `<g transform="scale(${lado} 1)">` + bola(-ir * .35, -ry * .4, ir * .3, '#fff', ry * .3) + (K.anime || K.brilho ? bola(ir * .4, ry * .35, ir * .17, '#fff') : '') + '</g>';
-    const palp = K.palpebra != null ? cam(`M-20-24H20V${K.palpebra}Q0 ${K.palpebra + 3}-20 ${K.palpebra}Z`, pele) + cam(`M-20-24H20V${K.palpebra}Q0 ${K.palpebra + 3}-20 ${K.palpebra}Z`, PRETO, ' fill-opacity=".1"') : '';
-    return esp(extra + `<clipPath id="o${id}${lado}"><path d="${K.d}"/></clipPath>` + cam(K.d, '#fff') + `<g clip-path="url(#o${id}${lado})">${dentro}${palp}</g>` + risco(K.topo, escuro, K.anime || cil.v || cil.gato ? 4 : 3) + (K.olheira ? risco('M-10 13q10 5 20 0', PRETO, 2.5, ' stroke-opacity=".2"') : '') + pelos);
-  }
-  function rosto(l, o, id, C, k) {   // tudo que fica no rosto, já com as réguas. k = largura da cabeça (desfaz o esticado)
-    const e = n => 1 + n, off = v('altOlhos', l) * 11, dx = 26 + v('distOlhos', l) * 8, so = e(v('tamOlhos', l) * .4), ab = e(v('abreOlhos', l) * .38), gi = v('giroOlhos', l) * 20;
-    const poe = (x, y, sx, sy, g, s) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${g.toFixed(1)}) scale(${(sx / k).toFixed(3)} ${sy.toFixed(3)})">${s}</g>`;
-    let s = '';
-    const B = de('boca', l), fala = o.fala && !B.fixa ? (B.aberta ? O.BOCA[1].svg : `<g transform="translate(-54 -20)">${P.mouth.default}</g>`) : B.svg, sb = e(v('tamBoca', l) * .35);
-    s += poe(132, 154 + v('altBoca', l) * 8 + (C.y - 180) * .4, sb * e(v('largBoca', l) * .35), sb, 0, pinta(fala, { l: cor('corBoca', l) }));
-    const sn = e(v('tamNariz', l) * .5); s += poe(132, 131 + v('altNariz', l) * 9, sn * e(v('largNariz', l) * .45), sn, 0, pinta(de('nariz', l).svg, { pele: cor('pele', l) }));
-    for (const d of [-1, 1]) s += poe(132 + d * dx, 112 + off, so, so * ab, -d * gi, olho(l, d, o, id));
-    const Q = de('sobrancelha', l), cs = cor('corSobr', l), sv = Q.svg.replace(/fill="#000" fill-opacity="\.6"/g, `fill="${cs}"`).replace('fill="#DADADA"', `fill="${cs}"`), ss = e(v('tamSobr', l) * .4), gr = e(v('grossSobr', l) * .6), ds = 26 + v('distSobr', l) * 9, gs = v('giroSobr', l) * 22;
-    if (sv) for (const d of [-1, 1]) s += poe(132 + d * ds, 92 + off * .6 + v('altSobr', l) * 10, ss, ss * gr, -d * gs, `<clipPath id="s${id}${d}"><path d="${d > 0 ? 'M56-30h90V60H56Z' : 'M-34-30h90V60H-34Z'}"/></clipPath><g transform="translate(${d > 0 ? -82 : -30} -10)" clip-path="url(#s${id}${d})">${sv}</g>`);
-    return s;
-  }
-  /* O boneco (sem o assento). o: costas, fechado (olhos), fala (mexe a boca) */
-  function pessoa(l, o = {}) {
-    const id = ++conta, atras = !!o.costas, pele = cor('pele', l), C = contorno(l), T = tinta(l, id), H = de('cabelo', l), ac = de('acessorio', l), corA = cor('corAcessorio', l), mc = { hair: T.fill };
-    const alt = 1 + .13 * v('altura', l), lar = 1 + .2 * v('peso', l), sc = 1 + .17 * v('cabeca', l), k = 1 + .13 * v('larguraRosto', l), vol = 1 + .13 * v('volume', l), sobe = -110 * (alt - 1);
-    const corpo = s => G(em(132, 292, lar, alt), s), cabeca = s => G(`translate(0 ${sobe.toFixed(1)}) ${em(132, 186, sc * k, sc)}`, s), chapeu = s => G(`translate(0 ${(-C.t).toFixed(1)})`, s), pelo = s => s ? G(em(132, 96, vol), s) : '';
-    const tampa = ac.tampa || 0, some = tampa > 300, corte = s => !s ? '' : tampa ? `<clipPath id="t${id}"><path d="M-80 ${tampa}H350V440H-80Z"/></clipPath><g clip-path="url(#t${id})">${s}</g>` : s;
-    const tras = some ? '' : (atras ? '' : nuca(l, T.fill, true)) + pinta(H.tras || '', mc), topo = some ? '' : pinta(mov(-1, 0, H.svg), mc), temNuca = H.nuca && !H.tira ? T.fill : pele;
-    const chapa = pinta(atras ? (ac.frente ? mov(-1, 0, ac.svg) + (ac.costas || '') : ac.costas != null ? ac.costas : ac.svg) : ac.frente ? mov(-1, 0, ac.svg) : ac.svg, { hat: corA, nuca: temNuca, testa: H.nuca ? T.fill : pele });
-    const Rp = de('roupa', l), bx = de('baixo', l), pes = bx.semPe ? '' : dois(de('calcado', l).f(cor('corCalcado', l), pele));
-    const pernas = G(em(132, 292, 1 + .5 * (lar - 1), 1), Rp.vestido && !bx.semPe ? O.BAIXO[2].f(cor('corRoupa', l), pele) : bx.f(cor('corBaixo', l), pele)) + pes;
-    const cs = de('costas', l), cc = cor('corCostas', l), pc = de('pescoco', l), cp = cor('corPescoco', l);
-    const orelhas = G(em(132, 116, 1), dois(G(em(80, 116, 1 + .5 * v('tamOrelha', l)), pinta(de('orelha', l).svg, { pele })) + (atras ? '' : pinta(de('brinco', l).svg, { c: cor('corBrinco', l) }))));
-    const tronco = corpo(`<clipPath id="b${id}"><path d="${TRONCO}"/></clipPath><g clip-path="url(#b${id})">${cam(PESCOCO, pele)}${atras ? '' : `<clipPath id="q${id}"><path d="M108 150h48v60h-48Z"/></clipPath><g clip-path="url(#q${id})">${G('translate(0 9)', cam(C.d, PRETO, ' fill-opacity=".12"'))}</g>`}${mov(0, 170, roupa(l, atras, id))}</g>`);
-    const B = de('bicho', l), corB = cor('corBicho', l), bicho = !B.f ? '' : l.lugarBicho ? corpo(G(`translate(${atras ? 46 : 218} 212) scale(${(.72 / lar).toFixed(3)} .72)`, B.f(corB, atras))) : '';
-    const noAlto = B.f && !l.lugarBicho ? G(`translate(132 ${(l.cabelo === 27 ? 40 : 22) - (['cartola', 'de chef', 'chapéu de festa', 'coroa', 'de bruxa'].includes(ac.n) ? 34 : 0)}) scale(${(.95 / k).toFixed(3)} .95)`, B.f(corB, atras)) : '';
-    const mao = de('mao', l).f ? G(`translate(${132 + (atras ? -88 : 88) * lar} 286)`, de('mao', l).f(cor('corMao', l))) : '';
-    let s = T.defs ? `<defs>${T.defs}</defs>` : '';
-    if (atras) {
-      const cabelo = corte(topo + nuca(l, T.fill) + pinta(H.costas || '', mc));
-      return s + (H.sempre ? cabeca(chapeu(pelo(tras))) : '') + mao + pernas + tronco + corpo(pc.c ? pc.c(cp) : '') + corpo(cs.c ? cs.c(cc) : '') + cabeca(orelhas + cam(C.d, pele) + chapeu(pelo(cabelo) + chapa + noAlto)) + bicho;
-    }
-    s += corpo(cs.f ? cs.f(cc) : '') + (tras ? cabeca(chapeu(pelo(tras))) : '') + tronco + corpo(cs.alca ? cs.alca(cc) : '') + pernas + corpo(pc.f ? pc.f(cp) : '');
-    const barba = de('barba', l).svg, oc = de('oculos', l), so = 1 + .3 * v('tamOculos', l);
-    const pelos = barba ? G(`translate(132 100) scale(${Math.max(.8, 1 + (C.w + (C.b - 31) * .25) / 60).toFixed(3)} ${((C.y - 100) / 80).toFixed(3)}) translate(-132 -100)`, pinta(barba, { facialHair: cor('corBarba', l) })) : '', antes = de('barba', l).antes;
-    s += cabeca(orelhas + cam(C.d, pele) + de('marcas', l).svg + (antes ? pelos : '') + rosto(l, o, id, C, k) + de('pintura', l).svg + (antes ? '' : pelos)
-      + chapeu(pelo(corte(topo)))
-      + (oc.svg ? `<g transform="translate(132 ${112 + v('altOlhos', l) * 11 + v('altOculos', l) * 12}) scale(${so.toFixed(3)})">${pinta(oc.svg, { accessories: cor('corOculos', l) }).replace(/accessories(Sunglasses|Wayfarers)-([ab])/g, `$1$2${id}`)}</g>` : '')
-      + chapeu(chapa + noAlto));
-    return s + bicho + mao;
-  }
-  const assento = (l, atras) => de('assento', l)[atras ? 'c' : 'f'](cor('corAssento', l), cor('corAssento2', l));
-  const folha = (s, q = VB, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${q.x} ${q.y} ${q.w} ${q.h}" width="${q.w}" height="${q.h}"${extra}>${s}</svg>`;
-  // tudo junto: pessoa sentada. De costas, o assento fica na frente dela
-  const completo = (l, o = {}) => o.costas ? pessoa(l, o) + assento(l, true) : assento(l, false) + pessoa(l, o);
-
-  // ---------- para a plateia (canvas) ----------
-  // Cada desenho vira imagem uma vez só; depois é só copiar, então a live não pesa.
-  function camada(svg) {
-    const im = new Image(), c = { ok: false }, telas = new Map();
-    im.onload = () => { c.ok = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    c.tela = q => {
-      let t = telas.get(q);
-      if (!t) { if (telas.size > 2) telas.clear(); t = document.createElement('canvas'); t.width = Math.ceil(VB.w * q); t.height = Math.ceil(VB.h * q); t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); telas.set(q, t); }
-      return t;
-    };
-    return c;
-  }
-  const bancos = new Map();
-  function bancoDe(l, atras) {
-    const k = `${l.assento}.${l.corAssento}.${l.corAssento2}.${atras ? 1 : 0}`; let b = bancos.get(k);
-    if (!b) { if (bancos.size > 120) bancos.clear(); bancos.set(k, b = camada(folha(assento(l, atras)))); }
-    return b;
+  const ORDEM = ['costas', 'banco', 'giro1', 'giro2', 'giro3', 'frente', 'fala', 'fechado', 'aceno', 'acenoFala'];
+  let fila = [], ritmo = { n: 10, ms: 0 }, atual = null; const bancos = new Map();
+  const pxDe = escala => max(12, Math.ceil(escala * U * 1.5 / 4) * 4);   // nitidez das imagens: pixels por unidade
+  function guardaFoto(px, im) { const c = B.tela(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); c.px = px; return c; }
+  const quadroDe = px => ({ w: QUADRO.x * 2 * px, h: (QUADRO.baixo + QUADRO.alto) * px, az: 0, el: EL, y: (QUADRO.alto - QUADRO.baixo) / 2, alto: QUADRO.baixo + QUADRO.alto, meio: 2 });
+  // faz um pedaço do trabalho por vez, para a live nunca engasgar. ms = tempo que pode gastar agora
+  let pausa = 0;
+  function trabalhar(ms = 5) {
+    if (!fila.length && !atual) return false; if (!ligar()) { fila = []; return false; } if (B.lento) { if (performance.now() < pausa) return true; ms = 1; }
+    const fim = performance.now() + ms;
+    do {
+      if (!atual) {
+        fila.sort((a, b) => a.peso - b.peso); const j = fila.shift(); if (!j) return false; if (j.b.morto) continue;
+        const k = j.vista === 'banco' && [j.b.look.assento, j.b.look.corAssento, j.b.look.corAssento2, j.px].join(); if (k && bancos.has(k)) { j.b.fotos.banco = bancos.get(k); continue; }
+        const t0 = performance.now(); j.k = k; j.b.modelo = j.b.modelo || new Modelo(j.b.look); j.g = j.b.modelo.grupo(VISTAS[j.vista](j.b.jeito)); j.q = quadroDe(j.px); j.i = 0; j.N = ritmo.n; j.t = 0; atual = j; preparar(j.q); if (performance.now() - t0 > ms) return true;   // montar já gastou a vez
+      }
+      const j = atual, t1 = performance.now(); passada(j.g, j.q, fora(j.i, j.N), j.N); j.i++;
+      if (j.i >= j.N) {
+        const im = guardaFoto(j.px, revelar(j.N)); j.b.fotos[j.vista] = im; if (j.k) { if (bancos.size > 60) bancos.clear(); bancos.set(j.k, im); } atual = null; j.t += performance.now() - t1;
+        ritmo.ms = ritmo.ms ? ritmo.ms * .7 + j.t / j.N * .3 : j.t / j.N; ritmo.n = B.lento || ritmo.ms > 25 ? 4 : ritmo.ms > 12 ? 6 : 12;   // computador fraco: menos passadas por foto
+        if (!fila.some(f => f.b === j.b)) { j.b.modelo && j.b.modelo.solta(); j.b.modelo = null; }
+      } else j.t += performance.now() - t1;
+    } while (performance.now() < fim);
+    if (B.lento) pausa = performance.now() + 220;   // sem placa de vídeo cada passada é cara: espaça para não travar os memes
+    return true;
   }
   class Boneco {
-    constructor(look) {
-      this.look = look; const f = o => camada(folha(pessoa(look, o)));
-      this.v = { costas: f({ costas: true }), frente: f(), fechado: f({ fechado: true }), fala: f({ fala: true }) }; this.b = [bancoDe(look, false), bancoDe(look, true)];
+    constructor(look, semente = 1, proprio = true) {   // proprio = a pessoa montou; o sorteado pode usar a reserva quando não há placa de vídeo
+      this.look = look; this.fotos = {}; this.px = 0; const s = k => acaso(semente % 997 + k); this.jeito = { vira: (s(1) - .5) * .5, olha: (s(2) - .5) * .7, lado: s(3) < .5 ? -1 : 1 }; this.alt = 1 + .1 * v('altura', look); this.hip = B.lugarAssento(look);
+      if (!ligar() || (B.lento && !proprio)) { this.reserva = B.hash(B.codigo(look)) % RES.n; pedeReserva(); }
     }
-    get pronto() { return this.v.costas.ok && this.v.frente.ok && this.v.fechado.ok && this.v.fala.ok && this.b[0].ok && this.b[1].ok; }
-    // altura do desenho, dos pés até a ponta de cima (cabelo, chapéu ou bichinho), para o nome não ficar por cima
-    get topo() {
-      if (this._topo) return this._topo;
-      const t = this.v.frente.tela(.25), w = t.width; let y = 60;
-      try { const d = t.getContext('2d').getImageData(0, 0, w, t.height).data; y = 0; while (y < t.height && !d.subarray(y * w * 4, (y + 1) * w * 4).some((v, i) => i % 4 === 3 && v > 40)) y++; } catch {}
-      return this._topo = (CHAO - VB.y - y / .25) * S;
+    // pede as imagens no tamanho certo. Se o tamanho mudou, as antigas continuam valendo até as novas ficarem prontas
+    prepara(escala, urgente) {
+      if (this.reserva != null) return; const px = pxDe(escala);
+      if (this.px !== px) { this.px = px; fila = fila.filter(f => f.b !== this); ORDEM.forEach((vista, i) => fila.push({ b: this, vista, px, peso: (i < 2 ? 0 : 100) + i })); }
+      if (urgente) for (const f of fila) if (f.b === this && f.peso >= 20) f.peso = 10 + f.peso % 10;
     }
-    // desenha com os pés em (0,0); escala = tamanho final na tela, para a imagem sair nítida
-    _poe(g, c, escala) { const q = Math.max(.1, Math.round(escala * S * 1.4 * 20) / 20); g.drawImage(c.tela(q), (VB.x - MEIO) * S, (VB.y - CHAO) * S, VB.w * S, VB.h * S); }
-    banco(g, atras, escala) { this._poe(g, this.b[atras ? 1 : 0], escala); }
-    corpo(g, vista, escala) { this._poe(g, this.v[vista], escala); }
+    foto(v) { return this.reserva != null ? RES.fotos[this.reserva] && RES.fotos[this.reserva][v] : this.fotos[v]; }
+    get pronto() { return !!(this.foto('costas') && this.foto('banco')); }
+    get prontoFrente() { return !!(this.foto('giro1') && this.foto('giro2') && this.foto('giro3') && this.foto('frente') && this.foto('fala') && this.foto('fechado')); }
+    // altura do desenho, do chão até a ponta de cima, em pixels na escala 1
+    topo(vista) {
+      const f = this.foto(vista); if (!f) return 0; if (f.topo) return f.topo; const w = f.width, h = f.height, d = f.getContext('2d').getImageData(0, 0, w, h).data; let y = 0; while (y < h && !linhaCheia(d, y, w)) y++;
+      return f.topo = (chaoDe(f) - y) / f.px * U;
+    }
+    // desenha com o chão em (0, 0). dy e dz: quanto ele está para cima e para a frente, em unidades do boneco
+    desenha(g, vista, dy = 0, dz = 0) { const f = this.foto(vista); if (!f) return; const k = U / f.px; g.drawImage(f, -f.width / 2 * k, -chaoDe(f) * k - dy * U + dz * sin(EL * G) * U, f.width * k, f.height * k); }
+    solta() { this.morto = true; fila = fila.filter(f => f.b !== this); if (atual && atual.b === this) atual = null; if (this.modelo) this.modelo.solta(); this.modelo = null; this.fotos = {}; }
   }
-  // sombreado redondo, usado nos objetos arremessados
-  function esfera(g, c, x, y, raio) { const q = g.createRadialGradient(x - raio * .35, y - raio * .45, raio * .1, x, y, raio * 1.15); q.addColorStop(0, tom(c, 1.22)); q.addColorStop(.6, c); q.addColorStop(1, tom(c, .68)); return q; }
+  const linhaCheia = (d, y, w) => { for (let i = y * w * 4 + 3, f = (y + 1) * w * 4; i < f; i += 4) if (d[i] > 60) return true; return false; };
+  // onde o chão (0, 0, 0) cai dentro da foto
+  const chaoDe = f => f.height / 2 + (QUADRO.alto - QUADRO.baixo) / 2 * cos(EL * G) * f.px;
 
-  window.AVATAR = { OPCOES, CAMPOS, TIPO, REGUAS, NEUTRO, NOMES_COR, VB, S, CABECA: (92 - CHAO) * S, codigo, ler, doNome, sortear, hash, esfera, pessoa, assento, completo, folha, Boneco, semAcento };
+  // ---------- reserva: OBS sem placa de vídeo ---------- bonecos já fotografados, numa imagem só
+  const RES = { n: 12, fotos: [], pedida: false };
+  function pedeReserva() {
+    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp';
+  }
+
+  // sombreado redondo, usado nos objetos arremessados
+  const rgbDe = (c, f) => B.css(B.tom(c, f)), esfera = (g, c, x, y, raio) => { const q = g.createRadialGradient(x - raio * .35, y - raio * .45, raio * .1, x, y, raio * 1.15); q.addColorStop(0, rgbDe(c, 1.3)); q.addColorStop(.6, c); q.addColorStop(1, rgbDe(c, .42)); return q; };
+  const { OPCOES, CAMPOS, TIPO, REGUAS, NEUTRO, NOMES_COR, codigo, ler, doNome, sortear, hash, semAcento } = B;
+  Object.assign(B, { ligar, Modelo, preparar, passada, revelar, fotografar, fora, trabalhar, Boneco, CAB_Y, ORDEM, VISTAS, quadroDe, RES, ritmo });
+  window.AVATAR = { OPCOES, CAMPOS, TIPO, REGUAS, NEUTRO, NOMES_COR, codigo, ler, doNome, sortear, hash, semAcento, esfera, Boneco, trabalhar, U, FRENTE, CABECA: -(1.14 + CAB_Y) * U, tem3d: ligar };
 })();

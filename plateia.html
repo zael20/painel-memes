@@ -44,9 +44,14 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="avatar-pecas.js?v=3"></script>
-<script src="avatar-desenhos.js?v=3"></script>
-<script src="avatar.js?v=3"></script>
+<script src="vendor/three-avatar.min.js?v=4"></script>
+<script src="avatar-base.js?v=4"></script>
+<script src="avatar-opcoes.js?v=4"></script>
+<script src="avatar-rosto.js?v=4"></script>
+<script src="avatar-cabelo.js?v=4"></script>
+<script src="avatar-roupa.js?v=4"></script>
+<script src="avatar-coisas.js?v=4"></script>
+<script src="avatar.js?v=4"></script>
 <script>
 'use strict';
 const Q = new URLSearchParams(location.search);
@@ -100,7 +105,7 @@ async function buscar(nicks, soNovos) {
 }
 let voltas = 0;
 setInterval(() => { if (ligado && visivel) buscar([...pessoas.keys()].filter(podeAvatar), ++voltas % 15 > 0); }, 20000);   // quem editar com a live aberta aparece mudado em até 20 s
-function vestir(p, look) { const cod = A.codigo(look); if (p.cod === cod) return; p.cod = cod; p.look = look; p.novo = new A.Boneco(look); if (!p.boneco) p.boneco = p.novo; }
+function vestir(p, look) { const cod = A.codigo(look); if (p.cod === cod) return; p.cod = cod; p.look = look; if (p.novo && p.novo !== p.boneco) p.novo.solta(); p.novo = new A.Boneco(look, A.hash(p.login), podeAvatar(p.login) && guardados.has(p.login)); if (!p.boneco) p.boneco = p.novo; }
 
 // ---------------- lugares ----------------
 // A fileira da frente enche primeiro. As de trás só abrem quando ela lota, um pouco menores e deslocadas para ninguém ficar escondido.
@@ -110,8 +115,8 @@ function montarLugares() {
   const k = CFG.tamanho, passo = Math.max(190 * k, 118), n = Math.max(1, Math.floor(CFG.largura / passo)), larg = CFG.largura / n;
   const w = CFG.largura, x = Math.max(0, Math.min(1920 - w, CFG.x - w / 2)), base = CFG.y;   // nunca sai da tela
   LUGARES = [];
-  for (let f = 0; f < CFG.filas; f++) for (let i = 0; i < Math.max(1, n - f % 2); i++) LUGARES.push({ x: x + larg * (i + .5 + (n > 1 ? f % 2 * .5 : 0)), y: base - 4 * k - DEGRAU * k * f, s: k * (1 - .1 * f), fila: f });
-  AREA = { x, w, larg, k, base, porFila: n, topo: base - 100 * k, alto: base - DEGRAU * k * (CFG.filas - 1) - 262 * k, alto1: base - 262 * k };
+  for (let f = 0; f < CFG.filas; f++) for (let i = 0; i < Math.max(1, n - f % 2); i++) LUGARES.push({ x: x + larg * (i + .5 + (n > 1 ? f % 2 * .5 : 0)), y: base - 17 * k - DEGRAU * k * f, s: k * (1 - .1 * f), fila: f });
+  AREA = { x, w, larg, k, base, porFila: n, topo: base - 100 * k, alto: base - DEGRAU * k * (CFG.filas - 1) - 275 * k, alto1: base - 275 * k };
 }
 montarLugares();
 const pessoas = new Map();   // login -> pessoa
@@ -139,16 +144,17 @@ function sentar(login, nome, querido) {
     if (!velho || agora - velho.falou < 60000) return null;
     i = velho.lugar; tirar(velho.login);
   }
-  p = { login, nome, lugar: i, entrou: agora, falou: agora, balao: null, frenteAte: 0, puloEm: -1e9, bracoEm: -1e9, golpeEm: -1e9, jogou: -1e9, manchas: [], fase: A.hash(login) % 1000 };
+  p = { login, nome, lugar: i, entrou: agora, falou: agora, balao: null, frenteAte: 0, puloEm: -1e9, bracoEm: -1e9, golpeEm: -1e9, jogou: -1e9, pe: 0, manchas: [], fase: A.hash(login) % 1000 };
   vestir(p, lookDe(login)); pessoas.set(login, p); lugar[i] = p; querBoneco(login); return p;
 }
 function tirar(login) {
   const p = pessoas.get(login); if (!p) return;
-  const vago = p.lugar; lugar[vago] = null; pessoas.delete(login);
+  const vago = p.lugar; lugar[vago] = null; pessoas.delete(login); solta(p);
   // vagou na frente: quem está mais atrás e falou por último desce
   const tras = [...pessoas.values()].filter(q => LUGARES[q.lugar].fila > LUGARES[vago].fila).sort((a, b) => LUGARES[b.lugar].fila - LUGARES[a.lugar].fila || b.falou - a.falou)[0];
   if (tras) { lugar[tras.lugar] = null; tras.lugar = vago; lugar[vago] = tras; tras.entrou = agora; }
 }
+const solta = p => { p.boneco.solta(); if (p.novo) p.novo.solta(); };
 const pos = p => { const l = LUGARES[p.lugar]; const t = (agora - p.puloEm) / 550; const pulo = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * 55 * l.s : 0; return { x: l.x, y: l.y - pulo, s: l.s, base: l.y }; };
 const cabeca = p => { const a = pos(p); return { x: a.x, y: a.y + A.CABECA * a.s }; };
 
@@ -201,26 +207,36 @@ function desenharObjeto(tipo, r) {
   else if (tipo === 'tomate') { g.fillStyle = esfera('#e23b2e', 0, 0, r); elip(0, 0, r, r * .9); g.fillStyle = '#2f9e4f'; for (let i = 0; i < 5; i++) elip(Math.cos(i * 1.257) * r * .3, -r * .75 + Math.sin(i * 1.257) * r * .14, r * .26, r * .1, i * 1.257); }
   else { g.fillStyle = '#ff8fc0'; for (let i = 0; i < 6; i++) elip(Math.cos(i * 1.047) * r * .62, Math.sin(i * 1.047) * r * .62, r * .44, r * .34, i * 1.047); g.fillStyle = '#ffd34d'; elip(0, 0, r * .36, r * .36); }
 }
+/* Sentado de costas. Quando fala: pula da almofada girando, fica em pé de frente, e depois volta a sentar.
+   p.pe vai de 0 (sentado) a 1 (em pé); no meio do caminho aparecem as fotos do giro */
+const VIRA = 620;
 function desenharPessoa(p) {
-  if (p.novo && p.novo.pronto) { if (p.boneco === p.novo) p.entrou = agora; p.boneco = p.novo; p.novo = null; }   // o desenho novo só entra quando está pronto
-  if (!p.boneco.pronto) return;
-  const a = pos(p), atras = agora >= p.frenteAte;
-  const chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1;
+  const s = LUGARES[p.lugar].s; if (p.novo) { p.novo.prepara(s); if (p.novo.pronto && (p.pe === 0 || p.novo.prontoFrente)) { if (p.boneco === p.novo) p.entrou = agora; else p.boneco.solta(); p.boneco = p.novo; p.novo = null; } }   // o desenho novo só entra quando está pronto
+  const b = p.boneco; b.prepara(s, agora < p.frenteAte); if (!b.pronto) return;
+  const quer = agora < p.frenteAte && b.prontoFrente ? 1 : 0, dt = Math.min(60, agora - (p.visto || agora)) / VIRA; p.visto = agora;
+  if (p.pe !== quer) { p.pe = Math.max(0, Math.min(1, p.pe + (quer ? dt : -dt))); if (p.pe === 1) p.chegou = agora; }
+  const a = pos(p), chega = Math.min(1, (agora - p.entrou) / 400), mola = chega < 1 ? chega * (1.6 - .6 * chega) : 1, v = p.pe;
   const tg = (agora - p.golpeEm) / 450, bravo = tg >= 0 && tg < 1, treme = bravo ? Math.sin(tg * 25) * 9 * (1 - tg) : 0;
-  const tb = (agora - p.bracoEm) / 420, joga = tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0, resp = 1 + Math.sin(agora / 620 + p.fase) * .006;
-  const pisca = bravo || (agora + p.fase * 7) % 3600 < 130, fala = p.balao && agora - p.balao.em < 2600 && Math.sin(agora / 75) > 0;
-  const banco = () => { g.save(); g.translate(a.x, a.base); g.scale(a.s * mola, a.s * mola); p.boneco.banco(g, atras, a.s); g.restore(); };
-  if (!atras) banco();
-  g.save(); g.translate(a.x + treme * a.s, a.y - joga * 10 * a.s); g.scale(a.s * mola, a.s * mola * resp); g.rotate(treme * .008 + joga * .06);
-  p.boneco.corpo(g, atras ? 'costas' : pisca ? 'fechado' : fala ? 'fala' : 'frente', a.s);
+  const tb = (agora - p.bracoEm) / 420, joga = tb >= 0 && tb < 1 ? Math.sin(tb * Math.PI) : 0, resp = Math.sin(agora / 620 + p.fase);
+  g.save(); g.translate(a.x + treme * a.s, a.y - joga * 10 * a.s); g.scale(a.s * mola, a.s * mola);
+  if (v < .1) {   // sentado (e o impulso antes de pular)
+    const amassa = 1 - v * .9 + resp * .005; g.rotate(resp * .006 + joga * .05); g.scale(2 - amassa, amassa); b.desenha(g, 'costas');
+  } else if (v < 1) {
+    const t = (v - .1) / .9, arco = Math.sin(t * Math.PI) * .95, vista = t < .3 ? 'giro1' : t < .62 ? 'giro2' : t < .9 ? 'giro3' : 'frente', dz = -b.hip[1] + (A.FRENTE + b.hip[1]) * t, dy = arco + (1 - t) * (b.hip[0] + .25 - 1.3 * b.alt);
+    if (t < .34) { b.desenha(g, vista, dy, dz); b.desenha(g, 'banco'); } else { b.desenha(g, 'banco'); b.desenha(g, vista, dy, dz); }
+  } else {
+    const t = agora - p.chegou, fala = p.balao && agora - p.balao.em < 3200 && Math.sin(agora / 75) > 0, pisca = bravo || (agora + p.fase * 7) % 3600 < 130, acena = t < 1500 && p.acena && b.foto('aceno') && b.foto('acenoFala');
+    const cai = t < 180 ? Math.sin(t / 180 * Math.PI) * .07 : 0; b.desenha(g, 'banco');   // amortece quando chega no chão
+    g.translate(0, A.FRENTE * .19 * A.U); g.rotate(joga * .06 + (acena ? Math.sin(t / 95) * .035 : resp * .006)); g.scale(1 + cai, 1 - cai + resp * .006); g.translate(0, -A.FRENTE * .19 * A.U);
+    b.desenha(g, acena ? fala ? 'acenoFala' : 'aceno' : pisca ? 'fechado' : fala ? 'fala' : 'frente', 0, A.FRENTE);
+  }
   p.manchas.forEach(m => desenharMancha(m, 7000));
   g.restore();
-  if (atras) banco();
 }
 function cortar(t, larg) { if (g.measureText(t).width <= larg) return t; const v = [...t]; while (v.length && g.measureText(v.join('') + '…').width > larg) v.pop(); return v.join('') + '…'; }
 function desenharNome(p) {
   if (!p.boneco.pronto) { p.yNome = null; return; }
-  const a = pos(p), y = Math.max(16, a.y - p.boneco.topo * a.s - 17), larg = AREA.larg - 8;
+  const a = pos(p), b = p.boneco, pe = p.pe, alto = pe ? (1 - pe) * b.topo('costas') + pe * (b.topo('frente') - A.FRENTE * .19 * A.U) + Math.sin(pe * Math.PI) * .95 * A.U : b.topo('costas'), y = Math.max(16, a.y - alto * a.s - 17), larg = AREA.larg - 8;
   g.font = `700 ${Math.max(15, Math.round(20 * a.s))}px "Segoe UI",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   const t = cortar(p.nome, larg - 20), w = g.measureText(t).width + 20;
   g.fillStyle = p.balao ? '#ffcf33' : 'rgba(17,19,36,.86)'; caixa(a.x - w / 2, y - 14, w, 28, 14);
@@ -259,6 +275,7 @@ function quadro() {
   agora = performance.now();
   // OBS a 30/60 fps: quando não há nada para mostrar, não gasta processamento
   if (!ligado || (!pessoas.size && !objetos.length && !manchas.length)) { if (!limpo) { g.clearRect(0, 0, 1920, 1080); limpo = true; } return; }
+  A.trabalhar(6);   // o 3D trabalha um pouquinho por quadro
   limpo = false; g.clearRect(0, 0, 1920, 1080);
   const filas = Math.max(1, ...[...pessoas.values()].map(p => LUGARES[p.lugar].fila + 1)); if (CFG.palco) palco(filas);
   manchas = manchas.filter(m => agora - m.em < 5000); manchas.forEach(m => desenharMancha(m, 5000));
@@ -282,9 +299,9 @@ function limpar() { [...pessoas.keys()].forEach(tirar); objetos = []; manchas = 
 function aplicar(o) {   // muda as opções sem recarregar e sem tirar quem está sentado
   CFG = lerCfg(o); montarLugares();
   const antes = [...pessoas.values()];
-  for (const p of antes) if (CFG.ignorar.has(p.login)) pessoas.delete(p.login);
+  for (const p of antes) if (CFG.ignorar.has(p.login)) { pessoas.delete(p.login); solta(p); }
   const ficam = [...pessoas.values()].sort((a, b) => b.falou - a.falou);
-  ficam.splice(LUGARES.length).forEach(p => pessoas.delete(p.login));   // diminuiu: sai quem está calado há mais tempo
+  ficam.splice(LUGARES.length).forEach(p => { pessoas.delete(p.login); solta(p); });   // diminuiu: sai quem está calado há mais tempo
   lugar = new Array(LUGARES.length).fill(null);
   const semLugar = [];
   for (const p of ficam) if (p.lugar < lugar.length) lugar[p.lugar] = p; else semLugar.push(p);
@@ -336,7 +353,7 @@ function mensagem({ login, nome, texto, id, mod }) {
     const ms = Math.min(7000, 3500 + limpoTxt.length * 45);
     const abertos = [...pessoas.values()].filter(q => q !== p && q.balao && q.balao.ate > agora).sort((a, b) => a.balao.em - b.balao.em);
     abertos.slice(0, Math.max(0, abertos.length - CFG.baloes + 1)).forEach(q => { q.balao.ate = Math.min(q.balao.ate, agora + 250); });   // muita gente falando: o balão mais antigo sai
-    p.balao = { texto: limpoTxt, id, em: agora, ate: agora + ms }; p.frenteAte = agora + ms;
+    p.balao = { texto: limpoTxt, id, em: agora, ate: agora + ms }; p.frenteAte = agora + ms; p.acena = !p.jaFalou || Math.random() < .25; p.jaFalou = true;
   } else p.frenteAte = agora + 2500;
 }
 setInterval(() => { agora = performance.now(); for (const p of [...pessoas.values()]) if (agora - p.falou > CFG.sair) tirar(p.login); }, 10000);

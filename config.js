@@ -8,6 +8,6 @@
 window.MEMES_CFG = {
   SUPABASE_URL: 'https://orhuxmsrdnugpogvtnbg.supabase.co',
   SUPABASE_KEY: 'sb_publishable_Hu4Ns0jDTesWzDmVseAl_Q_ubCJa5wL',
-  AVATAR_URL: '',   // endereço público da página do !avatar, se ela estiver em outro lugar (vazio = avatar.html daqui mesmo)
+  AVATAR_URL: 'https://plateia-live.github.io/',   // endereço público da página do !avatar, se ela estiver em outro lugar (vazio = avatar.html daqui mesmo)
   CANAL: ''   // nome que aparece no topo do painel (deixe vazio para não mostrar)
 };
