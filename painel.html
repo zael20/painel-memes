@@ -640,7 +640,7 @@
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { carregarIA, abrirCamera, rastrear, posImagem } from './rosto.js';
-import { abrirVideoFundo } from './video-fundo.js?v=4';
+import { abrirVideoFundo } from './video-fundo.js?v=5';
 
 const CFG = window.MEMES_CFG;
 const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, lock: async (_n, _t, fn) => await fn() }, global: { headers: CFG.CAB } });

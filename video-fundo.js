@@ -217,7 +217,7 @@ export async function abrirVideoFundo(arquivo) {
         const usar = verdes.length >= azuis.length ? verdes : azuis;
         if (usar.length) $('vfCor').value = '#' + [0, 1, 2].map(i => Math.round(usar.reduce((s, p) => s + p[i], 0) / usar.length).toString(16).padStart(2, '0')).join('');
         if (/vidu|kling|hailuo|pika|runway/i.test(arquivo.name || '')) $('vfMarca').checked = true;
-        $('vfSomInfo').textContent = temAudio ? '' : '(este vídeo não tem som)';
+        $('vfSomInfo').innerHTML = temAudio ? '✅ este vídeo tem som' : '<b style="color:#f85149">⚠️ este vídeo veio SEM som (o site de download tirou o áudio) — envie o som separado em 📁 Arquivos</b>';
         $('vfSom').disabled = false; if (!temAudio) { $('vfSom').value = 'sem'; }
         botoes(true); ocupado = false; if (!temAudio) $('vfSom').disabled = true;
         msg(`${w}x${h}, ${dur.toFixed(1).replace('.', ',')} s`);
