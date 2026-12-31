@@ -1930,6 +1930,78 @@ do $$ declare f regprocedure; begin
 end $$;
 select 'patch20c ok' as ok, (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and pg_get_userbyid(p.proowner) = 'meme_exec') as funcoes_meme_exec;
 
+-- ---------- patch21 (31/12): 🪑 PLATEIA DO CHAT (plateia.html dentro do overlay) ----------
+-- Só acrescenta: 1 coluna em meme_estado e 1 função. ESCONDER TUDO e TRAZER DE VOLTA passam a valer também para a plateia.
+alter table public.meme_estado add column if not exists plateia jsonb not null default '{"ligada":false}'::jsonb;
+
+create or replace function public.meme_plateia_set(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); o jsonb; n jsonb; v jsonb;
+begin
+  select coalesce(plateia, '{}'::jsonb) into o from public.meme_estado where id = 1;
+  v := o || coalesce(p, '{}'::jsonb);   -- o que não veio continua como estava
+  n := jsonb_build_object(
+    'ligada',   coalesce((v->>'ligada')::boolean, false),
+    'lugares',  greatest(4,  least(24,  coalesce((v->>'lugares')::numeric::int, 16))),
+    'tamanho',  greatest(30, least(130, coalesce((v->>'tamanho')::numeric::int, 55))),
+    'posicao',  case when v->>'posicao' in ('centro', 'esquerda', 'direita') then v->>'posicao' else 'centro' end,
+    'balao',    coalesce((v->>'balao')::boolean, true),
+    'palco',    coalesce((v->>'palco')::boolean, true),
+    'espera',   greatest(0, least(600, coalesce((v->>'espera')::numeric::int, 8))),
+    'sair',     greatest(1, least(600, coalesce((v->>'sair')::numeric::int, 15))),
+    'ignorar',  left(regexp_replace(lower(coalesce(v->>'ignorar', '')), '[^a-z0-9_, ]', '', 'g'), 300),
+    -- mudou "ligada" pelo painel = aparece de novo; senão mantém o que o ESCONDER TUDO fez
+    'escondida', case when p ? 'ligada' then false else coalesce((o->>'escondida')::boolean, false) end,
+    -- "limpar": o overlay esvazia os lugares quando este número muda
+    'limpar',   case when coalesce((p->>'limpar')::boolean, false) then floor(extract(epoch from clock_timestamp()) * 1000)::bigint
+                     else coalesce((o->>'limpar')::bigint, 0) end);
+  update public.meme_estado set plateia = n, atualizado_em = now() where id = 1;
+  perform public.meme__log(m.nome, case
+    when coalesce((p->>'limpar')::boolean, false) then 'limpou a plateia'
+    when (n->>'ligada')::boolean is distinct from coalesce((o->>'ligada')::boolean, false) then case when (n->>'ligada')::boolean then 'ligou a plateia' else 'desligou a plateia' end
+    else 'ajustou a plateia' end, null);
+  return n;
+end $$;
+
+create or replace function public.meme_esconder_tudo(p_token text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); ids uuid[];
+begin
+  select array_agg(id) into ids from public.meme_itens where visivel;
+  if ids is not null then update public.meme_estado set escondidos = ids, atualizado_em = now() where id = 1; end if;
+  update public.meme_estado set plateia = plateia || '{"escondida":true}'::jsonb, atualizado_em = now()
+   where id = 1 and coalesce((plateia->>'ligada')::boolean, false);
+  update public.meme_itens set visivel = false, atualizado_por = m.nome, atualizado_em = now() where visivel;
+  insert into public.meme_comandos (acao, quem) values ('parar_tudo', m.nome);
+  perform public.meme__log(m.nome, 'ESCONDEU TUDO', null);
+end $$;
+
+create or replace function public.meme_trazer_de_volta(p_token text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare m public.meme_mods := public.meme__mod(p_token); ids uuid[]; n int := 0; pl int := 0;
+begin
+  update public.meme_estado set plateia = plateia || '{"escondida":false}'::jsonb, atualizado_em = now()
+   where id = 1 and coalesce((plateia->>'ligada')::boolean, false) and coalesce((plateia->>'escondida')::boolean, false);
+  get diagnostics pl = row_count;
+  select escondidos into ids from public.meme_estado where id = 1;
+  if ids is null and pl = 0 then return 0; end if;
+  if ids is not null then
+    update public.meme_itens set visivel = true, atualizado_por = m.nome, atualizado_em = now() where id = any(ids);
+    get diagnostics n = row_count;
+    update public.meme_estado set escondidos = null, atualizado_em = now() where id = 1;
+  end if;
+  perform public.meme__log(m.nome, 'TROUXE DE VOLTA', (n + pl) || ' na tela');
+  return n + pl;
+end $$;
+
+-- mesma regra das outras funções: rodam como meme_exec (só enxergam a sala da vez) e só o painel chama
+alter function public.meme_plateia_set(text, jsonb) owner to meme_exec;
+alter function public.meme_esconder_tudo(text) owner to meme_exec;
+alter function public.meme_trazer_de_volta(text) owner to meme_exec;
+revoke all on function public.meme_plateia_set(text, jsonb) from public;
+grant execute on function public.meme_plateia_set(text, jsonb) to anon, authenticated, service_role;
+select 'patch21 ok' as ok;
+
 -- ---------- PERMISSÕES (de novo, para pegar as funções criadas acima) ----------
 do $$
 declare f text;

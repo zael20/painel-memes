@@ -252,6 +252,9 @@ Depois, no painel, use **"Sou o dono e é a primeira vez"** de novo.
 |---|---|
 | `painel.html` | Painel do dono e dos mods (PC ou celular). |
 | `overlay.html` | Vai no OBS (Fonte de Navegador 1920x1080). Mostra os alertas, toca os sons e cuida da fila. |
+| `plateia.html` | 🪑 Plateia do chat: quem fala no chat vira um boneco na parte de baixo da live. O overlay abre sozinho; liga na aba **Plateia** do painel. |
+| `avatar.html` | Página do `!avatar`: o público monta o boneco e copia o comando `!look` para colar no chat. |
+| `avatar.js` | Desenho do boneco, usado pelas duas páginas acima. |
 | `cardapio.html` | Página pública com os alertas e os preços em bits. |
 | `config.js` | Endereço do **seu** Supabase + chave pública. |
 | `setup.sql` | Cria tudo no banco (rode uma vez). No fim tem como desinstalar. |

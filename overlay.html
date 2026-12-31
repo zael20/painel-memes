@@ -12,6 +12,7 @@
 -->
 <style>
   html, body { margin:0; padding:0; width:1920px; height:1080px; overflow:hidden; background:transparent; }
+  #plateia { position:absolute; left:0; top:0; width:1920px; height:1080px; border:0; z-index:-1; pointer-events:none; background:transparent; }   /* atrás de todos os memes */
   .m { position:absolute; left:0; top:0; transform-origin:50% 50%; pointer-events:none; }
   .m img, .m video { display:block; width:100%; height:auto; }
   .m .txt { position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:1400px; white-space:pre-wrap; text-align:center;
@@ -192,8 +193,35 @@ function desenhar() {
     else aplicarAnimacao(e, it);
     aplicarTexto(e, it);
   }
+  plateiaAplicar();
   try { publicarLogo(); } catch {}
   if (TESTE) setStatus(`ok • ${els.size} na tela • ${itens.size} memes • ${new Date().toLocaleTimeString()}`);
+}
+
+// ================= 🪑 PLATEIA DO CHAT (plateia.html num quadro transparente, atrás dos memes) =================
+// Só existe enquanto estiver ligada no painel (meme_estado.plateia). ESCONDER TUDO só esconde: quem estava sentado continua lá.
+let plEl = null, plSig = '', plLimpar = 0, plCanal = '';
+const plApi = () => { try { return plEl && plEl.contentWindow && plEl.contentWindow.__plateia || null; } catch { return null; } };
+function plateiaAplicar() {
+  const p = estado.plateia || {}, canal = String((tw && tw.canal) || '').trim().toLowerCase();
+  if (!p.ligada || !canal) { if (plEl) { plEl.remove(); plEl = null; } plSig = ''; plLimpar = p.limpar || 0; return; }
+  const c = estado.camera || {};
+  const cfg = { lugares: p.lugares, tamanho: p.tamanho, posicao: p.posicao, balao: p.balao, palco: p.palco, espera: p.espera, sair: p.sair, ignorar: p.ignorar,
+                camera: c.w ? [c.x, c.y, c.w, c.h].join(',') : '' };
+  for (const k in cfg) if (cfg[k] === undefined || cfg[k] === null) delete cfg[k];
+  const enviar = () => { const w = plApi(); if (!w) return false; w.aplicar(cfg); w.mostrar(!p.escondida); return true; };
+  if (!plEl || plCanal !== canal) {
+    if (plEl) plEl.remove();
+    plCanal = canal; plSig = ''; plLimpar = p.limpar || 0;
+    plEl = document.createElement('iframe'); plEl.id = 'plateia';
+    plEl.onload = () => { plSig = ''; plateiaAplicar(); };
+    plEl.src = 'plateia.html?' + new URLSearchParams({ ...cfg, canal });
+    document.body.prepend(plEl);
+  }
+  plEl.style.display = p.escondida ? 'none' : '';
+  const sig = JSON.stringify([cfg, !!p.escondida]);
+  if (sig !== plSig && enviar()) plSig = sig;
+  if ((p.limpar || 0) !== plLimpar && plApi()) { plLimpar = p.limpar || 0; plApi().limpar(); }
 }
 
 // ================= 🧲 ÍMÃ: imagem segue o rosto =================
@@ -408,6 +436,7 @@ function publicarFila() {
     tocados,
     roleta: roletaEl ? { id: roletaEl.dataset.rid, res: roletaEl.dataset.res || '' } : null,
     na_tela: [...els.keys()],
+    plateia: plApi() ? plApi().estado().pessoas : null,
     sons: [...audios.entries()].filter(([, l]) => l.some(a => !a.paused)).map(([id]) => id)
   } }).catch(() => {});
 }
@@ -420,7 +449,7 @@ setInterval(publicarFila, 3000);
 
 function comando(c) {
   const it = itens.get(c.item_id);
-  if (c.acao === 'parar_tudo') { fila = []; atual = null; clearTimeout(filaTimer); pararRoleta(); pararTudo(); publicarFila(); return; }
+  if (c.acao === 'parar_tudo') { if (plEl) plEl.style.display = 'none'; fila = []; atual = null; clearTimeout(filaTimer); pararRoleta(); pararTudo(); publicarFila(); return; }
   if (c.acao === 'roleta') { const r = roletas.get(c.extra && c.extra.roleta); if (r) enfileirarRoleta(r, c.quem, c.extra && c.extra.agora, c.extra && c.extra.ganhador); return; }
   if (c.acao === 'limpar_fila') return limparFila();
   if (c.acao === 'pular') return pularAtual();
@@ -686,7 +715,7 @@ function twConectar() {
 async function twCarregar() {
   const r = await sb.from('meme_twitch').select('*').eq('sala', CFG.SALA).eq('id', 1).maybeSingle();
   if (r.error || !r.data) return;
-  tw = r.data;
+  tw = r.data; plateiaAplicar();
   const rr = await sb.from('meme_regras').select('*').eq('sala', CFG.SALA);
   if (!rr.error) regrasBits = rr.data;
   const sig = [tw.ativo, tw.canal].join('|');

@@ -238,6 +238,7 @@
     <button data-aba="arquivos">📁 Arquivos</button>
     <button data-aba="dono" class="soDono">⚙️ Configurações</button>
     <button data-aba="roleta">🎡 Roleta</button>
+    <button data-aba="plateia">🪑 Plateia</button>
     <button data-aba="relatorios" class="soDono">📊 Relatórios</button>
     <button data-aba="ajuda">❓ Como funciona</button>
   </nav>
@@ -513,6 +514,52 @@
       </div>
     </div>
     <div class="card"><h2>Suas roletas</h2><div id="listaRoletas" style="display:grid;gap:10px"></div></div>
+  </section>
+
+  <!-- ===== PLATEIA DO CHAT ===== -->
+  <section class="aba oculto" id="aba-plateia">
+    <div class="guia"><b>Plateia do chat:</b> quem fala no chat vira um boneco sentado na parte de baixo da live. Aparece no mesmo overlay do OBS, atrás dos memes. Tudo aqui muda na hora.</div>
+    <div class="duas">
+      <div class="card">
+        <h2>Controle</h2>
+        <div class="linha"><button id="plLiga" style="font-size:16px;padding:12px 18px"></button><button id="plLimpar" title="Esvazia os lugares. Quem falar de novo senta de novo.">🧹 limpar lugares</button></div>
+        <p class="sub" id="plStatus" style="margin:8px 0 14px"></p>
+        <div class="grade">
+          <label for="plLugares">Lugares</label><input id="plLugares" type="range" min="4" max="24" step="1"><span class="v" id="plLugaresV"></span>
+          <label for="plTamanho">Tamanho</label><input id="plTamanho" type="range" min="30" max="130" step="5"><span class="v" id="plTamanhoV"></span>
+        </div>
+        <div class="form" style="margin-top:12px">
+          <label for="plPosicao">Posição</label><select id="plPosicao"><option value="centro">centro</option><option value="esquerda">esquerda</option><option value="direita">direita</option></select>
+          <label for="plEspera">Espera entre arremessos</label><span><input id="plEspera" type="number" min="0" max="600" style="width:80px"> segundos por pessoa</span>
+          <label for="plSair">Sai se ficar calado</label><span><input id="plSair" type="number" min="1" max="600" style="width:80px"> minutos</span>
+          <span>Mostrar</span><span class="linha"><label><input type="checkbox" id="plBalao"> balão com a mensagem</label><label><input type="checkbox" id="plPalco"> palco roxo</label></span>
+          <label for="plIgnorar">Não entram (bots)</label><input id="plIgnorar" maxlength="300" placeholder="nome do bot, outro nome">
+        </div>
+        <p class="sub" style="margin-top:8px">Nightbot, StreamElements e outros bots comuns já ficam de fora.</p>
+      </div>
+      <div class="card">
+        <h2>Prévia <span class="sub">(chat de mentira)</span></h2>
+        <div id="plPrevia" style="position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;border:1px solid var(--borda);background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px">
+          <div id="plCam" style="position:absolute;outline:2px dashed #3ddc84;color:#3ddc84;font-size:11px;padding:2px 4px">câmera</div>
+        </div>
+        <p class="sub" style="margin-top:6px">O ovo cai no quadro verde. Para mudar o lugar dele: 🎬 Alertas → 🧲 → "Onde a câmera aparece na live".</p>
+      </div>
+    </div>
+    <div class="duas">
+      <div class="card">
+        <h2>Comandos do chat</h2>
+        <p><code>!ovo</code> <code>!tomate</code> <code>!flor</code> joga na streamer. Com <code>@nome</code>, joga na pessoa.</p>
+        <p><code>!sentar 5</code> escolhe o lugar. <code>!sair</code> sai. <code>!pular</code> <code>!virar</code> mexem o boneco.</p>
+        <p>Só dono e mods: <code>!tirar @nome</code> <code>!plateia off</code> <code>!plateia on</code> <code>!plateia limpar</code></p>
+      </div>
+      <div class="card">
+        <h2>!avatar: cada um monta o seu boneco</h2>
+        <p>Página para o público: <a id="plAvatar" target="_blank" rel="noopener" style="color:var(--cor2)"></a></p>
+        <p class="sub">A pessoa monta o boneco, copia o comando <code>!look</code> e cola no chat. Quem não editar continua com um boneco aleatório.</p>
+        <p>Para o StreamElements responder <code>!avatar</code>, um mod cola isto no chat uma vez:</p>
+        <div class="linha"><code id="plCmdSE" style="word-break:break-all;flex:1"></code><button class="mini pri" id="plCopiar">📋 copiar</button></div>
+      </div>
+    </div>
   </section>
 
   <!-- ===== RELATÓRIOS (só dono) ===== -->
@@ -804,6 +851,7 @@ function abrirAba(nome) {
   document.querySelectorAll('.aba').forEach(s => s.classList.toggle('oculto', s.id !== 'aba-' + nome));
   if (nome === 'vivo') { renderPalco(); requestAnimationFrame(() => limitarFileiras()); }
   if (nome === 'roleta') rolAtualizar();
+  plPreviaLigar(nome === 'plateia');
   if (nome === 'relatorios' && !REL.dados) relPeriodo('7');
 }
 document.querySelectorAll('nav.abas button').forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
@@ -847,6 +895,72 @@ async function liveTwitch() {
   });
 }
 $('verLive').onchange = () => { try { localStorage.setItem('meme_verLive', $('verLive').checked ? '1' : '0'); } catch {} liveTwitch(); };
+
+// ---------------- 🪑 plateia do chat ----------------
+const PL_PADRAO = { ligada: false, lugares: 16, tamanho: 55, posicao: 'centro', balao: true, palco: true, espera: 8, sair: 15, ignorar: '' };
+const plAtual = () => ({ ...PL_PADRAO, ...(estado.plateia || {}) });
+function plCfg() {   // o que vai para plateia.html (o mesmo que o overlay manda)
+  const p = plAtual(), c = estado.camera || {}, o = {};
+  for (const k of ['lugares', 'tamanho', 'posicao', 'balao', 'palco', 'espera', 'sair', 'ignorar']) o[k] = p[k];
+  if (c.w) o.camera = [c.x, c.y, c.w, c.h].join(',');
+  return o;
+}
+function plStatus() {
+  const p = plAtual(), e = $('plStatus'); let t;
+  if (!('plateia' in estado)) t = '⚠️ Falta rodar o patch21 no banco (SQL Editor do Supabase).';
+  else if (!p.ligada) t = 'Desligada.';
+  else if (!liveCanal) t = '⚠️ Falta o canal da Twitch em ⚙️ Configurações.';
+  else if (p.escondida) t = '⛔ Escondida pelo ESCONDER TUDO. ↩️ TRAZER DE VOLTA mostra de novo.';
+  else if (!overlayAberto()) t = '⚠️ Ligada, mas o overlay do OBS está fechado.';
+  else t = '🟢 Na live. ' + (filaDados && filaDados.plateia != null ? filaDados.plateia + ' de ' + p.lugares + ' lugares ocupados.' : '');
+  if (e.textContent !== t) e.textContent = t;
+}
+function renderPlateia() {
+  const p = plAtual(), bt = $('plLiga'), por = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
+  bt.textContent = p.ligada ? '⏹ Desligar a plateia' : '▶ Ligar a plateia'; bt.className = p.ligada ? 'on' : 'pri';
+  por('plLugares', p.lugares); por('plTamanho', p.tamanho); por('plPosicao', p.posicao); por('plEspera', p.espera); por('plSair', p.sair); por('plIgnorar', p.ignorar);
+  $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%';
+  $('plBalao').checked = p.balao; $('plPalco').checked = p.palco;
+  plStatus(); plPreviaAtualizar();
+}
+async function plSalvar(campos) {
+  const antes = estado.plateia;
+  estado.plateia = { ...plAtual(), ...campos }; renderPlateia();   // mostra na hora
+  try { estado.plateia = await rpc('meme_plateia_set', { p: campos }); } catch { estado.plateia = antes; if (antes === undefined) delete estado.plateia; }
+  renderPlateia();
+}
+$('plLiga').onclick = () => plSalvar({ ligada: !plAtual().ligada });
+$('plLimpar').onclick = async () => { await plSalvar({ limpar: true }); try { $('plPrevia').querySelector('iframe').contentWindow.__plateia.limpar(); } catch {} };
+for (const [id, campo] of [['plLugares', 'lugares'], ['plTamanho', 'tamanho'], ['plEspera', 'espera'], ['plSair', 'sair']])
+  $(id).onchange = e => { if (e.target.value === '') { renderPlateia(); return; } plSalvar({ [campo]: Math.max(+e.target.min, Math.min(+e.target.max, Math.round(+e.target.value))) }); };
+$('plLugares').oninput = $('plTamanho').oninput = () => { $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%'; };
+$('plPosicao').onchange = e => plSalvar({ posicao: e.target.value });
+$('plIgnorar').onchange = e => plSalvar({ ignorar: e.target.value });
+$('plBalao').onchange = e => plSalvar({ balao: e.target.checked });
+$('plPalco').onchange = e => plSalvar({ palco: e.target.checked });
+function plPreviaAtualizar() {
+  const P = $('plPrevia'), f = P.querySelector('iframe'); if (!f) return;
+  const k = P.clientWidth / 1920, c = { x: 560, y: 200, w: 800, h: 450, ...(estado.camera || {}) };
+  f.style.transform = `scale(${k})`;
+  Object.assign($('plCam').style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
+  const o = plCfg(), sig = JSON.stringify(o);
+  try { const w = f.contentWindow.__plateia; if (w && f.dataset.sig !== sig) { w.aplicar(o); f.dataset.sig = sig; } } catch {}
+}
+function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
+  const P = $('plPrevia'); let f = P.querySelector('iframe');
+  if (!on) { if (f) f.remove(); return; }
+  if (!f) {
+    f = document.createElement('iframe'); f.title = 'Prévia da plateia'; f.tabIndex = -1;
+    f.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none';
+    f.onload = plPreviaAtualizar; f.src = 'plateia.html?' + new URLSearchParams({ ...plCfg(), teste: 1 }); P.append(f);
+  }
+  renderPlateia();
+}
+addEventListener('resize', plPreviaAtualizar);
+{ const l = new URL('avatar.html', location.href.split(/[?#]/)[0]).href;
+  $('plAvatar').textContent = $('plAvatar').href = l;
+  $('plCmdSE').textContent = '!command add !avatar Monte o seu boneco da plateia: ' + l; }
+$('plCopiar').onclick = async () => { try { await navigator.clipboard.writeText($('plCmdSE').textContent); toast('📋 Copiado! Cole no chat da Twitch.'); } catch { toast('Selecione o texto e aperte Ctrl+C'); } };
 
 // ---------------- aviso (o dono deixa um recado que aparece ao abrir o painel) ----------------
 // Passos separados por uma linha "---". Linha "COPIAR: texto" vira caixinha com botão 📋 copiar.
@@ -912,7 +1026,7 @@ async function carregarTudo() {
   tudo();
   liveTwitch();
 }
-function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); renderRoletas(); }
+function tudo() { renderFila(); renderCenas(); renderPalco(); renderVivo(); renderAjustes(); renderArquivos(); renderAlertas(); renderFormAlerta(); renderPresets(); renderGatilhos(); renderRegras(); renderMods(); renderTwitchNomes(); renderRoletas(); renderPlateia(); }
 
 let canal;
 function ligarTempoReal() {
@@ -927,7 +1041,7 @@ function ligarTempoReal() {
       }
       tudo();
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderFila(); if (!camCfg) camDesenhar(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => { if (p.new) { estado = p.new; renderCenas(); renderPalco(); renderFila(); renderPlateia(); if (!camCfg) camDesenhar(); } })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meme_comandos' }, p => simComando(p.new))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_cenas' }, () => recarregar('meme_cenas'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_presets' }, () => recarregar('meme_presets'))
@@ -1039,7 +1153,7 @@ $('btPanico').onclick = async () => {
 };
 $('btVolta').onclick = async () => {
   let n = 0; try { n = await rpc('meme_trazer_de_volta'); } catch { return; }
-  toast(n ? `↩️ ${n} voltaram para a tela` : 'Nada para trazer de volta (só volta o que estava 📌 fixo antes do ESCONDER TUDO).');
+  toast(n ? `↩️ ${n} de volta na tela` : 'Nada para trazer de volta (só volta a 🪑 plateia e o que estava 📌 fixo antes do ESCONDER TUDO).');
   await carregarTudo();
 };
 
@@ -1051,7 +1165,7 @@ function pararAlerta(it) {
 // ---------------- FILA (o overlay no OBS manda a fila por broadcast) ----------------
 let filaDados = null, filaVisto = 0, realVisto = 0;
 const canalFila = sb.channel(CFG.CANAL_FILA);
-canalFila.on('broadcast', { event: 'fila' }, ({ payload }) => { filaDados = payload; filaVisto = realVisto = Date.now(); renderFila(); renderPalco(); })
+canalFila.on('broadcast', { event: 'fila' }, ({ payload }) => { filaDados = payload; filaVisto = realVisto = Date.now(); plStatus(); renderFila(); renderPalco(); })
   .subscribe(st => { if (st === 'SUBSCRIBED') canalFila.send({ type: 'broadcast', event: 'pedir', payload: {} }).catch(() => {}); });
 function renderFila() {
   const modo = estado.modo_fila === 'juntos' ? 'juntos' : 'fila';
@@ -1976,6 +2090,8 @@ const TOUR = [
   { ic: '🔎', aba: 'ajuda', alvo: elId('comoBusca'), titulo: 'Ficou com dúvida?', itens: ['Digite o que quer fazer', 'Clique em <b>👉 me mostra</b>', 'Pronto! 🎉'] }
 ];
 const COMO = [
+  { q: 'Ligar a plateia do chat (bonecos) na live', p: ['🪑 Plateia → ▶ Ligar a plateia.', 'Se tampar o jogo: diminua o Tamanho ou mude a Posição.', '⛔ ESCONDER TUDO também esconde a plateia.'], aba: 'plateia', alvo: 'plLiga' },
+  { q: 'Fazer o !avatar responder com o link do boneco', p: ['🪑 Plateia → !avatar → 📋 copiar.', 'Um mod cola no chat da Twitch uma vez. O StreamElements passa a responder.'], aba: 'plateia', alvo: 'plCmdSE' },
   { q: 'Enviar imagem, GIF, vídeo ou som', p: ['Abra 📁 Arquivos.', 'Arraste os arquivos para a caixa (ou clique nela e escolha).', 'Até 15 MB cada. Imagem PNG/JPG passa pelo recorte de fundo antes de salvar.'], aba: 'arquivos', alvo: 'drop' },
   { q: 'Recortar / tirar o fundo de uma imagem', p: ['Ao enviar PNG/JPG, a IA já tira o fundo sozinha.', 'Ajuste com a borracha (apaga) ou restaurar (traz de volta) e clique em usar.', 'Para refazer depois: 📁 Arquivos → ✂️ na imagem.', 'Vídeo com fundo verde: ao enviar abre o 🟩 tirar fundo (ou 🟩 no vídeo já enviado).'], aba: 'arquivos', alvo: 'galImg' },
   { q: 'Criar um alerta (imagem + som + tempo)', p: ['Abra 🎬 Alertas.', 'Nome curto (ex.: susto1).', 'Clique na imagem/GIF e escolha o som.', 'Deixe "automático" para usar o tempo do áudio + 1 s.', '💾 Salvar alerta. ⚡ testar na live mostra na hora.'], aba: 'alertas', alvo: 'faNome' },

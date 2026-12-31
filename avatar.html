@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte o seu boneco da plateia</title>
+<meta name="description" content="Escolha pele, cabelo, roupa, rosto e acessório e use o seu boneco na live.">
+<!-- Página do !avatar: não tem login nem banco. Ela só monta o comando !look, que a pessoa cola no chat. -->
+<style>
+  :root { color-scheme:dark; --fundo:#15102f; --caixa:#221949; --linha:#4a3a8c; --txt:#f3f0ff; --sub:#b9afe0; --ouro:#ffcf33; --tinta:#17182a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fundo); color:var(--txt); font:17px/1.45 "Segoe UI",system-ui,sans-serif; padding-bottom:170px; }
+  main { max-width:640px; margin:auto; padding:16px; }
+  h1 { font-size:26px; line-height:1.15; margin:4px 0 6px; }
+  p { margin:0; } .sub { color:var(--sub); font-size:15px; }
+  .palco { position:sticky; top:0; z-index:2; background:var(--fundo); padding:8px 0; }
+  .palco canvas { display:block; width:100%; height:auto; border-radius:14px; background:linear-gradient(#2a1d5c,#1c1440); border-top:4px solid #8b5cf6; }
+  fieldset { border:0; margin:18px 0 0; padding:0; min-width:0; }
+  legend { font-weight:700; padding:0; margin-bottom:8px; }
+  .ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; }
+  .ops.cores { grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); }
+  label { position:relative; display:block; cursor:pointer; }
+  label input { position:absolute; inset:0; opacity:0; margin:0; width:100%; height:100%; cursor:pointer; }
+  .op { display:block; min-height:52px; border:3px solid transparent; border-radius:12px; background:var(--caixa); text-align:center; font-size:14px; padding:4px; }
+  .op canvas { display:block; width:76px; height:76px; margin:auto; }
+  .cores .op { padding:0; }
+  input:checked + .op { border-color:var(--ouro); }
+  input:focus-visible + .op, button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .barra { position:fixed; left:0; right:0; bottom:0; z-index:3; background:var(--caixa); border-top:1px solid var(--linha); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .barra > div { max-width:608px; margin:auto; }
+  .lin { display:flex; gap:10px; align-items:stretch; }
+  #cmd { flex:1; min-width:0; background:var(--fundo); border:1px solid var(--linha); border-radius:10px; padding:12px; font:700 18px ui-monospace,Consolas,monospace; user-select:all; white-space:nowrap; overflow:auto; }
+  button { min-height:50px; border:0; border-radius:10px; padding:0 18px; font:700 17px inherit; font-family:inherit; cursor:pointer; background:var(--ouro); color:var(--tinta); }
+  button.sec { background:var(--caixa); color:var(--txt); border:1px solid var(--linha); margin-top:14px; }
+  #dica { margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Monte o seu boneco</h1>
+  <p class="sub">Ele senta na plateia da live quando você fala no chat.</p>
+  <div class="palco"><canvas id="previa" width="1200" height="440" role="img" aria-label="Seu boneco de frente e de costas"></canvas></div>
+  <button class="sec" id="sorte" type="button">Sortear um boneco</button>
+  <div id="campos"></div>
+</main>
+<div class="barra"><div>
+  <div class="lin"><div id="cmd"></div><button id="copiar" type="button">Copiar</button></div>
+  <p class="sub" id="dica" aria-live="polite">Copie e cole no chat da live.</p>
+</div></div>
+<script src="avatar.js?v=1"></script>
+<script>
+'use strict';
+const A = window.AVATAR, $ = id => document.getElementById(id);
+const TITULOS = { pele:'Pele', cabelo:'Cabelo', tomCabelo:'Cor do cabelo', roupa:'Roupa', cor:'Cor da roupa', rosto:'Rosto', acessorio:'Acessório' };
+const AMOSTRA = { pele: i => A.PELES[i], tomCabelo: i => A.CABELOS[i], cor: i => A.CORES[A.NOMES_COR[i]] };
+let look = null;
+try { look = A.ler(localStorage.getItem('avatar_look')); } catch {}
+const sortear = () => Object.fromEntries(A.CAMPOS.map(c => [c, Math.floor(Math.random() * A.OPCOES[c].length)]));
+look = look || sortear();
+
+for (const c of A.CAMPOS) {
+  const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div');
+  l.textContent = TITULOS[c]; d.className = 'ops' + (AMOSTRA[c] ? ' cores' : '');
+  A.OPCOES[c].forEach((nome, i) => {
+    const lb = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span');
+    r.type = 'radio'; r.name = c; r.value = i; r.setAttribute('aria-label', nome); s.className = 'op'; lb.title = nome;
+    if (AMOSTRA[c]) s.style.background = AMOSTRA[c](i);
+    else { const cv = document.createElement('canvas'); cv.width = cv.height = 152; cv.dataset.c = c; cv.dataset.i = i; s.append(cv, nome); }
+    r.onchange = () => { look = { ...look, [c]: i }; mudou(); };
+    lb.append(r, s); d.append(lb);
+  });
+  f.append(l, d); $('campos').append(f);
+}
+function mudou() {
+  for (const c of A.CAMPOS) document.querySelector(`input[name="${c}"][value="${look[c]}"]`).checked = true;
+  $('cmd').textContent = '!look ' + A.codigo(look);
+  $('dica').textContent = 'Copie e cole no chat da live.';
+  try { localStorage.setItem('avatar_look', A.codigo(look)); } catch {}
+  document.querySelectorAll('.op canvas').forEach(cv => {   // miniatura de cada opção, já com o resto do seu boneco
+    const g = cv.getContext('2d'), roupa = cv.dataset.c === 'roupa';
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 152, 152);
+    g.translate(76, roupa ? 172 : 198); g.scale(roupa ? 1.25 : 1, roupa ? 1.25 : 1);
+    A.desenhar(g, { ...look, [cv.dataset.c]: +cv.dataset.i }, { frente: true });
+  });
+}
+$('sorte').onclick = () => { look = sortear(); mudou(); };
+$('copiar').onclick = async () => {
+  const t = $('cmd').textContent; let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch {
+    const s = getSelection(), r = document.createRange(); r.selectNodeContents($('cmd')); s.removeAllRanges(); s.addRange(r);
+    try { ok = document.execCommand('copy'); } catch {}
+  }
+  $('dica').textContent = ok ? 'Copiado! Agora cole no chat da live e envie.' : 'Segure o dedo no comando para copiar.';
+};
+const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function quadro(t) {
+  const g = $('previa').getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1200, 440);
+  [[360, true], [840, false]].forEach(([x, frente], i) => {
+    g.save(); g.translate(x, 385); g.scale(1.75, 1.75); A.pufe(g, i);
+    A.desenhar(g, look, { frente, resp: parado ? 0 : Math.sin(t / 620 + i) * 1.6, fechado: !parado && frente && t % 3600 < 130 }); g.restore();
+  });
+  g.textAlign = 'center'; g.fillStyle = '#b9afe0'; g.font = '30px "Segoe UI",system-ui,sans-serif'; g.fillText('quando você fala', 360, 428); g.fillText('assistindo', 840, 428);
+  requestAnimationFrame(quadro);
+}
+mudou(); requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
