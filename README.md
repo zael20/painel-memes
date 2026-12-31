@@ -260,6 +260,7 @@ Depois, no painel, use **"Sou o dono e é a primeira vez"** de novo.
 | `avatar-foto.js` | "Usar minha foto": lê o rosto no próprio aparelho (a foto não é enviada) e monta um boneco parecido. |
 | `avatar-reserva.webp` | Bonecos prontos, para computador sem placa de vídeo. |
 | `vendor/three-avatar.min.js` | [three.js](https://threejs.org/) (licença MIT), só com o que o boneco usa. |
+| `avatar-pecas.js` | Peças do boneco modeladas com IA ([TripoSG](https://github.com/VAST-AI-Research/TripoSG), licença MIT) a partir de desenhos nossos. |
 | `cardapio.html` | Página pública com os alertas e os preços em bits. |
 | `config.js` | Endereço do **seu** Supabase + chave pública. |
 | `setup.sql` | Cria tudo no banco (rode uma vez). No fim tem como desinstalar. |

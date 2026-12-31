@@ -27,6 +27,16 @@
       return H.C.D(dir(az, el), (S ? w * (1 + S.a * cos(u * 2 * PI * S.n + sin(v * 5) * (S.s || 0)) * suave(0, .35, t)) : w) * k - (t >= 1 ? .03 : 0));
     }, o.nu || (S ? S.n * 6 : 40), o.nv || 16, (u, v, p) => { const S1 = S ? Math.round(u * S.n) : 0; return tom(H.tinta(min(1, v * (o.ponta || 1)), p, S1), S ? .9 + .1 * cos(u * 2 * PI * S.n) : 1); }, { mat: 'p' });
   }
+  /* cabelo modelado fora (avatar-pecas.js), vestido na cabeça: cada ponto vira direção + altura e é recolocado em cima do crânio
+     da pessoa, então serve em qualquer formato de rosto. borda: até onde desce; h: volume */
+  function peruca(m, H, nome, o) {
+    const b0 = linha(-14, -27, -20), b = az => o.borda(az) - H.cres * mix(9, 30, suave(35, 80, abs(((az + 180) % 360 + 360) % 360 - 180))), k = o.h * H.vol, teto = m.filtro ? .1 : 9;   // com chapéu o cabelo assenta
+    m.sup((u, v) => { const az = u * 360; return H.C.D(dir(az, mix(90, b(az) + 9, v)), .012); }, 40, 14, (u, v, p) => tom(H.tinta(.3, p, 0), .7), { mat: 'p' });
+    m.peca(nome, [(p, s) => H.tinta(suave(90, 185, s), p, 0)], ['p'], { forma: p => {
+      const x = p[0], y = p[1] + .2, z = p[2], L = hypot(x, y, z), az = Math.atan2(x, z) / G, e = Math.asin(y / L) / G, a = b0(az), t = (90 - e) / (90 - a);
+      return H.C.D(dir(az, mix(90, b(az), t)), min(teto, max(.035, (L - .7) * k)));
+    } });
+  }
   // lateral raspada: some aos poucos na pele
   function degrade(m, H, o = {}) {
     const b = o.borda || linha(o.f || 38, 2, o.nuca || -22), alto = o.alto || 46, c = H.tinta(.6, null, 0), forca = o.forca == null ? .96 : o.forca, ini = o.ini || .1;
@@ -131,7 +141,7 @@
     raspado: (m, H) => degrade(m, H, { alto: 89, forca: .82, nitido: 3.2, tudo: 1, ini: .02 }),
     'raspado com risca': (m, H) => degrade(m, H, { alto: 89, forca: .82, nitido: 3.2, tudo: 1, ini: .02, risca: 1 }),
     topete: (m, H) => { degrade(m, H); capa(m, H, { borda: linha(38, 30, 22), vol: .12 }); const A = 1 + .65 * H.cres; for (let i = 0; i < 17; i++) { const u = i / 16, a = mix(-52, 52, u), s = acaso(i), k = cos(a * G * 1.2), ps = [H.C.D(dir(a, 35), .02), H.C.D(dir(a * .96, 45), .2 * k * A + .07), H.C.D(dir(a * .9, 62), (.42 * k * A + .08) * H.vol), H.C.D(V.norm([sin(a * G) * .62, 1, -.12]), (.4 * k * A + .07) * H.vol), H.C.D(V.norm([sin(a * G) * .62, .85, -.62]), .2 * k + .08), H.C.D(V.norm([sin(a * G) * .6, .6, -.95]), .05)]; mecha(m, H, ps, t => .14 * (.55 + .5 * sin(min(1, t * 1.4) * PI * .8)) * (.9 + s * .3), i, { nv: 18, ach: .6 }); } },
-    'bagunçado': (m, H) => { capa(m, H, { borda: linha(38, 4, -24), vol: .14 }); tufos(m, H, { n: 165, ate: 1.42, dentro: topo(linha(36, 10, -20)), fluxo: (d, a, e, i) => V.soma(doRedemoinho(d), [acaso(i) - .5, acaso(i + 40) * .5, acaso(i + 80) - .5], 1.5), comp: 32, r: .115, sobe: .24, base: .08, pe: 1, solto: 1, ponta: .95 }); },
+    'bagunçado': (m, H) => peruca(m, H, 'cabelo', { borda: linha(17, -8, -30), h: 1.15 }),
     mullet: (m, H) => { longo(m, H, { de: 116, y: -1.42, n: 15, vol: .1, onda: .035, abre: .04, preso: 1 }); capa(m, H, { borda: linha(37, 12, -18), vol: .12 }); tufos(m, H, { n: 165, ate: 1.25, dentro: topo(linha(43, 18, -8)), fluxo: doRedemoinho, comp: 27, r: .11, sobe: .15, base: .08, solto: .6 }); },
     'crespo curto': (m, H) => { degrade(m, H); crespo(m, H, { borda: linha(37, 26, 16), vol: .12, r: .072, n: 420 }); },
     arrepiado: (m, H) => { degrade(m, H, { alto: 40 }); capa(m, H, { borda: linha(37, 26, 14), vol: .1 }); tufos(m, H, { n: 120, ate: .95, dentro: topo(linha(33, 24, 12)), fluxo: d => [d[0] * .4, .9, d[2] * .3 + .35], comp: 16, r: .115, sobe: .4, base: .04, pe: 1, solto: .4, ponta: .97, fino: 1.3 }); },

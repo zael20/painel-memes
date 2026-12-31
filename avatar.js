@@ -115,7 +115,7 @@
   function fotografar(g, q, N = 16) { preparar(q); for (let i = 0; i < N; i++) passada(g, q, i, N); return revelar(N); }
 
   // ---------- plateia ---------- medidas: 1 unidade do boneco = U pixels da live quando a escala é 1. O ponto (0, 0) é o chão, no meio do assento
-  const U = 43, EL = 11, QUADRO = { x: 2.35, baixo: .75, alto: 6.1 }, FRENTE = 1.5;   // FRENTE = quanto ele anda para a frente quando levanta
+  const U = 43, EL = 11, QUADRO = { x: 2.35, baixo: .75, alto: 6.7 }, FRENTE = 1.5;   // FRENTE = quanto ele anda para a frente quando levanta
   const VISTAS = {
     costas: d => ({ pose: 'sentado', banco: 1, giro: PI + d.vira, giroBanco: PI, ny: d.olha }), banco: () => ({ so: 'banco', giro: PI }),
     frente: () => ({ pose: 'pe' }), fala: () => ({ pose: 'pe', cara: 'fala' }), fechado: () => ({ pose: 'pe', cara: 'fechado' }), aceno: () => ({ pose: 'aceno' }), aceno2: () => ({ pose: 'aceno2', nz: -.05 }), gesto: () => ({ pose: 'gesto', nz: .05 }), gestoFala: () => ({ pose: 'gesto', cara: 'fala', nz: .05 }), pousa: () => ({ pose: 'pousa', y: -.24, nx: .1 }), acenoFala: () => ({ pose: 'aceno', cara: 'fala' }),
@@ -181,7 +181,7 @@
   // evita dois bonecos iguais enquanto houver um da reserva sem uso
   const vagoRes = i => { const u = RES.uso, m = min(...u); while (u[i] > m) i = (i + 1) % RES.n; u[i]++; return i; };
   function pedeReserva() {
-    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp?v=7';
+    if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp?v=9';
   }
 
   // sombreado redondo, usado nos objetos arremessados

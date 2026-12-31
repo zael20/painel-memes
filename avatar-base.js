@@ -26,6 +26,9 @@
 
   // ---------- malha: junta tudo que tem o mesmo material num desenho só ----------
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), eu = new T.Euler(), v3 = new T.Vector3(), s3 = new T.Vector3();
+  // abre uma peça guardada no avatar-pecas.js (uma vez só): p = pontos, f = triângulos, z = zona de cor, s = sombra dos vãos
+  const lidas = {}, bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const lePeca = nome => { if (lidas[nome]) return lidas[nome]; const P = B.PECAS[nome], q = new Uint16Array(bytes(P.v).buffer), p = new Float32Array(q.length); for (let i = 0; i < q.length; i++) p[i] = P.lo[i % 3] + q[i] / 65535 * (P.hi[i % 3] - P.lo[i % 3]); return lidas[nome] = { p, f: new Uint16Array(bytes(P.f).buffer), z: bytes(P.z), s: bytes(P.s) }; };
   class Malha {
     constructor() { this.b = {}; this.p = [new T.Matrix4()]; this.filtro = null; }
     grupo(mat) { return this.b[mat] = this.b[mat] || { p: [], n: [], c: [], u: [], i: [] }; }
@@ -61,6 +64,25 @@
       const inv = o.fora === false ? vira > 0 : vira < 0, S = inv ? -1 : 1;
       for (let k = 0; k < N.length; k += 3) { const l = (hypot(N[k], N[k + 1], N[k + 2]) || 1) * S; g.p.push(P[k], P[k + 1], P[k + 2]); g.n.push(N[k] / l, N[k + 1] / l, N[k + 2] / l); }
       for (let k = 0; k < tri.length; k += 3) inv ? g.i.push(base + tri[k], base + tri[k + 2], base + tri[k + 1]) : g.i.push(base + tri[k], base + tri[k + 1], base + tri[k + 2]);
+      return this;
+    }
+    /* peça modelada fora daqui (avatar-pecas.js). cores e mats: um por zona; cor pode ser função (ponto, sombra);
+       o.forma(p): entorta a peça para caber no corpo, já no espaço dela */
+    peca(nome, cores, mats, o = {}) {
+      const P = lePeca(nome), M = this.p[this.p.length - 1], e = M.elements, n = P.z.length, X = new Float32Array(n * 3), N = new Float32Array(n * 3), f = P.f, neg = M.determinant() < 0, C = cores.map(c => typeof c === 'function' ? c : (c => () => c)(rgb(c)));
+      for (let i = 0; i < n; i++) {
+        let p = [P.p[i * 3], P.p[i * 3 + 1], P.p[i * 3 + 2]]; if (o.forma) p = o.forma(p); const [x, y, z] = p;
+        let q = [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]]; if (this.filtro) q = this.filtro(q[0], q[1], q[2]) || q; X.set(q, i * 3);
+      }
+      for (let i = 0; i < f.length; i += 3) {
+        const a = f[i] * 3, b = f[i + (neg ? 2 : 1)] * 3, c = f[i + (neg ? 1 : 2)] * 3, ux = X[b] - X[a], uy = X[b + 1] - X[a + 1], uz = X[b + 2] - X[a + 2], vx = X[c] - X[a], vy = X[c + 1] - X[a + 1], vz = X[c + 2] - X[a + 2], k = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        for (const j of [a, b, c]) for (let t = 0; t < 3; t++) N[j + t] += k[t];
+      }
+      const feito = new Map(), pega = (g, mat, i) => {
+        const ch = mat + i; let r = feito.get(ch); if (r != null) return r; r = g.p.length / 3; feito.set(ch, r); const j = i * 3, s = P.s[i], luz = s < 160 ? .66 + .34 * suave(70, 160, s) : 1 + .07 * (s - 160) / 30, c = C[P.z[i]]([P.p[j], P.p[j + 1], P.p[j + 2]], s);
+        g.p.push(X[j], X[j + 1], X[j + 2]); g.n.push(...V.norm([N[j], N[j + 1], N[j + 2]])); g.c.push(min(1, c[0] * luz), min(1, c[1] * luz), min(1, c[2] * luz)); g.u.push(0, 0); return r;
+      };
+      for (let i = 0; i < f.length; i += 3) { const mat = mats[min(P.z[f[i]], P.z[f[i + 1]], P.z[f[i + 2]])] || 'f', g = this.grupo(mat); g.i.push(pega(g, mat, f[i]), pega(g, mat, f[i + (neg ? 2 : 1)]), pega(g, mat, f[i + (neg ? 1 : 2)])); }
       return this;
     }
     // peça pronta do three.js
