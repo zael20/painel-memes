@@ -66,6 +66,7 @@
   .salvar label { grid-column:1/-1; font-size:15px; font-weight:500; }
   #nick { min-width:0; height:52px; padding:0 16px; border:2px solid var(--linha); border-radius:14px; background:var(--fundo); font-size:18px; } #nick::placeholder { color:#9486c4; }
   #ok { height:52px; padding:0 24px; border:0; border-radius:14px; background:var(--ouro); color:var(--tinta); font-size:18px; font-weight:600; } #ok:disabled { opacity:.6; }
+  #igual { grid-column:1/-1; margin:-3px 0 2px; font-size:15px; font-weight:500; color:var(--ouro); }
   #aviso { grid-column:1/-1; margin:0; min-height:21px; font-size:15px; color:var(--sub); } #aviso.bom { color:#7ff0ae; } #aviso.ruim { color:#ffb1b8; }
   #aviso code { user-select:all; background:var(--fundo); padding:3px 8px; border-radius:7px; color:var(--ouro); font:600 16px ui-monospace,Consolas,monospace; white-space:nowrap; }
   #aviso button { min-height:36px; margin-left:4px; padding:0 14px; border:0; border-radius:18px; background:var(--ouro); color:var(--tinta); font-weight:600; font-size:15px; }
@@ -101,7 +102,8 @@
 </div>
 <div class="salvar"><form id="form" autocomplete="off">
   <label for="nick">Seu nick da Twitch</label>
-  <input id="nick" name="nick" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="o mesmo do chat"><button id="ok">Salvar</button>
+  <p id="igual">Tem que estar igual ao da Twitch. Se estiver diferente, não vai dar certo.</p>
+  <input id="nick" name="nick" aria-describedby="igual" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="o mesmo do chat"><button id="ok">Salvar</button>
   <p id="aviso" role="status" aria-live="polite">Depois é só falar no chat que ele aparece.</p>
 </form></div>
 <dialog id="fotos" aria-labelledby="fotosT">
