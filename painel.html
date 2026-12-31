@@ -526,13 +526,14 @@
         <p class="sub" id="plStatus" style="margin:8px 0 14px"></p>
         <div class="grade">
           <label for="plLugares">Lugares</label><input id="plLugares" type="range" min="4" max="24" step="1"><span class="v" id="plLugaresV"></span>
-          <label for="plTamanho">Tamanho</label><input id="plTamanho" type="range" min="30" max="130" step="5"><span class="v" id="plTamanhoV"></span>
+          <label for="plTamanho">Tamanho</label><input id="plTamanho" type="range" min="20" max="130" step="1"><span class="v" id="plTamanhoV"></span>
         </div>
         <div class="form" style="margin-top:12px">
-          <label for="plPosicao">Posição</label><select id="plPosicao"><option value="centro">centro</option><option value="esquerda">esquerda</option><option value="direita">direita</option></select>
-          <label for="plEspera">Espera entre arremessos</label><span><input id="plEspera" type="number" min="0" max="600" style="width:80px"> segundos por pessoa</span>
+          <span>Posição</span><span class="linha"><button class="mini" data-plx="0">⬅ esquerda</button><button class="mini" data-plx="960">centro</button><button class="mini" data-plx="1920">direita ➡</button><button class="mini" data-ply="1080">⬇ embaixo</button></span>
+          <label for="plEspera" class="plJoga">Espera entre arremessos</label><span class="plJoga"><input id="plEspera" type="number" min="0" max="600" style="width:80px"> segundos por pessoa</span>
           <label for="plSair">Sai se ficar calado</label><span><input id="plSair" type="number" min="1" max="600" style="width:80px"> minutos</span>
           <span>Mostrar</span><span class="linha"><label><input type="checkbox" id="plBalao"> balão com a mensagem</label><label><input type="checkbox" id="plPalco"> palco roxo</label></span>
+          <span>Brincadeiras</span><label><input type="checkbox" id="plJogar"> deixar o chat usar <code>!ovo</code> <code>!tomate</code> <code>!flor</code> <code>!pular</code></label>
           <label for="plIgnorar">Não entram (bots)</label><input id="plIgnorar" maxlength="300" placeholder="nome do bot, outro nome">
         </div>
         <p class="sub" style="margin-top:8px">Nightbot, StreamElements e outros bots comuns já ficam de fora.</p>
@@ -540,16 +541,18 @@
       <div class="card">
         <h2>Prévia <span class="sub">(chat de mentira)</span></h2>
         <div id="plPrevia" style="position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;border:1px solid var(--borda);background:repeating-conic-gradient(#1b1e28 0 25%, #222634 0 50%) 0 0/40px 40px">
-          <div id="plCam" style="position:absolute;outline:2px dashed #3ddc84;color:#3ddc84;font-size:11px;padding:2px 4px">câmera</div>
+          <div id="plArea" title="Arraste para mudar o lugar" style="position:absolute;z-index:2;outline:2px dashed #33d6ff;cursor:move;touch-action:none"><div class="alca" title="Arraste para mudar o tamanho" style="position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#33d6ff;border:2px solid #000;cursor:nesw-resize"></div></div>
+          <div id="plCam" class="plJoga" style="pointer-events:none;position:absolute;outline:2px dashed #3ddc84;color:#3ddc84;font-size:11px;padding:2px 4px">câmera</div>
         </div>
-        <p class="sub" style="margin-top:6px">O ovo cai no quadro verde. Para mudar o lugar dele: 🎬 Alertas → 🧲 → "Onde a câmera aparece na live".</p>
+        <p style="margin:8px 0 0"><b>Arraste a plateia</b> para qualquer lugar da tela. A bolinha azul muda o tamanho. Salva sozinho quando você solta.</p>
+        <p class="sub plJoga" style="margin-top:6px">O ovo cai no quadro verde. Para mudar o lugar dele: 🎬 Alertas → 🧲 → "Onde a câmera aparece na live".</p>
       </div>
     </div>
     <div class="duas">
       <div class="card">
         <h2>Comandos do chat</h2>
-        <p><code>!ovo</code> <code>!tomate</code> <code>!flor</code> joga na streamer. Com <code>@nome</code>, joga na pessoa.</p>
-        <p><code>!sentar 5</code> escolhe o lugar. <code>!sair</code> sai. <code>!pular</code> <code>!virar</code> mexem o boneco.</p>
+        <p class="plJoga"><code>!ovo</code> <code>!tomate</code> <code>!flor</code> joga na streamer. Com <code>@nome</code>, joga na pessoa.</p>
+        <p><code>!sentar 5</code> escolhe o lugar. <code>!sair</code> sai.</p>
         <p>Só dono e mods: <code>!tirar @nome</code> <code>!plateia off</code> <code>!plateia on</code> <code>!plateia limpar</code></p>
       </div>
       <div class="card">
@@ -897,11 +900,11 @@ async function liveTwitch() {
 $('verLive').onchange = () => { try { localStorage.setItem('meme_verLive', $('verLive').checked ? '1' : '0'); } catch {} liveTwitch(); };
 
 // ---------------- 🪑 plateia do chat ----------------
-const PL_PADRAO = { ligada: false, lugares: 16, tamanho: 55, posicao: 'centro', balao: true, palco: true, espera: 8, sair: 15, ignorar: '' };
+const PL_PADRAO = { ligada: false, lugares: 16, tamanho: 55, x: 960, y: 1080, jogar: false, balao: true, palco: true, espera: 8, sair: 15, ignorar: '' };
 const plAtual = () => ({ ...PL_PADRAO, ...(estado.plateia || {}) });
 function plCfg() {   // o que vai para plateia.html (o mesmo que o overlay manda)
   const p = plAtual(), c = estado.camera || {}, o = {};
-  for (const k of ['lugares', 'tamanho', 'posicao', 'balao', 'palco', 'espera', 'sair', 'ignorar']) o[k] = p[k];
+  for (const k of ['lugares', 'tamanho', 'x', 'y', 'jogar', 'balao', 'palco', 'espera', 'sair', 'ignorar']) o[k] = p[k];
   if (c.w) o.camera = [c.x, c.y, c.w, c.h].join(',');
   return o;
 }
@@ -918,9 +921,10 @@ function plStatus() {
 function renderPlateia() {
   const p = plAtual(), bt = $('plLiga'), por = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
   bt.textContent = p.ligada ? '⏹ Desligar a plateia' : '▶ Ligar a plateia'; bt.className = p.ligada ? 'on' : 'pri';
-  por('plLugares', p.lugares); por('plTamanho', p.tamanho); por('plPosicao', p.posicao); por('plEspera', p.espera); por('plSair', p.sair); por('plIgnorar', p.ignorar);
+  por('plLugares', p.lugares); por('plTamanho', p.tamanho); por('plEspera', p.espera); por('plSair', p.sair); por('plIgnorar', p.ignorar);
   $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%';
-  $('plBalao').checked = p.balao; $('plPalco').checked = p.palco;
+  $('plBalao').checked = p.balao; $('plPalco').checked = p.palco; $('plJogar').checked = p.jogar;
+  document.querySelectorAll('.plJoga').forEach(e => e.classList.toggle('oculto', !p.jogar));
   plStatus(); plPreviaAtualizar();
 }
 async function plSalvar(campos) {
@@ -933,18 +937,45 @@ $('plLiga').onclick = () => plSalvar({ ligada: !plAtual().ligada });
 $('plLimpar').onclick = async () => { await plSalvar({ limpar: true }); try { $('plPrevia').querySelector('iframe').contentWindow.__plateia.limpar(); } catch {} };
 for (const [id, campo] of [['plLugares', 'lugares'], ['plTamanho', 'tamanho'], ['plEspera', 'espera'], ['plSair', 'sair']])
   $(id).onchange = e => { if (e.target.value === '') { renderPlateia(); return; } plSalvar({ [campo]: Math.max(+e.target.min, Math.min(+e.target.max, Math.round(+e.target.value))) }); };
-$('plLugares').oninput = $('plTamanho').oninput = () => { $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%'; };
-$('plPosicao').onchange = e => plSalvar({ posicao: e.target.value });
+$('plLugares').oninput = $('plTamanho').oninput = () => {   // a prévia acompanha enquanto arrasta o controle
+  $('plLugaresV').textContent = $('plLugares').value; $('plTamanhoV').textContent = $('plTamanho').value + '%';
+  plPreviaAtualizar({ lugares: +$('plLugares').value, tamanho: +$('plTamanho').value });
+};
+{ // arrastar a plateia na prévia: muda na hora aqui e salva (vai para a live) ao soltar
+  let arr = null; const A = $('plArea');
+  A.addEventListener('pointerdown', e => {
+    const w = $('plPrevia').querySelector('iframe')?.contentWindow?.__plateia; if (!w) return;
+    const a = w.area(); arr = { tam: e.target.classList.contains('alca'), sx: e.clientX, sy: e.clientY, cx: a.x + a.w / 2, base: a.base, t: plAtual().tamanho, novo: null };
+    A.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  A.addEventListener('pointermove', e => {
+    if (!arr) return; const k = $('plPrevia').clientWidth / 1920, dx = (e.clientX - arr.sx) / k, dy = (e.clientY - arr.sy) / k;
+    arr.novo = arr.tam ? { tamanho: Math.max(20, Math.min(130, Math.round(arr.t + (dx - dy) / 8))) }
+                       : { x: Math.max(0, Math.min(1920, Math.round(arr.cx + dx))), y: Math.max(100, Math.min(1080, Math.round(arr.base + dy))) };
+    if (arr.tam) { $('plTamanho').value = arr.novo.tamanho; $('plTamanhoV').textContent = arr.novo.tamanho + '%'; }
+    plPreviaAtualizar(arr.novo);
+  });
+  const soltar = () => { const n = arr && arr.novo; arr = null; if (n) plSalvar(n); };
+  A.addEventListener('pointerup', soltar); A.addEventListener('pointercancel', soltar);
+}
+document.querySelectorAll('[data-plx]').forEach(b => b.onclick = () => plSalvar({ x: +b.dataset.plx }));
+document.querySelector('[data-ply]').onclick = e => plSalvar({ y: +e.target.dataset.ply });
+$('plJogar').onchange = e => plSalvar({ jogar: e.target.checked });
 $('plIgnorar').onchange = e => plSalvar({ ignorar: e.target.value });
 $('plBalao').onchange = e => plSalvar({ balao: e.target.checked });
 $('plPalco').onchange = e => plSalvar({ palco: e.target.checked });
-function plPreviaAtualizar() {
+function plPreviaAtualizar(teste) {   // teste = valores ainda não salvos
   const P = $('plPrevia'), f = P.querySelector('iframe'); if (!f) return;
   const k = P.clientWidth / 1920, c = { x: 560, y: 200, w: 800, h: 450, ...(estado.camera || {}) };
   f.style.transform = `scale(${k})`;
   Object.assign($('plCam').style, { left: c.x * k + 'px', top: c.y * k + 'px', width: c.w * k + 'px', height: c.h * k + 'px' });
-  const o = plCfg(), sig = JSON.stringify(o);
-  try { const w = f.contentWindow.__plateia; if (w && f.dataset.sig !== sig) { w.aplicar(o); f.dataset.sig = sig; } } catch {}
+  const o = { ...plCfg(), ...(teste || {}) }, sig = JSON.stringify(o);
+  try {
+    const w = f.contentWindow.__plateia; if (!w) return;
+    if (f.dataset.sig !== sig) { w.aplicar(o); f.dataset.sig = sig; }
+    const a = w.area(), topo = Math.max(0, a.alto);
+    Object.assign($('plArea').style, { left: a.x * k + 'px', top: topo * k + 'px', width: a.w * k + 'px', height: (a.base - topo) * k + 'px' });
+  } catch {}
 }
 function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
   const P = $('plPrevia'); let f = P.querySelector('iframe');
@@ -952,11 +983,11 @@ function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
   if (!f) {
     f = document.createElement('iframe'); f.title = 'Prévia da plateia'; f.tabIndex = -1;
     f.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none';
-    f.onload = plPreviaAtualizar; f.src = 'plateia.html?' + new URLSearchParams({ ...plCfg(), teste: 1 }); P.append(f);
+    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 2, ...plCfg(), teste: 1 }); P.prepend(f);
   }
   renderPlateia();
 }
-addEventListener('resize', plPreviaAtualizar);
+addEventListener('resize', () => plPreviaAtualizar());
 { const l = new URL('avatar.html', location.href.split(/[?#]/)[0]).href;
   $('plAvatar').textContent = $('plAvatar').href = l;
   $('plCmdSE').textContent = '!command add !avatar Monte o seu boneco da plateia: ' + l; }
@@ -2090,7 +2121,7 @@ const TOUR = [
   { ic: '🔎', aba: 'ajuda', alvo: elId('comoBusca'), titulo: 'Ficou com dúvida?', itens: ['Digite o que quer fazer', 'Clique em <b>👉 me mostra</b>', 'Pronto! 🎉'] }
 ];
 const COMO = [
-  { q: 'Ligar a plateia do chat (bonecos) na live', p: ['🪑 Plateia → ▶ Ligar a plateia.', 'Se tampar o jogo: diminua o Tamanho ou mude a Posição.', '⛔ ESCONDER TUDO também esconde a plateia.'], aba: 'plateia', alvo: 'plLiga' },
+  { q: 'Ligar a plateia do chat (bonecos) na live', p: ['🪑 Plateia → ▶ Ligar a plateia.', 'Se tampar o jogo: na prévia, arraste a plateia para outro lugar ou diminua pela bolinha azul.', '⛔ ESCONDER TUDO também esconde a plateia.'], aba: 'plateia', alvo: 'plLiga' },
   { q: 'Fazer o !avatar responder com o link do boneco', p: ['🪑 Plateia → !avatar → 📋 copiar.', 'Um mod cola no chat da Twitch uma vez. O StreamElements passa a responder.'], aba: 'plateia', alvo: 'plCmdSE' },
   { q: 'Enviar imagem, GIF, vídeo ou som', p: ['Abra 📁 Arquivos.', 'Arraste os arquivos para a caixa (ou clique nela e escolha).', 'Até 15 MB cada. Imagem PNG/JPG passa pelo recorte de fundo antes de salvar.'], aba: 'arquivos', alvo: 'drop' },
   { q: 'Recortar / tirar o fundo de uma imagem', p: ['Ao enviar PNG/JPG, a IA já tira o fundo sozinha.', 'Ajuste com a borracha (apaga) ou restaurar (traz de volta) e clique em usar.', 'Para refazer depois: 📁 Arquivos → ✂️ na imagem.', 'Vídeo com fundo verde: ao enviar abre o 🟩 tirar fundo (ou 🟩 no vídeo já enviado).'], aba: 'arquivos', alvo: 'galImg' },

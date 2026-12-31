@@ -12,8 +12,9 @@
   OPÇÕES NO LINK (depois do ?), separadas por &
     canal=nome          canal da Twitch
     lugares=16          quantos bonecos cabem (4 a 24)
-    tamanho=55          tamanho dos bonecos em % (30 a 130)
-    posicao=centro      centro, esquerda ou direita
+    tamanho=55          tamanho dos bonecos em % (20 a 130)
+    x=960  y=1080       lugar na tela: meio da plateia (x) e parte de baixo dela (y)
+    jogar=1             liga as brincadeiras: !ovo !tomate !flor !pular !virar
     camera=17,96,420,236   onde fica a câmera (x,y,largura,altura): o ovo cai aí
     espera=8            segundos entre um arremesso e outro da mesma pessoa
     sair=15             minutos calado até perder o lugar
@@ -50,8 +51,8 @@ const BOTS = 'nightbot,streamelements,streamlabs,moobot,fossabot,wizebot,sery_bo
 function lerCfg(o) {
   const c = String(o.camera || '').split(',').map(Number), temCam = c.length === 4 && c.every(Number.isFinite) && c[2] > 0 && c[3] > 0;
   return {
-    lugares: Math.round(lim(o.lugares, 16, 4, 24)), tamanho: lim(o.tamanho, 55, 30, 130) / 100,
-    posicao: ['esquerda', 'direita'].includes(o.posicao) ? o.posicao : 'centro',
+    lugares: Math.round(lim(o.lugares, 16, 4, 24)), tamanho: lim(o.tamanho, 55, 20, 130) / 100,
+    x: lim(o.x, 960, 0, 1920), y: lim(o.y, 1080, 100, 1080), jogar: o.jogar === true || o.jogar === '1' || o.jogar === 'true',
     camera: temCam ? { x: c[0], y: c[1], w: c[2], h: c[3] } : { x: 560, y: 200, w: 800, h: 450 },
     espera: lim(o.espera, 8, 0, 600) * 1000, sair: lim(o.sair, 15, 1, 600) * 60000,
     balao: !nao(o.balao), palco: !nao(o.palco),
@@ -82,11 +83,12 @@ function montarLugares() {
   const tras = Math.ceil(CFG.lugares / 2), frente = CFG.lugares - tras;
   // o grupo fica junto: só ocupa a largura que os bonecos precisam
   const vagas = Math.max(tras, frente) + .5, larg = Math.min(1920 / vagas, Math.max(200 * CFG.tamanho, 125)), k = Math.min(CFG.tamanho, larg / 200);
-  const w = larg * vagas, x = CFG.posicao === 'esquerda' ? 0 : CFG.posicao === 'direita' ? 1920 - w : (1920 - w) / 2;
+  const w = larg * vagas, x = Math.max(0, Math.min(1920 - w, CFG.x - w / 2));   // nunca sai da tela
+  const alto = 235 * k, base = Math.max(Math.min(1080, alto + 120 * k), CFG.y), sobe = Math.min(1, (1080 - base) / 40);   // longe da borda, os pufes da frente ficam dentro do palco
   LUGARES = [];
-  for (let i = 0; i < tras; i++) LUGARES.push({ x: x + larg * (i + .5), y: 1080 - 120 * k, s: .86 * k, fila: 0 });
-  for (let i = 0; i < frente; i++) LUGARES.push({ x: x + larg * (i + 1), y: 1085, s: 1.08 * k, fila: 1 });
-  AREA = { x, w, larg, topo: 1080 - 208 * k };
+  for (let i = 0; i < tras; i++) LUGARES.push({ x: x + larg * (i + .5), y: base - 120 * k, s: .86 * k, fila: 0 });
+  for (let i = 0; i < frente; i++) LUGARES.push({ x: x + larg * (i + 1), y: base + 5 - sobe * (5 + 16 * k), s: 1.08 * k, fila: 1 });
+  AREA = { x, w, larg, k, base, topo: base - 208 * k, alto: base - 120 * k - alto };
 }
 montarLugares();
 const pessoas = new Map();   // login -> pessoa
@@ -196,24 +198,25 @@ let ocupados = [];
 function desenharBalao(p) {
   const b = p.balao; if (!b) return;
   const a = pos(p), t = agora - b.em, alfa = Math.min(1, t / 150, (b.ate - agora) / 350); if (alfa <= 0) return;
-  g.save(); g.globalAlpha = alfa; g.font = '600 24px "Segoe UI",Arial,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.save(); g.globalAlpha = alfa; const fs = Math.round(Math.max(15, Math.min(24, 8 + AREA.k * 20))), larg = fs * 16; g.font = `600 ${fs}px "Segoe UI",Arial,sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
   if (!b.linhas) {   // até 2 linhas
     b.linhas = []; let at = '';
-    for (const pal of b.texto.split(/\s+/)) { const n = at ? at + ' ' + pal : pal; if (g.measureText(n).width > 380 && at) { b.linhas.push(at); at = pal; } else at = n; }
+    for (const pal of b.texto.split(/\s+/)) { const n = at ? at + ' ' + pal : pal; if (g.measureText(n).width > larg && at) { b.linhas.push(at); at = pal; } else at = n; }
     b.linhas.push(at); if (b.linhas.length > 2) b.linhas = [b.linhas[0], b.linhas.slice(1).join(' ')];
-    b.linhas = b.linhas.map(x => cortar(x, 380)); b.w = Math.max(...b.linhas.map(x => g.measureText(x).width)) + 36;
+    b.linhas = b.linhas.map(x => cortar(x, larg)); b.w = Math.max(...b.linhas.map(x => g.measureText(x).width)) + 36;
   }
-  const h = b.linhas.length * 30 + 20, x = Math.max(10, Math.min(1910 - b.w, a.x - b.w / 2)), x2 = x + b.w;
-  let y = p.yNome - 30 - h;
+  const lin = fs * 1.25, h = b.linhas.length * lin + fs * .8, x = Math.max(10, Math.min(1910 - b.w, a.x - b.w / 2)), x2 = x + b.w;
+  let y = p.yNome - 28 - h;
   // sobe o balão enquanto ele bater em outro já desenhado
   for (let i = 0; i < 8; i++) { const c = ocupados.find(o => x < o.x2 && x2 > o.x && y < o.y2 && y + h > o.y); if (!c) break; y = c.y - h - 8; }
   ocupados.push({ x: x - 6, x2: x2 + 6, y: y - 6, y2: y + h + 6 });
-  g.fillStyle = '#fff'; caixa(x, y, b.w, h, 20); g.beginPath(); g.moveTo(a.x - 11, y + h - 2); g.lineTo(a.x + 11, y + h - 2); g.lineTo(a.x, y + h + 13); g.fill();
-  g.fillStyle = '#17182a'; b.linhas.forEach((ln, i) => g.fillText(ln, x + 18, y + 25 + i * 30)); g.restore();
+  y = Math.max(4, y);
+  g.fillStyle = '#fff'; caixa(x, y, b.w, h, Math.min(20, h / 2)); g.beginPath(); g.moveTo(a.x - 11, y + h - 2); g.lineTo(a.x + 11, y + h - 2); g.lineTo(a.x, y + h + 13); g.fill();
+  g.fillStyle = '#17182a'; b.linhas.forEach((ln, i) => g.fillText(ln, x + 18, y + fs * .4 + lin * (i + .55))); g.restore();
 }
 function palco() {
-  const { x, w, topo } = AREA, q = g.createLinearGradient(0, topo, 0, 1080); q.addColorStop(0, '#2a1d5c'); q.addColorStop(1, '#15102f');
-  g.fillStyle = q; g.fillRect(x, topo, w, 1080 - topo); g.fillStyle = '#8b5cf6'; g.fillRect(x, topo, w, 6);
+  const { x, w, topo, base } = AREA, q = g.createLinearGradient(0, topo, 0, base); q.addColorStop(0, '#2a1d5c'); q.addColorStop(1, '#15102f');
+  g.fillStyle = q; g.fillRect(x, topo, w, base - topo); g.fillStyle = '#8b5cf6'; g.fillRect(x, topo, w, 6);
 }
 let limpo = false;
 function quadro() {
@@ -250,7 +253,8 @@ function aplicar(o) {   // muda as opções sem recarregar e sem tirar quem est�
   const semLugar = [];
   for (const p of ficam) if (p.lugar < lugar.length) lugar[p.lugar] = p; else semLugar.push(p);
   for (const p of semLugar) { p.lugar = lugar.indexOf(null); lugar[p.lugar] = p; }
-  if (!CFG.balao) for (const p of ficam) p.balao = null;
+  for (const p of ficam) if (!CFG.balao) p.balao = null; else if (p.balao) p.balao.linhas = null;   // refaz o balão no tamanho novo
+  if (!CFG.jogar) { objetos = []; manchas = []; for (const p of ficam) p.manchas = []; }
   limpo = false;
 }
 function mostrar(v) { visivel = v; if (!v) { objetos = []; manchas = []; } }
@@ -285,6 +289,7 @@ function mensagem({ login, nome, texto, id, mod }) {
   const n = parseInt(arg, 10), p = sentar(login, nome, cmd === '!sentar' && n > 0 ? n - 1 : null);
   if (!p) return;
   p.falou = agora; p.nome = nome;
+  if (!CFG.jogar && ['!ovo', '!tomate', '!flor', '!pular', '!virar'].includes(cmd)) return;
   switch (cmd) {
     case '!sentar': return;
     case '!ovo': case '!tomate': case '!flor': {
@@ -340,11 +345,11 @@ function modoTeste() {
   const um = v => v[Math.floor(Math.random() * v.length)];
   ns.slice(0, CFG.lugares).forEach((n, i) => setTimeout(() => diz(n, '!sentar'), i * 60));
   setInterval(() => {
-    const n = um(ns), r = Math.random();
+    const n = um(ns), r = CFG.jogar ? Math.random() : 0;
     if (r < .4) diz(n, um(fs)); else if (r < .62) diz(n, um(['!ovo', '!tomate', '!flor'])); else if (r < .85) diz(n, um(['!ovo', '!tomate', '!flor']) + ' @' + um(ns)); else diz(n, '!pular');
-  }, 700);
+  }, 900);
 }
-window.__plateia = { aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
+window.__plateia = { area: () => AREA, aplicar, limpar, mostrar, linhaTwitch, mensagem, pessoas, estado: () => ({ ligado, visivel, pessoas: pessoas.size, objetos: objetos.length, manchas: manchas.length, lugares: lugar.map(p => p && p.login) }) };
 quadro();
 if (TESTE) modoTeste(); else if (CANAL) conectar();
 </script>

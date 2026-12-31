@@ -1943,8 +1943,10 @@ begin
   n := jsonb_build_object(
     'ligada',   coalesce((v->>'ligada')::boolean, false),
     'lugares',  greatest(4,  least(24,  coalesce((v->>'lugares')::numeric::int, 16))),
-    'tamanho',  greatest(30, least(130, coalesce((v->>'tamanho')::numeric::int, 55))),
-    'posicao',  case when v->>'posicao' in ('centro', 'esquerda', 'direita') then v->>'posicao' else 'centro' end,
+    'tamanho',  greatest(20, least(130, coalesce((v->>'tamanho')::numeric::int, 55))),
+    'x',        greatest(0,   least(1920, coalesce((v->>'x')::numeric::int, 960))),    -- meio da plateia
+    'y',        greatest(100, least(1080, coalesce((v->>'y')::numeric::int, 1080))),   -- parte de baixo dela
+    'jogar',    coalesce((v->>'jogar')::boolean, false),   -- !ovo !tomate !flor !pular
     'balao',    coalesce((v->>'balao')::boolean, true),
     'palco',    coalesce((v->>'palco')::boolean, true),
     'espera',   greatest(0, least(600, coalesce((v->>'espera')::numeric::int, 8))),

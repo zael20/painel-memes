@@ -206,7 +206,7 @@ function plateiaAplicar() {
   const p = estado.plateia || {}, canal = String((tw && tw.canal) || '').trim().toLowerCase();
   if (!p.ligada || !canal) { if (plEl) { plEl.remove(); plEl = null; } plSig = ''; plLimpar = p.limpar || 0; return; }
   const c = estado.camera || {};
-  const cfg = { lugares: p.lugares, tamanho: p.tamanho, posicao: p.posicao, balao: p.balao, palco: p.palco, espera: p.espera, sair: p.sair, ignorar: p.ignorar,
+  const cfg = { lugares: p.lugares, tamanho: p.tamanho, x: p.x, y: p.y, jogar: p.jogar, balao: p.balao, palco: p.palco, espera: p.espera, sair: p.sair, ignorar: p.ignorar,
                 camera: c.w ? [c.x, c.y, c.w, c.h].join(',') : '' };
   for (const k in cfg) if (cfg[k] === undefined || cfg[k] === null) delete cfg[k];
   const enviar = () => { const w = plApi(); if (!w) return false; w.aplicar(cfg); w.mostrar(!p.escondida); return true; };
@@ -215,7 +215,7 @@ function plateiaAplicar() {
     plCanal = canal; plSig = ''; plLimpar = p.limpar || 0;
     plEl = document.createElement('iframe'); plEl.id = 'plateia';
     plEl.onload = () => { plSig = ''; plateiaAplicar(); };
-    plEl.src = 'plateia.html?' + new URLSearchParams({ ...cfg, canal });
+    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 2, ...cfg, canal });
     document.body.prepend(plEl);
   }
   plEl.style.display = p.escondida ? 'none' : '';
