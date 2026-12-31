@@ -113,15 +113,15 @@
 </dialog>
 <script src="config.js"></script>
 <script src="sala.js?v=2"></script>
-<script src="vendor/three-avatar.min.js?v=9"></script>
-<script src="avatar-base.js?v=9"></script>
-<script src="avatar-opcoes.js?v=9"></script>
-<script src="avatar-pecas.js?v=9"></script>
-<script src="avatar-rosto.js?v=9"></script>
-<script src="avatar-cabelo.js?v=9"></script>
-<script src="avatar-roupa.js?v=9"></script>
-<script src="avatar-coisas.js?v=9"></script>
-<script src="avatar.js?v=9"></script>
+<script src="vendor/three-avatar.min.js?v=10"></script>
+<script src="avatar-base.js?v=10"></script>
+<script src="avatar-opcoes.js?v=10"></script>
+<script src="avatar-pecas.js?v=10"></script>
+<script src="avatar-rosto.js?v=10"></script>
+<script src="avatar-cabelo.js?v=10"></script>
+<script src="avatar-roupa.js?v=10"></script>
+<script src="avatar-coisas.js?v=10"></script>
+<script src="avatar.js?v=10"></script>
 <script>
 'use strict';   // não criar aqui uma variável chamada B: o endereço plateia-live.github.io já usa esse nome
 const A = window.AVATAR, AV = window.AV3, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
@@ -287,7 +287,7 @@ for (const b of document.querySelectorAll('[data-pronto]')) b.onclick = () => { 
 // ---------- boneco pela foto ----------
 // tudo acontece neste aparelho: a foto não é enviada nem guardada
 const TXT_FOTO = 'Olhe de frente, com o rosto bem iluminado. A foto não sai do seu aparelho: ela só serve para montar o boneco.'; let fotoMod = null, fluxo = null, fotoVez = 0;
-const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=9', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
+const pegaMod = () => fotoMod || (fotoMod = import(new URL('avatar-foto.js?v=10', document.baseURI).href).catch(e => { fotoMod = null; throw e; }));
 const dizer = t => { $('fotosP').textContent = t; }, mostra = (id, sim) => { $(id).hidden = !sim; };
 function fechaCam() { if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; $('fotosV').srcObject = null; }
 function telaFoto(e) { mostra('fotosQ', e !== 'inicio'); mostra('fotosV', e === 'camera'); mostra('fotosI', e === 'lendo'); mostra('fotosTira', e === 'camera'); mostra('fotosCam', e === 'inicio'); mostra('fotosArq', e !== 'lendo'); }
@@ -340,7 +340,7 @@ $('form').onsubmit = async e => {
     else if (d.confirmar) {
       const cmd = '!meuboneco ' + d.confirmar, a = $('aviso'); a.className = ''; a.textContent = 'Esse nick já tem um boneco, feito em outro aparelho. Se o nick é seu, mande isto no chat durante a live: ';
       const c = document.createElement('code'); c.textContent = cmd; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copiar'; b.onclick = async () => { try { await navigator.clipboard.writeText(cmd); b.textContent = 'Copiado'; } catch { getSelection().selectAllChildren(c); b.textContent = 'Copie o selecionado'; } }; a.append(c, b);
-    } else if (d.erro === 'fechado') avisar('O salvar ainda não está aberto para o público. O seu boneco fica guardado neste aparelho.', 'ruim');
+    } else if (d.erro === 'fechado') avisar(`Não salvou: o nick "${nick}" não está liberado. O salvar ainda não está aberto para todo mundo. Confira se o nick está igual ao da Twitch, com _ e números.`, 'ruim');
     else avisar('Não deu para salvar esse boneco. Recarregue a página e tente de novo.', 'ruim');
   } catch { avisar('Não consegui salvar agora. Confira a internet e toque em Salvar de novo.', 'ruim'); }
   $('ok').disabled = false; $('ok').textContent = 'Salvar'; medir();

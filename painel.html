@@ -1125,7 +1125,7 @@ function plPreviaLigar(on) {   // só existe com a aba aberta, para não pesar
   if (!f) {
     f = document.createElement('iframe'); f.title = 'Prévia da plateia'; f.tabIndex = -1;
     f.style.cssText = 'position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none';
-    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 9, ...plCfg(), teste: 1 }); T.append(f);
+    f.onload = () => plPreviaAtualizar(); f.src = 'plateia.html?' + new URLSearchParams({ v: 10, ...plCfg(), teste: 1 }); T.append(f);
   }
   plLive(); renderPlateia();
 }
