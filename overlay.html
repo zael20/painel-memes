@@ -219,7 +219,7 @@ function plateiaAplicar() {
     plCanal = canal; plSig = ''; plLimpar = p.limpar || 0;
     plEl = document.createElement('iframe'); plEl.id = 'plateia';
     plEl.onload = () => { plSig = ''; plateiaAplicar(); };
-    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 4, ...cfg, canal, ...(CFG.PRINCIPAL ? {} : { s: CFG.SALA }) });
+    plEl.src = 'plateia.html?' + new URLSearchParams({ v: 5, ...cfg, canal, ...(CFG.PRINCIPAL ? {} : { s: CFG.SALA }) });
     document.documentElement.insertBefore(plEl, document.body);
   }
   plEl.style.display = p.escondida ? 'none' : '';

@@ -120,10 +120,10 @@
 <script src="avatar-cabelo.js?v=4"></script>
 <script src="avatar-roupa.js?v=4"></script>
 <script src="avatar-coisas.js?v=4"></script>
-<script src="avatar.js?v=4"></script>
+<script src="avatar.js?v=5"></script>
 <script>
-'use strict';
-const A = window.AVATAR, B = window.AV3, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
+'use strict';   // não criar aqui uma variável chamada B: o endereço plateia-live.github.io já usa esse nome
+const A = window.AVATAR, AV = window.AV3, CFG = window.MEMES_CFG, $ = id => document.getElementById(id), O = A.OPCOES;
 const guarda = { ler: k => { try { return localStorage.getItem(k); } catch { return null; } }, por: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
 // ---------- o que aparece em cada aba ----------
@@ -167,13 +167,13 @@ function escolher(campo, i) {
 
 // ---------- o boneco na tela ----------
 // Mexendo: imagem rápida. Parou: vai somando passadas de luz até ficar caprichado. Depois é a vez das miniaturas.
-const tela = $('boneco'), gt = tela.getContext('2d'), tem3d = A.tem3d(), FINO = B.lento ? 6 : 28;
+const tela = $('boneco'), gt = tela.getContext('2d'), tem3d = A.tem3d(), FINO = AV.lento ? 6 : 28;
 const vis = { az: 0, el: 9, y: 2.6, alto: 6 }, alvo = { az: 0, el: 9 }; let M = null, feito = 0, mexeu = true, gira = null, arrasto = null, foto = {}, piscaEm = 0, rapido = 3, noLoop = false;
 const modo = () => inteiro == null ? ABAS[aba].v : inteiro ? ABAS[aba].v === 'sentado' ? 'sentado' : 'corpo' : 'rosto';
-const alturaCab = () => { const alt = 1 + .1 * (look.altura - 10) / 10, sc = 1 + .16 * (look.cabeca - 10) / 10; return (1.3 + B.CAB_Y) * alt + (sc - 1) * .85; };
+const alturaCab = () => { const alt = 1 + .1 * (look.altura - 10) / 10, sc = 1 + .16 * (look.cabeca - 10) / 10; return (1.3 + AV.CAB_Y) * alt + (sc - 1) * .85; };
 const quadroDe = m => { const f = tela.clientWidth / Math.max(1, tela.clientHeight), cabe = (alto, larg) => Math.max(alto, larg / f); return m === 'rosto' ? { y: alturaCab() + .12, alto: cabe(innerWidth < 900 ? 4 : 3.5, 3.5) } : { y: m === 'sentado' ? 2.4 : 2.55, alto: cabe(5.9, 4.3) }; };   // larg = largura mínima que precisa caber
 const opcoesDe = cara => modo() === 'sentado' ? { pose: 'sentado', banco: true, cara } : { pose: 'pe', cara };
-function camera() { const r = tela.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2, 1280 / Math.max(r.width, r.height, 1)) * (B.lento ? .6 : 1), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); const lado = innerWidth < 900 ? -.07 * vis.alto : 0, a = vis.az * Math.PI / 180;   // no celular vai um pouco para a direita, longe dos botões
+function camera() { const r = tela.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2, 1280 / Math.max(r.width, r.height, 1)) * (AV.lento ? .6 : 1), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); const lado = innerWidth < 900 ? -.07 * vis.alto : 0, a = vis.az * Math.PI / 180;   // no celular vai um pouco para a direita, longe dos botões
   return { w, h, lado, az: vis.az, el: vis.el, x: Math.cos(a) * lado, z: -Math.sin(a) * lado, y: vis.y, alto: vis.alto, meio: 2 }; }
 function mostrar(im, q) {
   if (tela.width !== q.w || tela.height !== q.h) { tela.width = q.w; tela.height = q.h; }
@@ -188,20 +188,20 @@ function quadro(t) {
   if (gira) { const u = Math.min(1, (t - gira.t) / 700), e = 1 - (1 - u) ** 3; vis.az = gira.de + (gira.ate - gira.de) * e; mexeu = true; if (u === 1) { alvo.az = vis.az = gira.fim; gira = null; } }
   else { const d = alvo.az - vis.az, e = alvo.el - vis.el; if (Math.abs(d) > .2 || Math.abs(e) > .2) { vis.az += d * .35; vis.el += e * .35; mexeu = true; } }
   const v = quadroDe(modo()); for (const c of ['y', 'alto']) { const d = v[c] - vis[c]; if (Math.abs(d) > .012) { vis[c] += d * .25; mexeu = true; } }
-  M = M ? M.l === look ? M : M.troca(look) : new B.Modelo(look);
+  M = M ? M.l === look ? M : M.troca(look) : new AV.Modelo(look);
   const q = camera();
-  if (mexeu) { const t0 = performance.now(); mostrar(B.fotografar(M.grupo(opcoesDe('normal')), q, rapido), q); const ms = performance.now() - t0; rapido = B.lento ? 1 : ms > 24 ? 2 : ms < 9 ? 5 : 3; mexeu = false; feito = 0; foto = {}; return acorda(); }
+  if (mexeu) { const t0 = performance.now(); mostrar(AV.fotografar(M.grupo(opcoesDe('normal')), q, rapido), q); const ms = performance.now() - t0; rapido = AV.lento ? 1 : ms > 24 ? 2 : ms < 9 ? 5 : 3; mexeu = false; feito = 0; foto = {}; return acorda(); }
   // capricha: olho aberto e, depois, olho fechado (para piscar)
   for (const cara of ['normal', 'fechado']) {
     if (foto[cara]) continue; if (cara === 'fechado' && (minis.some(m => m.velha && m.perto))) break;
-    if (feito === 0) B.preparar(q); const g = M.grupo(opcoesDe(cara)); do { B.passada(g, q, feito * 11 % FINO, FINO); feito++; } while (feito < FINO && performance.now() < fim);
-    if (cara === 'normal' && (feito >= FINO || feito === 8)) mostrar(B.revelar(feito), q); if (feito >= FINO) { foto[cara] = copia(B.revelar(FINO)); foto.q = q; feito = 0; } return acorda();
+    if (feito === 0) AV.preparar(q); const g = M.grupo(opcoesDe(cara)); do { AV.passada(g, q, feito * 11 % FINO, FINO); feito++; } while (feito < FINO && performance.now() < fim);
+    if (cara === 'normal' && (feito >= FINO || feito === 8)) mostrar(AV.revelar(feito), q); if (feito >= FINO) { foto[cara] = copia(AV.revelar(FINO)); foto.q = q; feito = 0; } return acorda();
   }
   if (miniaturas(fim)) return acorda();
   if (foto.fechado && !arrasto) { const f = t % 3700 < 130 ? 'fechado' : 'normal'; if (f !== foto.agora) { foto.agora = f; mostrar(foto[f], foto.q); } setTimeout(acorda, f === 'fechado' ? 60 : 40); }
 }
 document.addEventListener('visibilitychange', acorda);
-B.aoVoltar = () => { mexeu = true; acorda(); };
+AV.aoVoltar = () => { mexeu = true; acorda(); };
 new ResizeObserver(() => { mexeu = true; acorda(); }).observe(tela);
 const rodopio = () => { const f = Math.round(alvo.az / 360) * 360; gira = { t: performance.now(), de: f - 360, ate: f, fim: 0 }; alvo.el = 9; acorda(); };
 const girou = () => { const c = Math.cos(alvo.az * Math.PI / 180) < 0; $('virar').textContent = c ? 'Ver de frente' : 'Ver de costas'; return c; };
@@ -226,8 +226,8 @@ function miniaturas(fim) {   // devolve true se ainda falta alguma
   if (performance.now() - mudouEm < 160 && minis.some(m => m.chave)) return minis.some(m => m.velha && m.perto);   // espera a régua parar
   for (const m of minis) if (m.velha && m.perto) {
     if (performance.now() > fim) return true; m.velha = false; const l = lookMini(m.campo, m.i), k = A.codigo(l); if (m.chave === k) continue; m.chave = k;
-    if (!m.c) { m.c = document.createElement('canvas'); m.b.append(m.c); } const px = Math.round(Math.min(240, m.b.clientWidth * Math.min(devicePixelRatio || 1, 2)) * (B.lento ? .6 : 1)) || 160, v = typeof m.vista === 'function' ? m.vista(m.i) : m.vista;
-    MM = MM ? MM.troca(l) : new B.Modelo(l); const im = B.fotografar(MM.grupo({ pose: 'pe', so: v.so }), { w: px, h: px, az: v.az || 0, el: v.el == null ? 7 : v.el, x: v.x || 0, y: v.y, alto: v.alto, meio: 2 }, B.lento ? 2 : 8);
+    if (!m.c) { m.c = document.createElement('canvas'); m.b.append(m.c); } const px = Math.round(Math.min(240, m.b.clientWidth * Math.min(devicePixelRatio || 1, 2)) * (AV.lento ? .6 : 1)) || 160, v = typeof m.vista === 'function' ? m.vista(m.i) : m.vista;
+    MM = MM ? MM.troca(l) : new AV.Modelo(l); const im = AV.fotografar(MM.grupo({ pose: 'pe', so: v.so }), { w: px, h: px, az: v.az || 0, el: v.el == null ? 7 : v.el, x: v.x || 0, y: v.y, alto: v.alto, meio: 2 }, AV.lento ? 2 : 8);
     m.c.width = m.c.height = px; m.c.getContext('2d').drawImage(im, 0, 0);
   }
   return false;

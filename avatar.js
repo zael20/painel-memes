@@ -147,7 +147,7 @@
   class Boneco {
     constructor(look, semente = 1, proprio = true) {   // proprio = a pessoa montou; o sorteado pode usar a reserva quando não há placa de vídeo
       this.look = look; this.fotos = {}; this.px = 0; const s = k => acaso(semente % 997 + k); this.jeito = { vira: (s(1) - .5) * .5, olha: (s(2) - .5) * .7, lado: s(3) < .5 ? -1 : 1 }; this.alt = 1 + .1 * v('altura', look); this.hip = B.lugarAssento(look);
-      if (!ligar() || (B.lento && !proprio)) { this.reserva = B.hash(B.codigo(look)) % RES.n; pedeReserva(); }
+      if (!ligar() || (B.lento && !proprio)) { this.reserva = vagoRes(B.hash(B.codigo(look)) % RES.n); pedeReserva(); }
     }
     // pede as imagens no tamanho certo. Se o tamanho mudou, as antigas continuam valendo até as novas ficarem prontas
     prepara(escala, urgente) {
@@ -165,14 +165,16 @@
     }
     // desenha com o chão em (0, 0). dy e dz: quanto ele está para cima e para a frente, em unidades do boneco
     desenha(g, vista, dy = 0, dz = 0) { const f = this.foto(vista); if (!f) return; const k = U / f.px; g.drawImage(f, -f.width / 2 * k, -chaoDe(f) * k - dy * U + dz * sin(EL * G) * U, f.width * k, f.height * k); }
-    solta() { this.morto = true; fila = fila.filter(f => f.b !== this); if (atual && atual.b === this) atual = null; if (this.modelo) this.modelo.solta(); this.modelo = null; this.fotos = {}; }
+    solta() { if (this.reserva != null && !this.morto) RES.uso[this.reserva]--; this.morto = true; fila = fila.filter(f => f.b !== this); if (atual && atual.b === this) atual = null; if (this.modelo) this.modelo.solta(); this.modelo = null; this.fotos = {}; }
   }
   const linhaCheia = (d, y, w) => { for (let i = y * w * 4 + 3, f = (y + 1) * w * 4; i < f; i += 4) if (d[i] > 60) return true; return false; };
   // onde o chão (0, 0, 0) cai dentro da foto
   const chaoDe = f => f.height / 2 + (QUADRO.alto - QUADRO.baixo) / 2 * cos(EL * G) * f.px;
 
   // ---------- reserva: OBS sem placa de vídeo ---------- bonecos já fotografados, numa imagem só
-  const RES = { n: 12, fotos: [], pedida: false };
+  const RES = { n: 12, fotos: [], pedida: false, uso: Array(12).fill(0) };
+  // evita dois bonecos iguais enquanto houver um da reserva sem uso
+  const vagoRes = i => { const u = RES.uso, m = min(...u); while (u[i] > m) i = (i + 1) % RES.n; u[i]++; return i; };
   function pedeReserva() {
     if (RES.pedida) return; RES.pedida = true; const im = new Image(); im.onload = () => { const w = im.width / ORDEM.length, h = im.height / RES.n, px = w / QUADRO.x / 2; for (let i = 0; i < RES.n; i++) RES.fotos[i] = Object.fromEntries(ORDEM.map((v, j) => { const c = B.tela(w, h); c.getContext('2d').drawImage(im, j * w, i * h, w, h, 0, 0, w, h); c.px = px; return [v, c]; })); }; im.src = (window.AVATAR_BASE || '') + 'avatar-reserva.webp';
   }
