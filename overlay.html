@@ -277,9 +277,26 @@ function pararTudo() {
   avisar('parou', { tudo: true });
   desenhar();
 }
-function tocar(it) {
+// sons já baixados antes (assim o som sai junto com a imagem/vídeo, sem esperar baixar)
+const somPronto = new Map();   // url -> Audio já carregado
+function preCarregarSons() {
+  for (const it of itens.values()) {
+    if (it.tipo !== 'som' || !it.url) continue;
+    const u = U(it.url); if (somPronto.has(u)) continue;
+    const a = new Audio(); a.preload = 'auto'; a.src = u; a.load(); somPronto.set(u, a);
+  }
+}
+function novoAudio(url) {
+  const u = U(url), p = somPronto.get(u);
+  if (p && p.paused && (p.currentTime === 0 || p.ended)) { somPronto.delete(u); setTimeout(preCarregarSons, 100); return p; }   // usa o já carregado e prepara outro
+  return new Audio(u);
+}
+function quandoPronto(a, max = 2500) {   // espera o som poder tocar (no máximo 2,5 s)
+  return new Promise(r => { if (!a || a.readyState >= 3) return r(); const ok = () => { clearTimeout(t); r(); }; const t = setTimeout(r, max); a.addEventListener('canplaythrough', ok, { once: true }); a.addEventListener('error', ok, { once: true }); });
+}
+function tocar(it, aPronto) {
   if (it.tipo === 'som') {
-    const a = new Audio(U(it.url));
+    const a = aPronto || novoAudio(it.url);
     a.volume = ganho(it.volume);
     const lista = audios.get(it.id) || [];
     lista.push(a); audios.set(it.id, lista);
@@ -310,9 +327,16 @@ function pulso(it, seg) {
     if (it.texto && it.texto.t) { pulsos.set(it.id, Date.now() + seg * 1000); desenhar(); setTimeout(desenhar, seg * 1000 + 50); }
     return;
   }
+  const som = it.som_id && itens.get(it.som_id);
+  if (som && !pulso._esperou) {   // espera o som estar pronto e mostra imagem/vídeo + som juntos
+    const a = novoAudio(som.url);
+    quandoPronto(a).then(() => { pulso._esperou = true; pulso._a = a; try { pulso(it, seg); } finally { pulso._esperou = false; pulso._a = null; } });
+    return;
+  }
   pulsos.set(it.id, Date.now() + seg * 1000);
   const e = els.get(it.id);
-  if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; if (it.som_id && itens.get(it.som_id)) cortarAudio(tocar(itens.get(it.som_id)), it.som_id, seg); }
+  if (e) { e.animSig = ''; if (e.tipo === 'video') e.midia.currentTime = 0; }
+  if (som) cortarAudio(tocar(som, pulso._a), it.som_id, seg);
   if (e && e.tipo === 'video') setTimeout(() => { if (!pulsos.has(it.id) || pulsos.get(it.id) <= Date.now()) { e.midia.muted = true; } }, seg * 1000 + 30);
   desenhar();
   setTimeout(desenhar, seg * 1000 + 50);
@@ -520,7 +544,7 @@ async function recarregar() {
     setStatus('erro ao ler: ' + (r1.error || r2.error || r3.error).message);
     return;
   }
-  itens.clear(); r1.data.forEach(it => itens.set(it.id, it));
+  itens.clear(); r1.data.forEach(it => itens.set(it.id, it)); preCarregarSons();
   estado = r2.data || { cena_ativa: null };
   gatilhos = r3.data;
   montarGatilhos();
@@ -552,7 +576,7 @@ function ligarTempoReal() {
   const meu = canalOverlay = sb.channel('overlay-' + Date.now())
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_itens' }, p => {
     if (p.eventType === 'DELETE') { itens.delete(p.old.id); pararSom(p.old.id); }
-    else itens.set(p.new.id, p.new);
+    else { itens.set(p.new.id, p.new); preCarregarSons(); }
     desenhar();
   })
   .on('postgres_changes', { event: '*', schema: 'public', table: 'meme_estado' }, p => {

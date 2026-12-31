@@ -1178,12 +1178,16 @@ function simComando(c) {
 // ouvirLive: toca aqui o mesmo som que o overlay do OBS tocou. previa: ▶/⏸ dos arquivos.
 const ganho = v => { v = Math.min(1, Math.max(0, Number(v ?? 1))); return v * v; };   // igual ao overlay
 const ouvindo = new Map();   // id do som -> { a, quando }
+const somPronto = new Map();   // url -> Audio já carregado (som sai junto com a live)
+function preCarregarSons() { for (const it of itens.values()) { if (it.tipo !== 'som' || !it.url) continue; const u = U(it.url); if (somPronto.has(u)) continue; const a = new Audio(); a.preload = 'auto'; a.src = u; a.load(); somPronto.set(u, a); } }
+function novoAudio(url) { const u = U(url), p = somPronto.get(u); if (p && p.paused && (p.currentTime === 0 || p.ended)) { somPronto.delete(u); setTimeout(preCarregarSons, 100); return p; } return new Audio(u); }
+setInterval(() => { try { preCarregarSons(); } catch {} }, 15000);
 function ouvirLive(id) {
   if (!$('ouvirAqui').checked) return;
   const s = itens.get(id); if (!s) return;
   const ja = ouvindo.get(id); if (ja && Date.now() - ja.quando < 1500) return;   // aviso repetido
   if (ja) ja.a.pause();
-  const a = new Audio(U(s.url)); a.volume = ganho(s.volume);
+  const a = novoAudio(s.url); a.volume = ganho(s.volume);
   ouvindo.set(id, { a, quando: Date.now() }); a.onended = () => ouvindo.delete(id);
   a.play().catch(() => toast('Clique em qualquer lugar da página para liberar o som do painel.'));
 }
